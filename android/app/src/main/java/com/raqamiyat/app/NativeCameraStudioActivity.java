@@ -594,7 +594,8 @@ public class NativeCameraStudioActivity extends AppCompatActivity {
 
                 JSONObject json = new JSONObject(respBody);
                 if (status == 200 && "success".equals(json.optString("status"))) {
-                    String finalUrl = CatalogRepository.resolveUrl(json.optString("image_url"));
+                    String rawImg = json.optString("image_url", "");
+                    final String finalUrl = rawImg.startsWith("http") ? rawImg : (DOMAIN + (rawImg.startsWith("/") ? rawImg : "/" + rawImg));
                     mainHandler.post(() -> {
                         setResult(RESULT_OK);
                         processingStage.setVisibility(View.GONE);
