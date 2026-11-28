@@ -1,0 +1,1464 @@
+package com.raqamiyat.app.viewmodel
+
+import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.webkit.CookieManager
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.raqamiyat.app.BuildConfig
+import com.raqamiyat.app.data.RaqamiyatApiService
+import com.raqamiyat.app.model.*
+import com.raqamiyat.app.security.SecureSessionStorage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class RaqamiyatUiState(
+    val showOnboarding: Boolean = false,
+    val activeTab: BottomNavTab = BottomNavTab.HOME,
+    val preferredCurrency: String = "USD",
+    val sypRate: Double = 15000.0,
+    val isOnline: Boolean = true,
+    val isHomeLoading: Boolean = true,
+    val homeError: String = "",
+    val homeFeed: HomeFeedData? = null,
+    val favoriteIds: Set<String> = emptySet(),
+    val selectedCategoryId: String = "",
+    val searchQuery: String = "",
+    val searchFilterType: String = "all", // all, digital, offers, favorites, in_stock
+    val searchCategoryId: String = "",
+    val sortOption: ProductSortOption = ProductSortOption.FEATURED,
+    val selectedProduct: ProductModel? = null,
+    val cartItems: List<CartEntry> = emptyList(),
+    val showCartScreen: Boolean = false,
+    val couponState: CouponState = CouponState(),
+    val isCheckoutBusy: Boolean = false,
+    val showWalletScreen: Boolean = false,
+    val walletState: WalletState = WalletState(),
+    val isWalletBusy: Boolean = false,
+    val pendingMtnState: PendingMtnPaymentState? = null,
+    val pendingShamCashDepositId: String = "",
+    val pendingShamCashOrderId: String = "",
+    val orders: List<OrderSummaryModel> = emptyList(),
+    val isOrdersLoading: Boolean = false,
+    val selectedOrderDetail: OrderDetailModel? = null,
+    val isOrderDetailLoading: Boolean = false,
+    val isOrderActionBusy: Boolean = false,
+    val isAuthenticated: Boolean = false,
+    val userProfile: UserProfileModel = UserProfileModel(),
+    val showAuthScreen: Boolean = false,
+    val authMode: String = "login", // login, register, forgot
+    val pendingOtpState: PendingOtpVerificationState? = null,
+    val isAuthBusy: Boolean = false,
+    val showEditProfileDialog: Boolean = false,
+    val showChangePasswordDialog: Boolean = false,
+    val notifications: List<AppNotificationModel> = emptyList(),
+    val showNotificationsScreen: Boolean = false,
+    val legalPages: LegalPagesModel = LegalPagesModel(),
+    val activeLegalDoc: String? = null, // privacy, terms, refund, contact
+    val fallbackWebUrl: String? = null,
+    val fallbackWebTitle: String = "",
+    val availableUpdate: AppVersionInfo? = null,
+    val toastMessage: String? = null
+) {
+    val totalCartCount: Int get() = cartItems.sumOf { it.quantity }
+    val cartSubtotalUsd: Double get() = cartItems.sumOf { it.lineSubtotalUsd }
+    val cartNetTotalUsd: Double
+        get() = if (couponState.isValid) {
+            (cartSubtotalUsd - couponState.discountUsd).coerceAtLeast(0.0)
+        } else {
+            cartSubtotalUsd
+        }
+}
+
+sealed interface UiEffect {
+    data class LaunchShamCashUri(val uri: String) : UiEffect
+    data class LaunchGoogleSso(val url: String) : UiEffect
+    data object LaunchAdminCameraStudio : UiEffect
+    data class CopyText(val label: String, val value: String) : UiEffect
+    data class StartApkSelfUpdate(val apkUrl: String, val versionName: String) : UiEffect
+}
+
+class RaqamiyatViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val appContext = application.applicationContext
+    val storage = SecureSessionStorage(appContext)
+    private val api = RaqamiyatApiService(storage)
+
+    private val _uiState = MutableStateFlow(
+        RaqamiyatUiState(
+            showOnboarding = !storage.hasCompletedOnboarding(),
+            preferredCurrency = storage.getPreferredCurrency(),
+            sypRate = storage.getSypRate(),
+            favoriteIds = storage.getFavoriteIds(),
+            cartItems = storage.getCartEntries(),
+            isAuthenticated = storage.getAuthToken().isNotBlank(),
+            userProfile = UserProfileModel(
+                fullName = storage.getCachedUserName(),
+                email = storage.getCachedUserEmail()
+            ),
+            walletState = WalletState(
+                isAuthenticated = storage.getAuthToken().isNotBlank(),
+                balanceUsd = storage.getCachedBalanceUsd(),
+                sypRate = storage.getSypRate()
+            )
+        )
+    )
+    val uiState: StateFlow<RaqamiyatUiState> = _uiState.asStateFlow()
+
+    private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
+    val effects: SharedFlow<UiEffect> = _effects.asSharedFlow()
+
+    init {
+        loadCachedFeedInstant()
+        refreshAll(silent = false)
+        checkAppUpdate()
+        fetchLegalPages()
+    }
+
+    private fun checkNetworkOnline(): Boolean {
+        return try {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val net = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun loadCachedFeedInstant() {
+        val raw = storage.readCacheJson("home_feed_cache_v4.json")
+        if (raw.isNotBlank()) {
+            try {
+                val parsed = api.parseHomeFeedJson(JSONObject(raw))
+                _uiState.update {
+                    it.copy(
+                        homeFeed = parsed,
+                        sypRate = parsed.sypRate,
+                        isHomeLoading = false
+                    )
+                }
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    fun showToast(msg: String) {
+        if (msg.isBlank()) return
+        _uiState.update { it.copy(toastMessage = msg) }
+    }
+
+    fun clearToast() {
+        _uiState.update { it.copy(toastMessage = null) }
+    }
+
+    // ─── Onboarding ─────────────────────────────────────────────────────
+    fun completeOnboarding(selectedCurrency: String, openAuthAfter: Boolean = false, authMode: String = "login") {
+        storage.setPreferredCurrency(selectedCurrency)
+        storage.setOnboardingCompleted(true)
+        _uiState.update {
+            it.copy(
+                showOnboarding = false,
+                preferredCurrency = storage.getPreferredCurrency(),
+                showAuthScreen = openAuthAfter,
+                authMode = authMode
+            )
+        }
+    }
+
+    fun reopenOnboardingGuide() {
+        _uiState.update { it.copy(showOnboarding = true) }
+    }
+
+    // ─── Navigation & Currency ──────────────────────────────────────────
+    fun selectTab(tab: BottomNavTab) {
+        _uiState.update {
+            it.copy(
+                activeTab = tab,
+                selectedProduct = null,
+                selectedOrderDetail = null,
+                showCartScreen = false,
+                showWalletScreen = false,
+                showNotificationsScreen = false,
+                activeLegalDoc = null
+            )
+        }
+        if (tab == BottomNavTab.ORDERS && _uiState.value.isAuthenticated) {
+            refreshOrders()
+        } else if (tab == BottomNavTab.ACCOUNT && _uiState.value.isAuthenticated) {
+            refreshSessionAndProfile()
+            refreshWallet()
+        }
+    }
+
+    fun toggleCurrency() {
+        val next = if (_uiState.value.preferredCurrency == "USD") "SYP" else "USD"
+        setCurrency(next)
+        showToast(if (next == "SYP") "تم التحويل للعرض بالليرة السورية (ل.س)" else "تم التحويل للعرض بالدولار الأمريكي ($)")
+    }
+
+    fun setCurrency(currency: String) {
+        storage.setPreferredCurrency(currency)
+        _uiState.update { it.copy(preferredCurrency = storage.getPreferredCurrency()) }
+    }
+
+    /**
+     * Handles Android system Back cleanly across nested overlays before exiting the app.
+     * Returns true if consumed internally, false if at root Home tab.
+     */
+    fun handleSystemBack(): Boolean {
+        val s = _uiState.value
+        return when {
+            s.pendingMtnState != null -> {
+                _uiState.update { it.copy(pendingMtnState = null) }
+                true
+            }
+            s.fallbackWebUrl != null -> {
+                _uiState.update { it.copy(fallbackWebUrl = null, fallbackWebTitle = "") }
+                true
+            }
+            s.pendingOtpState != null -> {
+                _uiState.update { it.copy(pendingOtpState = null) }
+                true
+            }
+            s.showAuthScreen -> {
+                _uiState.update { it.copy(showAuthScreen = false) }
+                true
+            }
+            s.activeLegalDoc != null -> {
+                _uiState.update { it.copy(activeLegalDoc = null) }
+                true
+            }
+            s.showNotificationsScreen -> {
+                _uiState.update { it.copy(showNotificationsScreen = false) }
+                true
+            }
+            s.selectedOrderDetail != null -> {
+                _uiState.update { it.copy(selectedOrderDetail = null) }
+                true
+            }
+            s.showCartScreen -> {
+                _uiState.update { it.copy(showCartScreen = false) }
+                true
+            }
+            s.showWalletScreen -> {
+                _uiState.update { it.copy(showWalletScreen = false) }
+                true
+            }
+            s.selectedProduct != null -> {
+                _uiState.update { it.copy(selectedProduct = null) }
+                true
+            }
+            s.activeTab != BottomNavTab.HOME -> {
+                _uiState.update { it.copy(activeTab = BottomNavTab.HOME) }
+                true
+            }
+            else -> false
+        }
+    }
+
+    // ─── Live Feed, Wallet, Session, Notifications ──────────────────────
+    fun refreshAll(silent: Boolean = false) {
+        val online = checkNetworkOnline()
+        _uiState.update {
+            it.copy(
+                isOnline = online,
+                isHomeLoading = if (!silent && it.homeFeed == null) true else it.isHomeLoading,
+                homeError = ""
+            )
+        }
+        if (!online) {
+            _uiState.update {
+                it.copy(
+                    isHomeLoading = false,
+                    homeError = if (it.homeFeed == null) "لا يوجد اتصال بالإنترنت حالياً." else ""
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            val res = api.requestJson("/api/app/home/")
+            if (res.isOk) {
+                storage.saveCacheJson("home_feed_cache_v4.json", res.rawText)
+                val parsed = api.parseHomeFeedJson(res.json)
+                _uiState.update {
+                    val defCat = it.selectedCategoryId.ifBlank { parsed.categories.firstOrNull()?.id.orEmpty() }
+                    it.copy(
+                        isOnline = true,
+                        isHomeLoading = false,
+                        homeError = "",
+                        homeFeed = parsed,
+                        sypRate = parsed.sypRate,
+                        selectedCategoryId = defCat
+                    )
+                }
+            } else {
+                // Fallback to offline-catalog endpoint if needed
+                val fallback = api.requestJson("/api/offline-catalog/")
+                if (fallback.httpCode == 200) {
+                    val parsed = api.parseHomeFeedJson(fallback.json)
+                    _uiState.update {
+                        it.copy(isHomeLoading = false, homeFeed = parsed, sypRate = parsed.sypRate)
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(isHomeLoading = false, homeError = res.errorMessage)
+                    }
+                }
+            }
+        }
+
+        refreshWallet()
+        refreshSessionAndProfile()
+        refreshNotifications()
+        if (_uiState.value.isAuthenticated) {
+            refreshOrders()
+        }
+    }
+
+    fun refreshSessionAndProfile() {
+        viewModelScope.launch {
+            val res = api.requestJson("/api/app/profile/")
+            if (res.isOk && res.json.optBoolean("is_authenticated", false)) {
+                val prof = api.parseProfileJson(res.json)
+                val balUsd = res.json.optDouble("balance_usd", _uiState.value.walletState.balanceUsd)
+                storage.saveQuickUserSnapshot(prof.fullName, prof.email, balUsd)
+                _uiState.update {
+                    it.copy(
+                        isAuthenticated = true,
+                        userProfile = prof
+                    )
+                }
+            } else if (res.httpCode == 401) {
+                // Check session cookie endpoint in case user logged in via SSO
+                val sess = api.requestJson("/api/app/session/")
+                if (sess.httpCode == 200 && sess.json.optBoolean("is_authenticated", false)) {
+                    val profRes = api.requestJson("/api/app/profile/")
+                    if (profRes.isOk) {
+                        val prof = api.parseProfileJson(profRes.json)
+                        _uiState.update { it.copy(isAuthenticated = true, userProfile = prof) }
+                    }
+                } else {
+                    storage.clearSession()
+                    _uiState.update {
+                        it.copy(
+                            isAuthenticated = false,
+                            userProfile = UserProfileModel()
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun refreshWallet() {
+        viewModelScope.launch {
+            val res = api.requestJson("/api/app/wallet/")
+            if (res.httpCode == 200) {
+                val w = api.parseWalletJson(res.json)
+                if (w.isAuthenticated) {
+                    storage.saveQuickUserSnapshot(
+                        _uiState.value.userProfile.fullName,
+                        _uiState.value.userProfile.email,
+                        w.balanceUsd
+                    )
+                }
+                _uiState.update {
+                    it.copy(
+                        walletState = w,
+                        sypRate = w.sypRate,
+                        isAuthenticated = w.isAuthenticated || it.isAuthenticated
+                    )
+                }
+            }
+        }
+    }
+
+    fun refreshNotifications() {
+        viewModelScope.launch {
+            val res = api.requestJson("/api/app/notifications/")
+            if (res.httpCode == 200) {
+                val arr = res.json.optJSONArray("notifications") ?: JSONArray()
+                val list = buildList {
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        add(
+                            AppNotificationModel(
+                                id = o.optString("id", "n_$i"),
+                                category = o.optString("category", "promo"),
+                                title = o.optString("title"),
+                                body = o.optString("body"),
+                                actionUrl = o.optString("action_url"),
+                                createdAt = o.optString("created_at")
+                            )
+                        )
+                    }
+                }
+                _uiState.update { it.copy(notifications = list) }
+            }
+        }
+    }
+
+    fun markNotificationsRead() {
+        viewModelScope.launch {
+            api.requestJson("/api/app/notifications/mark-read/", method = "POST", bodyJson = JSONObject())
+        }
+    }
+
+    private fun fetchLegalPages() {
+        viewModelScope.launch {
+            val res = api.requestJson("/api/app/legal/")
+            if (res.isOk) {
+                val j = res.json
+                _uiState.update {
+                    it.copy(
+                        legalPages = LegalPagesModel(
+                            storeName = j.optString("store_name", "متجر رقميات | Raqamiyat"),
+                            officialUrl = j.optString("official_url", "https://raqamiyatapp.com"),
+                            supportEmail = j.optString("support_email", "support@raqamiyatapp.com"),
+                            privacyPolicy = j.optString("privacy_policy"),
+                            termsOfService = j.optString("terms_of_service"),
+                            refundPolicy = j.optString("refund_policy")
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun checkAppUpdate() {
+        viewModelScope.launch {
+            val res = api.requestJson("/api/app/version/")
+            if (res.httpCode == 200) {
+                val remoteCode = res.json.optInt("version_code", 0)
+                if (remoteCode > BuildConfig.VERSION_CODE) {
+                    _uiState.update {
+                        it.copy(
+                            availableUpdate = AppVersionInfo(
+                                versionCode = remoteCode,
+                                versionName = res.json.optString("version_name", ""),
+                                apkUrl = res.json.optString("apk_url"),
+                                localApkUrl = res.json.optString("local_apk_url"),
+                                releaseNotes = res.json.optString("release_notes"),
+                                forceUpdate = res.json.optBoolean("force_update", false)
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun dismissUpdateBanner() {
+        _uiState.update { it.copy(availableUpdate = null) }
+    }
+
+    fun triggerApkSelfUpdate() {
+        val upd = _uiState.value.availableUpdate ?: return
+        val target = upd.localApkUrl.ifBlank { upd.apkUrl }
+        if (target.isNotBlank()) {
+            _effects.tryEmit(UiEffect.StartApkSelfUpdate(target, upd.versionName))
+        }
+    }
+
+    // ─── Products, Categories, Search, Filter, Sort & Favorites ─────────
+    fun openProduct(product: ProductModel) {
+        _uiState.update { it.copy(selectedProduct = product) }
+    }
+
+    fun openProductById(productId: String) {
+        val found = _uiState.value.homeFeed?.allProducts?.firstOrNull { it.id == productId }
+        if (found != null) {
+            _uiState.update { it.copy(selectedProduct = found) }
+        } else {
+            viewModelScope.launch {
+                val res = api.requestJson("/api/app/home/")
+                if (res.isOk) {
+                    val parsed = api.parseHomeFeedJson(res.json)
+                    val p = parsed.allProducts.firstOrNull { it.id == productId }
+                    _uiState.update { it.copy(homeFeed = parsed, selectedProduct = p) }
+                }
+            }
+        }
+    }
+
+    fun closeProductDetail() {
+        _uiState.update { it.copy(selectedProduct = null) }
+    }
+
+    fun selectCategoryInTab(categoryId: String) {
+        _uiState.update {
+            it.copy(
+                activeTab = BottomNavTab.CATEGORIES,
+                selectedCategoryId = categoryId,
+                selectedProduct = null
+            )
+        }
+    }
+
+    fun openSearchWithFilter(filterType: String = "all", query: String = "", categoryId: String = "") {
+        _uiState.update {
+            it.copy(
+                activeTab = BottomNavTab.SEARCH,
+                searchFilterType = filterType,
+                searchQuery = query,
+                searchCategoryId = categoryId,
+                selectedProduct = null
+            )
+        }
+    }
+
+    fun updateSearchQuery(q: String) {
+        _uiState.update { it.copy(searchQuery = q) }
+    }
+
+    fun updateSearchFilter(filterType: String) {
+        _uiState.update { it.copy(searchFilterType = filterType) }
+    }
+
+    fun updateSearchCategory(catId: String) {
+        _uiState.update { it.copy(searchCategoryId = catId) }
+    }
+
+    fun updateSortOption(option: ProductSortOption) {
+        _uiState.update { it.copy(sortOption = option) }
+    }
+
+    fun toggleFavorite(productId: String) {
+        val current = _uiState.value.favoriteIds.toMutableSet()
+        val added = if (current.contains(productId)) {
+            current.remove(productId)
+            false
+        } else {
+            current.add(productId)
+            true
+        }
+        storage.saveFavoriteIds(current)
+        _uiState.update { it.copy(favoriteIds = current) }
+        showToast(if (added) "تمت الإضافة إلى المفضلة ❤️" else "تمت الإزالة من المفضلة")
+    }
+
+    fun handleBannerClick(banner: BannerModel) {
+        when (banner.actionType) {
+            "wallet" -> openWalletScreen()
+            "orders" -> selectTab(BottomNavTab.ORDERS)
+            "product" -> if (banner.actionTarget.isNotBlank()) openProductById(banner.actionTarget)
+            else -> {
+                val filter = if (banner.actionTarget == "digital") "digital" else "all"
+                openSearchWithFilter(filterType = filter)
+            }
+        }
+    }
+
+    // ─── Native Cart & Server Coupon Validation ─────────────────────────
+    fun addToCart(
+        product: ProductModel,
+        variant: VariantModel?,
+        quantity: Int = 1,
+        customInput: String = "",
+        openCartImmediately: Boolean = false
+    ) {
+        if (product.isOutOfStock) {
+            showToast("هذا المنتج غير متوفر في المخزون حالياً.")
+            return
+        }
+        val vId = variant?.id ?: product.variants.firstOrNull()?.id ?: "default"
+        val vName = variant?.name ?: product.variants.firstOrNull()?.name.orEmpty()
+        val uPrice = variant?.priceUsd ?: product.priceUsd
+        val newEntry = CartEntry(
+            productId = product.id,
+            productName = product.name,
+            variantId = vId,
+            variantName = vName,
+            imageUrl = product.imageUrl,
+            unitPriceUsd = uPrice,
+            quantity = quantity.coerceAtLeast(1),
+            customInput = customInput.trim()
+        )
+        val updated = _uiState.value.cartItems.toMutableList()
+        val existingIdx = updated.indexOfFirst { it.lineKey == newEntry.lineKey }
+        if (existingIdx >= 0) {
+            val old = updated[existingIdx]
+            updated[existingIdx] = old.copy(quantity = (old.quantity + newEntry.quantity).coerceAtMost(50))
+        } else {
+            updated.add(newEntry)
+        }
+        storage.saveCartEntries(updated)
+        _uiState.update {
+            it.copy(
+                cartItems = updated,
+                couponState = CouponState(), // reset coupon if items changed so user re-validates exact total
+                showCartScreen = openCartImmediately || it.showCartScreen
+            )
+        }
+        if (!openCartImmediately) {
+            showToast("تمت إضافة \"${product.name}\" إلى السلة 🛒")
+        }
+    }
+
+    fun updateCartItemQuantity(lineKey: String, delta: Int) {
+        val updated = _uiState.value.cartItems.mapNotNull {
+            if (it.lineKey != lineKey) it
+            else {
+                val nq = it.quantity + delta
+                if (nq <= 0) null else it.copy(quantity = nq.coerceAtMost(50))
+            }
+        }
+        storage.saveCartEntries(updated)
+        _uiState.update { it.copy(cartItems = updated, couponState = CouponState()) }
+    }
+
+    fun removeCartItem(lineKey: String) {
+        val updated = _uiState.value.cartItems.filterNot { it.lineKey == lineKey }
+        storage.saveCartEntries(updated)
+        _uiState.update { it.copy(cartItems = updated, couponState = CouponState()) }
+    }
+
+    fun clearCart() {
+        storage.saveCartEntries(emptyList())
+        _uiState.update { it.copy(cartItems = emptyList(), couponState = CouponState()) }
+    }
+
+    fun openCartScreen(open: Boolean = true) {
+        _uiState.update { it.copy(showCartScreen = open) }
+        if (open) refreshWallet()
+    }
+
+    fun applyCouponCode(rawCode: String) {
+        val code = rawCode.trim()
+        if (code.isEmpty()) {
+            showToast("يرجى كتابة كود الخصم أولاً.")
+            return
+        }
+        if (!_uiState.value.isAuthenticated) {
+            showToast("يرجى تسجيل الدخول أولاً لتطبيق كوبون الخصم.")
+            openAuthScreen("login")
+            return
+        }
+        val items = _uiState.value.cartItems
+        if (items.isEmpty()) {
+            showToast("السلة فارغة.")
+            return
+        }
+        _uiState.update { it.copy(couponState = it.couponState.copy(code = code, isChecking = true, message = "")) }
+        viewModelScope.launch {
+            val cartArr = JSONArray()
+            for (ci in items) {
+                cartArr.put(
+                    JSONObject()
+                        .put("product_id", ci.productId)
+                        .put("variant_id", ci.variantId)
+                        .put("quantity", ci.quantity)
+                )
+            }
+            val body = JSONObject()
+                .put("code", code)
+                .put("cart_items", cartArr)
+            val res = api.requestJson("/api/app/coupons/validate/", method = "POST", bodyJson = body)
+            if (res.httpCode == 200 && res.json.optBoolean("valid", false)) {
+                _uiState.update {
+                    it.copy(
+                        couponState = CouponState(
+                            code = res.json.optString("code", code),
+                            isValid = true,
+                            discountUsd = res.json.optDouble("discount_usd", 0.0),
+                            finalTotalUsd = res.json.optDouble("final_total_usd", it.cartSubtotalUsd),
+                            message = res.json.optString("message", "تم تطبيق الخصم بنجاح!"),
+                            isChecking = false
+                        )
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        couponState = CouponState(
+                            code = code,
+                            isValid = false,
+                            message = res.errorMessage,
+                            isChecking = false
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearCoupon() {
+        _uiState.update { it.copy(couponState = CouponState()) }
+    }
+
+    // ─── Direct Product Checkout & Multi-Item Cart Checkout ─────────────
+    fun executeDirectProductOrder(
+        product: ProductModel,
+        variant: VariantModel?,
+        quantity: Int,
+        formInputs: Map<String, String>,
+        paymentMethod: String,
+        gatewayCurrency: String,
+        couponCode: String = ""
+    ) {
+        if (!checkNetworkOnline()) {
+            showToast("⚠️ عملية الشراء تحتاج إلى اتصال فعال بالإنترنت لحماية حسابك.")
+            return
+        }
+        if (!_uiState.value.isAuthenticated) {
+            showToast("يرجى تسجيل الدخول أولاً لإتمام الشراء.")
+            openAuthScreen("login")
+            return
+        }
+        if (_uiState.value.isCheckoutBusy) return
+
+        val body = JSONObject().apply {
+            put("product_id", product.id)
+            put("variant_id", variant?.id ?: product.variants.firstOrNull()?.id ?: "default")
+            put("quantity", quantity.coerceAtLeast(1))
+            put("payment_method", paymentMethod)
+            put("currency_code", gatewayCurrency)
+            if (couponCode.isNotBlank()) put("coupon_code", couponCode.trim())
+            val inputsJson = JSONObject()
+            formInputs.forEach { (k, v) -> if (v.isNotBlank()) inputsJson.put(k, v.trim()) }
+            put("customer_inputs", inputsJson)
+            val firstVal = formInputs.values.firstOrNull { it.isNotBlank() }.orEmpty()
+            if (firstVal.isNotEmpty()) put("custom_input", firstVal)
+        }
+        submitOrderPayload(body, clearCartOnSuccess = false)
+    }
+
+    fun executeCartCheckout(paymentMethod: String, gatewayCurrency: String) {
+        if (!checkNetworkOnline()) {
+            showToast("⚠️ عملية الدفع تحتاج إلى اتصال فعال بالإنترنت لحماية حسابك.")
+            return
+        }
+        if (!_uiState.value.isAuthenticated) {
+            showToast("يرجى تسجيل الدخول أولاً لإتمام طلب السلة.")
+            openAuthScreen("login")
+            return
+        }
+        val items = _uiState.value.cartItems
+        if (items.isEmpty() || _uiState.value.isCheckoutBusy) return
+
+        if (items.size > 1 && paymentMethod != "wallet") {
+            showToast("للسلة متعددة المنتجات، اشحن محفظتك أولاً أو ادفع من محفظة رقميات مباشرة بضغطة واحدة.")
+            return
+        }
+
+        val cartArr = JSONArray()
+        for (ci in items) {
+            cartArr.put(
+                JSONObject().apply {
+                    put("product_id", ci.productId)
+                    put("variant_id", ci.variantId)
+                    put("quantity", ci.quantity)
+                    if (ci.customInput.isNotBlank()) put("custom_input", ci.customInput)
+                }
+            )
+        }
+        val body = JSONObject().apply {
+            put("cart_items", cartArr)
+            put("payment_method", paymentMethod)
+            put("currency_code", gatewayCurrency)
+            if (_uiState.value.couponState.isValid) {
+                put("coupon_code", _uiState.value.couponState.code)
+            }
+        }
+        submitOrderPayload(body, clearCartOnSuccess = true)
+    }
+
+    private fun submitOrderPayload(body: JSONObject, clearCartOnSuccess: Boolean) {
+        val idem = api.newIdempotencyKey("ord")
+        body.put("idempotency_key", idem)
+        _uiState.update { it.copy(isCheckoutBusy = true) }
+
+        viewModelScope.launch {
+            val res = api.requestJson(
+                path = "/api/app/orders/create/",
+                method = "POST",
+                bodyJson = body,
+                idempotencyKey = idem
+            )
+            _uiState.update { it.copy(isCheckoutBusy = false) }
+
+            if (!res.isOk) {
+                if (res.json.optBoolean("requires_auth", false)) {
+                    openAuthScreen("login")
+                }
+                showToast(res.errorMessage)
+                return@launch
+            }
+
+            if (clearCartOnSuccess) {
+                clearCart()
+            }
+
+            val mode = res.json.optString("payment_mode", "wallet")
+            val orderId = res.json.optString("order_id")
+            when (mode) {
+                "wallet" -> {
+                    showToast(res.json.optString("message", "تم تنفيذ طلبك بنجاح! 🎉"))
+                    _uiState.update {
+                        it.copy(
+                            selectedProduct = null,
+                            showCartScreen = false,
+                            activeTab = BottomNavTab.ORDERS
+                        )
+                    }
+                    refreshWallet()
+                    refreshOrders()
+                    if (orderId.isNotBlank()) openOrderDetail(orderId)
+                }
+                "shamcash_app" -> {
+                    val payUri = res.json.optString("payment_url")
+                    val depId = res.json.optString("deposit_id")
+                    _uiState.update {
+                        it.copy(
+                            pendingShamCashDepositId = depId,
+                            pendingShamCashOrderId = orderId,
+                            selectedProduct = null,
+                            showCartScreen = false
+                        )
+                    }
+                    if (payUri.isNotBlank()) {
+                        _effects.tryEmit(UiEffect.LaunchShamCashUri(payUri))
+                    }
+                }
+                "mtn_native_otp" -> {
+                    val invNo = res.json.optLong("mtn_invoice_number", 0L)
+                    val sypAmt = res.json.optDouble("amount_syp", 0.0)
+                    _uiState.update {
+                        it.copy(
+                            pendingMtnState = PendingMtnPaymentState(
+                                invoiceNumber = invNo,
+                                depositId = res.json.optString("deposit_id"),
+                                orderId = orderId,
+                                amountDisplay = CurrencyFormatter.formatSypDirect(sypAmt),
+                                phone = it.walletState.savedMtnPhones.firstOrNull().orEmpty()
+                            ),
+                            selectedProduct = null,
+                            showCartScreen = false
+                        )
+                    }
+                }
+                else -> {
+                    val extUrl = res.json.optString("payment_url")
+                    if (extUrl.isNotBlank()) {
+                        _uiState.update {
+                            it.copy(
+                                selectedProduct = null,
+                                showCartScreen = false,
+                                fallbackWebUrl = extUrl,
+                                fallbackWebTitle = "إتمام الدفع الإلكتروني"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ─── Wallet Hub, Deposits, MTN OTP, ShamCash Return & Cards ─────────
+    fun openWalletScreen(open: Boolean = true) {
+        _uiState.update { it.copy(showWalletScreen = open) }
+        if (open) refreshWallet()
+    }
+
+    fun initiateWalletDeposit(
+        gateway: GatewayModel,
+        amount: Double,
+        currency: String,
+        manualTxRef: String = ""
+    ) {
+        if (!checkNetworkOnline()) {
+            showToast("⚠️ عملية شحن الرصيد تحتاج إلى اتصال فعال بالإنترنت.")
+            return
+        }
+        if (!_uiState.value.isAuthenticated) {
+            showToast("يرجى تسجيل الدخول أولاً لشحن محفظتك.")
+            openAuthScreen("login")
+            return
+        }
+        if (gateway.isBlocked) {
+            showToast(if (gateway.isMaintenanceMode) "هذه البوابة قيد الصيانة مؤقتاً." else "هذه البوابة ستتوفر قريباً.")
+            return
+        }
+        if (amount <= 0.0 || _uiState.value.isWalletBusy) {
+            showToast("يرجى إدخال مبلغ صحيح.")
+            return
+        }
+
+        val idem = api.newIdempotencyKey("dep")
+        val body = JSONObject().apply {
+            put("provider", gateway.provider)
+            put("amount", amount)
+            put("currency", currency)
+            put("idempotency_key", idem)
+            if (manualTxRef.isNotBlank()) {
+                put("transaction_id", manualTxRef.trim())
+                put("reference_number", manualTxRef.trim())
+            }
+        }
+
+        _uiState.update { it.copy(isWalletBusy = true) }
+        viewModelScope.launch {
+            val res = api.requestJson(
+                path = "/api/app/payments/deposit/",
+                method = "POST",
+                bodyJson = body,
+                idempotencyKey = idem
+            )
+            _uiState.update { it.copy(isWalletBusy = false) }
+            if (!res.isOk) {
+                showToast(res.errorMessage)
+                return@launch
+            }
+
+            val mode = res.json.optString("mode")
+            val depId = res.json.optString("deposit_id")
+            when {
+                mode == "shamcash_app" || gateway.provider.contains("sham", ignoreCase = true) -> {
+                    val uri = res.json.optString("payment_url")
+                    _uiState.update { it.copy(pendingShamCashDepositId = depId, pendingShamCashOrderId = "") }
+                    if (uri.isNotBlank()) {
+                        _effects.tryEmit(UiEffect.LaunchShamCashUri(uri))
+                    }
+                }
+                mode == "mtn_native_otp" || gateway.provider.contains("mtn", ignoreCase = true) -> {
+                    val invNo = res.json.optLong("mtn_invoice_number", 0L)
+                    val disp = if (currency == "SYP") CurrencyFormatter.formatSypDirect(amount) else String.format("$%.2f", amount)
+                    _uiState.update {
+                        it.copy(
+                            pendingMtnState = PendingMtnPaymentState(
+                                invoiceNumber = invNo,
+                                depositId = depId,
+                                amountDisplay = disp,
+                                phone = it.walletState.savedMtnPhones.firstOrNull().orEmpty()
+                            )
+                        )
+                    }
+                }
+                res.json.optString("payment_url").isNotBlank() -> {
+                    _uiState.update {
+                        it.copy(
+                            fallbackWebUrl = res.json.optString("payment_url"),
+                            fallbackWebTitle = gateway.name
+                        )
+                    }
+                }
+                else -> {
+                    showToast(res.json.optString("message", "تم إرسال طلب الإيداع بنجاح!"))
+                    refreshWallet()
+                }
+            }
+        }
+    }
+
+    fun submitMtnPhone(phone: String) {
+        val mtn = _uiState.value.pendingMtnState ?: return
+        val cleanPhone = phone.trim()
+        if (cleanPhone.length < 8) {
+            _uiState.update { it.copy(pendingMtnState = mtn.copy(errorMessage = "يرجى إدخال رقم هاتف كاش موبايل صحيح.")) }
+            return
+        }
+        _uiState.update { it.copy(pendingMtnState = mtn.copy(phone = cleanPhone, isBusy = true, errorMessage = "")) }
+        viewModelScope.launch {
+            val body = JSONObject()
+                .put("invoice_number", mtn.invoiceNumber)
+                .put("phone", cleanPhone)
+            val res = api.requestJson("/api/app/payments/mtn/initiate/", method = "POST", bodyJson = body)
+            if (res.isOk) {
+                val opNo = res.json.optString("operation_number")
+                _uiState.update {
+                    it.copy(
+                        pendingMtnState = mtn.copy(
+                            phone = cleanPhone,
+                            operationNumber = opNo,
+                            step = 2,
+                            isBusy = false,
+                            errorMessage = ""
+                        )
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(pendingMtnState = mtn.copy(isBusy = false, errorMessage = res.errorMessage))
+                }
+            }
+        }
+    }
+
+    fun confirmMtnOtp(otpCode: String) {
+        val mtn = _uiState.value.pendingMtnState ?: return
+        val cleanCode = otpCode.trim()
+        if (cleanCode.length < 4) {
+            _uiState.update { it.copy(pendingMtnState = mtn.copy(errorMessage = "يرجى إدخال رمز التحقق المرسل عبر SMS.")) }
+            return
+        }
+        _uiState.update { it.copy(pendingMtnState = mtn.copy(isBusy = true, errorMessage = "")) }
+        viewModelScope.launch {
+            val body = JSONObject()
+                .put("invoice_number", mtn.invoiceNumber)
+                .put("phone", mtn.phone)
+                .put("code", cleanCode)
+                .put("operation_number", mtn.operationNumber)
+            val res = api.requestJson("/api/app/payments/mtn/confirm/", method = "POST", bodyJson = body)
+            if (res.isOk) {
+                val targetOrderId = mtn.orderId.ifBlank { res.json.optString("order_id") }
+                _uiState.update { it.copy(pendingMtnState = null) }
+                showToast(res.json.optString("message", "تم تأكيد الدفع عبر كاش موبايل بنجاح! 🎉"))
+                refreshWallet()
+                refreshOrders()
+                if (targetOrderId.isNotBlank()) {
+                    _uiState.update { it.copy(showWalletScreen = false, activeTab = BottomNavTab.ORDERS) }
+                    openOrderDetail(targetOrderId)
+                }
+            } else {
+                _uiState.update {
+                    it.copy(pendingMtnState = mtn.copy(isBusy = false, errorMessage = res.errorMessage))
+                }
+            }
+        }
+    }
+
+    fun dismissMtnSheet() {
+        _uiState.update { it.copy(pendingMtnState = null) }
+    }
+
+    fun redeemRechargeCard(pinCode: String) {
+        val clean = pinCode.trim()
+        if (clean.length < 6) {
+            showToast("يرجى إدخال كود بطاقة شحن رقميات بشكل صحيح.")
+            return
+        }
+        if (!_uiState.value.isAuthenticated) {
+            openAuthScreen("login")
+            return
+        }
+        _uiState.update { it.copy(isWalletBusy = true) }
+        viewModelScope.launch {
+            val res = api.requestJson(
+                path = "/api/app/wallet/redeem-card/",
+                method = "POST",
+                bodyJson = JSONObject().put("code", clean),
+                idempotencyKey = api.newIdempotencyKey("card")
+            )
+            _uiState.update { it.copy(isWalletBusy = false) }
+            showToast(if (res.isOk) res.json.optString("message", "تم شحن البطاقة بنجاح!") else res.errorMessage)
+            if (res.isOk) refreshWallet()
+        }
+    }
+
+    fun verifyPendingShamCashOnResume() {
+        val depId = _uiState.value.pendingShamCashDepositId
+        val ordId = _uiState.value.pendingShamCashOrderId
+        if (depId.isBlank()) return
+
+        viewModelScope.launch {
+            repeat(4) { attempt ->
+                val res = api.requestJson("/api/app/payments/deposit/$depId/status/")
+                if (res.httpCode == 200) {
+                    val st = res.json.optString("deposit_status")
+                    if (st == "approved" || st == "completed") {
+                        _uiState.update { it.copy(pendingShamCashDepositId = "", pendingShamCashOrderId = "") }
+                        showToast("تم التحقق من عملية الدفع عبر شام كاش وتأكيدها بنجاح! ✅")
+                        refreshWallet()
+                        refreshOrders()
+                        val resolvedOrder = ordId.ifBlank { res.json.optString("order_id") }
+                        if (resolvedOrder.isNotBlank()) {
+                            _uiState.update { it.copy(showWalletScreen = false, activeTab = BottomNavTab.ORDERS) }
+                            openOrderDetail(resolvedOrder)
+                        }
+                        return@launch
+                    } else if (st == "rejected" || st == "cancelled") {
+                        _uiState.update { it.copy(pendingShamCashDepositId = "", pendingShamCashOrderId = "") }
+                        showToast("لم تكتمل عملية الدفع عبر شام كاش.")
+                        return@launch
+                    }
+                }
+                if (attempt < 3) delay(2200)
+            }
+        }
+    }
+
+    // ─── Orders & Native Order Detail (Sync, Cancel, Refund Request) ────
+    fun refreshOrders() {
+        if (!_uiState.value.isAuthenticated) return
+        _uiState.update { it.copy(isOrdersLoading = true) }
+        viewModelScope.launch {
+            val res = api.requestJson("/api/app/orders/")
+            _uiState.update {
+                it.copy(
+                    isOrdersLoading = false,
+                    orders = if (res.isOk) api.parseOrdersListJson(res.json) else it.orders
+                )
+            }
+        }
+    }
+
+    fun openOrderDetail(orderId: String) {
+        _uiState.update { it.copy(isOrderDetailLoading = true) }
+        viewModelScope.launch {
+            val res = api.requestJson("/api/app/orders/$orderId/")
+            val detail = if (res.isOk) api.parseOrderDetailJson(res.json) else null
+            _uiState.update {
+                it.copy(
+                    isOrderDetailLoading = false,
+                    selectedOrderDetail = detail
+                )
+            }
+            if (detail == null) {
+                showToast(res.errorMessage)
+            }
+        }
+    }
+
+    fun closeOrderDetail() {
+        _uiState.update { it.copy(selectedOrderDetail = null) }
+    }
+
+    fun performOrderAction(orderId: String, action: String, refundReason: String = "") {
+        if (_uiState.value.isOrderActionBusy) return
+        _uiState.update { it.copy(isOrderActionBusy = true) }
+        viewModelScope.launch {
+            val body = JSONObject().put("action", action)
+            if (refundReason.isNotBlank()) body.put("reason", refundReason.trim())
+            val res = api.requestJson("/api/app/orders/$orderId/action/", method = "POST", bodyJson = body)
+            _uiState.update { it.copy(isOrderActionBusy = false) }
+            showToast(if (res.isOk) res.json.optString("message", "تم تنفيذ الإجراء بنجاح.") else res.errorMessage)
+            if (res.isOk) {
+                openOrderDetail(orderId)
+                refreshOrders()
+                refreshWallet()
+            }
+        }
+    }
+
+    // ─── Native Authentication, Registration, OTP, Forgot PW & Profile ──
+    fun openAuthScreen(mode: String = "login") {
+        _uiState.update { it.copy(showAuthScreen = true, authMode = mode, pendingOtpState = null) }
+    }
+
+    fun closeAuthScreen() {
+        _uiState.update { it.copy(showAuthScreen = false, pendingOtpState = null) }
+    }
+
+    fun loginNative(identifier: String, password: String) {
+        if (identifier.isBlank() || password.isBlank()) {
+            showToast("يرجى إدخال البريد أو اسم المستخدم وكلمة المرور.")
+            return
+        }
+        _uiState.update { it.copy(isAuthBusy = true) }
+        viewModelScope.launch {
+            val body = JSONObject()
+                .put("username", identifier.trim())
+                .put("password", password)
+            val res = api.requestJson("/api/app/auth/login/", method = "POST", bodyJson = body)
+            _uiState.update { it.copy(isAuthBusy = false) }
+            if (res.isOk && res.json.optBoolean("is_authenticated", false)) {
+                onAuthenticatedSuccess(res.json.optString("message", "أهلاً بك مجدداً في رقميات! ✨"))
+            } else {
+                showToast(res.errorMessage)
+            }
+        }
+    }
+
+    fun registerNative(
+        firstName: String,
+        lastName: String,
+        email: String,
+        phone: String,
+        password: String,
+        confirmPassword: String
+    ) {
+        if (firstName.isBlank() || email.isBlank() || phone.isBlank() || password.isBlank()) {
+            showToast("يرجى تعبئة كافة الحقول المطلوبة لإنشاء الحساب.")
+            return
+        }
+        if (password.length < 10) {
+            showToast("كلمة المرور يجب أن تتكون من 10 خانات على الأقل لحماية حسابك.")
+            return
+        }
+        if (password != confirmPassword) {
+            showToast("تأكيد كلمة المرور غير متطابق.")
+            return
+        }
+        _uiState.update { it.copy(isAuthBusy = true) }
+        viewModelScope.launch {
+            val body = JSONObject().apply {
+                put("first_name", firstName.trim())
+                put("last_name", lastName.trim())
+                put("email", email.trim())
+                put("phone", phone.trim())
+                put("password", password)
+                put("confirm_password", confirmPassword)
+                put("preferred_currency", _uiState.value.preferredCurrency)
+            }
+            val res = api.requestJson("/api/app/auth/register/", method = "POST", bodyJson = body)
+            _uiState.update { it.copy(isAuthBusy = false) }
+            if (!res.isOk) {
+                showToast(res.errorMessage)
+                return@launch
+            }
+            if (res.json.optBoolean("requires_otp", false)) {
+                _uiState.update {
+                    it.copy(
+                        pendingOtpState = PendingOtpVerificationState(
+                            pendingUid = res.json.optString("pending_uid"),
+                            email = res.json.optString("email", email.trim()),
+                            purpose = res.json.optString("purpose", "REGISTRATION"),
+                            infoMessage = res.json.optString("message", "تم إرسال رمز التحقق إلى بريدك الإلكتروني.")
+                        )
+                    )
+                }
+            } else {
+                onAuthenticatedSuccess(res.json.optString("message", "تم إنشاء حسابك بنجاح! 🎉"))
+            }
+        }
+    }
+
+    fun verifyEmailOtp(code: String) {
+        val otp = _uiState.value.pendingOtpState ?: return
+        if (code.trim().length < 4) {
+            showToast("يرجى إدخال رمز التحقق المكون من الأرقام المرسلة لبريدك.")
+            return
+        }
+        _uiState.update { it.copy(isAuthBusy = true) }
+        viewModelScope.launch {
+            val body = JSONObject()
+                .put("pending_uid", otp.pendingUid)
+                .put("email", otp.email)
+                .put("purpose", otp.purpose)
+                .put("action", "verify")
+                .put("code", code.trim())
+            val res = api.requestJson("/api/app/auth/verify-otp/", method = "POST", bodyJson = body)
+            _uiState.update { it.copy(isAuthBusy = false) }
+            if (res.isOk) {
+                onAuthenticatedSuccess(res.json.optString("message", "تم تفعيل حسابك بنجاح! 🎉"))
+            } else {
+                showToast(res.errorMessage)
+            }
+        }
+    }
+
+    fun resendEmailOtp() {
+        val otp = _uiState.value.pendingOtpState ?: return
+        _uiState.update { it.copy(isAuthBusy = true) }
+        viewModelScope.launch {
+            val body = JSONObject()
+                .put("pending_uid", otp.pendingUid)
+                .put("email", otp.email)
+                .put("purpose", otp.purpose)
+                .put("action", "resend")
+            val res = api.requestJson("/api/app/auth/verify-otp/", method = "POST", bodyJson = body)
+            _uiState.update { it.copy(isAuthBusy = false) }
+            showToast(if (res.isOk) res.json.optString("message", "تمت إعادة إرسال الرمز.") else res.errorMessage)
+        }
+    }
+
+    fun requestPasswordReset(email: String) {
+        if (email.isBlank()) {
+            showToast("يرجى إدخال البريد الإلكتروني المسجل.")
+            return
+        }
+        _uiState.update { it.copy(isAuthBusy = true) }
+        viewModelScope.launch {
+            val res = api.requestJson(
+                "/api/app/auth/forgot-password/",
+                method = "POST",
+                bodyJson = JSONObject().put("email", email.trim())
+            )
+            _uiState.update { it.copy(isAuthBusy = false) }
+            showToast(if (res.isOk) res.json.optString("message") else res.errorMessage)
+            if (res.isOk) {
+                _uiState.update { it.copy(authMode = "login") }
+            }
+        }
+    }
+
+    fun launchGoogleLogin() {
+        _effects.tryEmit(UiEffect.LaunchGoogleSso("${RaqamiyatApiService.BASE_URL}/auth/app-sso-handoff/"))
+    }
+
+    private fun onAuthenticatedSuccess(welcomeMsg: String) {
+        _uiState.update {
+            it.copy(
+                isAuthenticated = true,
+                showAuthScreen = false,
+                pendingOtpState = null
+            )
+        }
+        showToast(welcomeMsg)
+        refreshSessionAndProfile()
+        refreshWallet()
+        refreshOrders()
+        refreshNotifications()
+    }
+
+    fun updatePersonalProfile(firstName: String, lastName: String, phone: String) {
+        _uiState.update { it.copy(isAuthBusy = true) }
+        viewModelScope.launch {
+            val body = JSONObject()
+                .put("first_name", firstName.trim())
+                .put("last_name", lastName.trim())
+                .put("phone", phone.trim())
+            val res = api.requestJson("/api/app/profile/", method = "POST", bodyJson = body)
+            _uiState.update { it.copy(isAuthBusy = false, showEditProfileDialog = false) }
+            if (res.isOk) {
+                val prof = api.parseProfileJson(res.json)
+                _uiState.update { it.copy(userProfile = prof) }
+                showToast("تم حفظ بيانات ملفك الشخصي بنجاح ✅")
+            } else {
+                showToast(res.errorMessage)
+            }
+        }
+    }
+
+    fun changePasswordNative(currentPw: String, newPw: String, confirmPw: String) {
+        if (newPw.length < 10) {
+            showToast("كلمة المرور الجديدة يجب أن تكون 10 خانات على الأقل.")
+            return
+        }
+        if (newPw != confirmPw) {
+            showToast("تأكيد كلمة المرور غير متطابق.")
+            return
+        }
+        _uiState.update { it.copy(isAuthBusy = true) }
+        viewModelScope.launch {
+            val body = JSONObject()
+                .put("current_password", currentPw)
+                .put("new_password", newPw)
+                .put("confirm_password", confirmPw)
+            val res = api.requestJson("/api/app/profile/change-password/", method = "POST", bodyJson = body)
+            _uiState.update { it.copy(isAuthBusy = false, showChangePasswordDialog = if (res.isOk) false else true) }
+            showToast(if (res.isOk) res.json.optString("message", "تم تغيير كلمة المرور بنجاح!") else res.errorMessage)
+        }
+    }
+
+    fun logoutNative() {
+        viewModelScope.launch {
+            api.requestJson("/api/app/auth/logout/", method = "POST", bodyJson = JSONObject())
+            try {
+                CookieManager.getInstance().removeAllCookies(null)
+                CookieManager.getInstance().flush()
+            } catch (_: Exception) {
+            }
+            storage.clearSession()
+            _uiState.update {
+                it.copy(
+                    isAuthenticated = false,
+                    userProfile = UserProfileModel(),
+                    orders = emptyList(),
+                    selectedOrderDetail = null,
+                    walletState = it.walletState.copy(isAuthenticated = false, balanceUsd = 0.0, balanceSyp = 0.0)
+                )
+            }
+            showToast("تم تسجيل الخروج بنجاح.")
+        }
+    }
+
+    fun setEditProfileDialog(open: Boolean) {
+        _uiState.update { it.copy(showEditProfileDialog = open) }
+    }
+
+    fun setChangePasswordDialog(open: Boolean) {
+        _uiState.update { it.copy(showChangePasswordDialog = open) }
+    }
+
+    fun setNotificationsScreen(open: Boolean) {
+        _uiState.update { it.copy(showNotificationsScreen = open) }
+        if (open) {
+            refreshNotifications()
+            markNotificationsRead()
+        }
+    }
+
+    fun openNotificationTarget(notif: AppNotificationModel) {
+        val url = notif.actionUrl.trim()
+        _uiState.update { it.copy(showNotificationsScreen = false) }
+        when {
+            url.contains("/orders/") -> {
+                val uuidRegex = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+                val match = uuidRegex.find(url)?.value
+                selectTab(BottomNavTab.ORDERS)
+                if (match != null) openOrderDetail(match)
+            }
+            url.contains("/wallet") || url.contains("/deposits") -> openWalletScreen(true)
+            url.contains("/catalog/") -> {
+                val slug = url.substringAfter("/catalog/").trim('/').substringBefore('/')
+                if (slug.isNotBlank()) openProductById(slug)
+            }
+        }
+    }
+
+    fun setLegalDoc(docType: String?) {
+        _uiState.update { it.copy(activeLegalDoc = docType) }
+    }
+
+    fun openFallbackWebPage(url: String, title: String) {
+        _uiState.update { it.copy(fallbackWebUrl = url, fallbackWebTitle = title) }
+    }
+
+    fun closeFallbackWebPage() {
+        _uiState.update { it.copy(fallbackWebUrl = null, fallbackWebTitle = "") }
+        refreshWallet()
+        refreshOrders()
+    }
+
+    fun copyToClipboard(label: String, text: String) {
+        _effects.tryEmit(UiEffect.CopyText(label, text))
+        showToast("تم نسخ $label إلى الحافظة 📋")
+    }
+
+    fun launchAdminCameraStudio() {
+        _effects.tryEmit(UiEffect.LaunchAdminCameraStudio)
+    }
+
+    // ─── Deep Link & App Link Router ────────────────────────────────────
+    fun handleIncomingDeepLink(rawUri: String) {
+        if (rawUri.isBlank()) return
+        when {
+            rawUri.startsWith("raqamiyat://auth") -> {
+                val tokenParam = android.net.Uri.parse(rawUri).getQueryParameter("token")
+                if (!tokenParam.isNullOrBlank()) {
+                    viewModelScope.launch {
+                        val res = api.requestJson("/auth/app-sso-exchange/?token=$tokenParam")
+                        if (res.httpCode in 200..399) {
+                            onAuthenticatedSuccess("تم تسجيل الدخول عبر حساب Google بنجاح! ✨")
+                        }
+                    }
+                } else {
+                    onAuthenticatedSuccess("تم تسجيل الدخول بنجاح!")
+                }
+            }
+            rawUri.contains("/payments/shamcash/redirect") || rawUri.contains("/payments/status") -> {
+                verifyPendingShamCashOnResume()
+                refreshWallet()
+                refreshOrders()
+                showToast("جاري التحقق من حالة عملية الدفع...")
+            }
+            rawUri.contains("/catalog/") -> {
+                val idPart = rawUri.substringAfter("/catalog/").trim('/').substringBefore('?').substringBefore('/')
+                if (idPart.isNotBlank()) openProductById(idPart)
+            }
+            rawUri.contains("/dashboard/orders/") -> {
+                val idPart = rawUri.substringAfter("/dashboard/orders/").trim('/').substringBefore('/')
+                selectTab(BottomNavTab.ORDERS)
+                if (idPart.length >= 32) openOrderDetail(idPart)
+            }
+            rawUri.startsWith("raqamiyat://wallet") -> openWalletScreen(true)
+            rawUri.startsWith("raqamiyat://order") -> {
+                val oid = android.net.Uri.parse(rawUri).getQueryParameter("id").orEmpty()
+                selectTab(BottomNavTab.ORDERS)
+                if (oid.isNotBlank()) openOrderDetail(oid)
+            }
+            rawUri.startsWith("raqamiyat://product") -> {
+                val pid = android.net.Uri.parse(rawUri).getQueryParameter("id").orEmpty()
+                if (pid.isNotBlank()) openProductById(pid)
+            }
+        }
+    }
+}

@@ -1,5 +1,5 @@
 from django.urls import path
-from apps.site import views, api_views
+from apps.site import views, api_views, views_app_api
 from apps.payments import views_mtn, views_paymera, views_shamcash, views_shamcash_admin
 from apps.stores import views_admin, views_saas
 
@@ -189,15 +189,25 @@ urlpatterns = [
     path("control/camera-studio/process-ajax/", views.control_camera_studio_process_ajax, name="control_camera_studio_process_ajax"),
     path("control/camera-studio/lookup-product/", views.control_camera_studio_lookup_product, name="control_camera_studio_lookup_product"),
     path("api/studio/lookup-product/", views.control_camera_studio_lookup_product, name="api_studio_lookup_product"),
+    path("api/app/home/", views_app_api.api_app_home_feed, name="api_app_home_feed"),
     path("api/app/session/", views.api_app_session_info, name="api_app_session_info"),
     path("api/app/auth/login/", views.api_app_native_login, name="api_app_native_login"),
+    path("api/app/auth/register/", views_app_api.api_app_auth_register, name="api_app_auth_register"),
+    path("api/app/auth/verify-otp/", views_app_api.api_app_auth_verify_otp, name="api_app_auth_verify_otp"),
+    path("api/app/auth/forgot-password/", views_app_api.api_app_auth_forgot_password, name="api_app_auth_forgot_password"),
     path("api/app/auth/logout/", views.api_app_native_logout, name="api_app_native_logout"),
+    path("api/app/profile/", views_app_api.api_app_profile, name="api_app_profile"),
+    path("api/app/profile/change-password/", views_app_api.api_app_change_password, name="api_app_change_password"),
+    path("api/app/coupons/validate/", views_app_api.api_app_validate_coupon, name="api_app_validate_coupon"),
+    path("api/app/legal/", views_app_api.api_app_legal_pages, name="api_app_legal_pages"),
     path("api/app/version/", views.api_app_version_info, name="api_app_version_info"),
     path("api/app/notifications/", views.api_app_notifications, name="api_app_notifications"),
+    path("api/app/notifications/mark-read/", views_app_api.api_app_notifications_mark_read, name="api_app_notifications_mark_read"),
     path("api/app/wallet/", views.api_app_wallet_info, name="api_app_wallet_info"),
     path("api/app/gateway-logo/<str:provider>/", views.api_app_gateway_logo, name="api_app_gateway_logo"),
     path("api/app/wallet/redeem-card/", views.api_app_redeem_recharge_card, name="api_app_redeem_recharge_card"),
     path("api/app/orders/", views.api_app_orders_list, name="api_app_orders_list"),
+    path("api/app/orders/<uuid:pk>/", views_app_api.api_app_order_detail, name="api_app_order_detail"),
     path("api/app/orders/<uuid:pk>/action/", views.api_app_order_action, name="api_app_order_action"),
     path("api/app/orders/create/", views.api_app_create_order, name="api_app_create_order"),
     path("api/app/payments/deposit/", views.api_app_payment_deposit, name="api_app_payment_deposit"),

@@ -1,0 +1,462 @@
+package com.raqamiyat.app.data
+
+import android.webkit.CookieManager
+import com.raqamiyat.app.model.*
+import com.raqamiyat.app.security.SecureSessionStorage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.OutputStreamWriter
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.UUID
+
+/**
+ * Official HTTPS Repository & API Service for Raqamiyat Native Android App.
+ * Connects exclusively to https://raqamiyatapp.com with automatic Cookie + Encrypted Token sync
+ * and Idempotency-Key protection on financial endpoints.
+ */
+class RaqamiyatApiService(private val storage: SecureSessionStorage) {
+
+    companion object {
+        const val BASE_URL = "https://raqamiyatapp.com"
+        private const val USER_AGENT = "RaqamiyatNativeAndroid/4.0.0 (Kotlin; JetpackCompose)"
+    }
+
+    data class ApiResult(
+        val httpCode: Int,
+        val json: JSONObject,
+        val rawText: String
+    ) {
+        val isOk: Boolean get() = httpCode in 200..299 && json.optString("status") != "error"
+        val errorMessage: String
+            get() = json.optString("message").ifBlank {
+                json.optString("error").ifBlank { "تعذر إتمام العملية، يرجى التحقق من الاتصال والمحاولة مجدداً." }
+            }
+    }
+
+    suspend fun requestJson(
+        path: String,
+        method: String = "GET",
+        bodyJson: JSONObject? = null,
+        idempotencyKey: String? = null,
+        timeoutMs: Int = 18000
+    ): ApiResult = withContext(Dispatchers.IO) {
+        val fullUrl = if (path.startsWith("http")) path else "$BASE_URL$path"
+        val conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            connectTimeout = timeoutMs
+            readTimeout = timeoutMs
+            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("X-Requested-With", "XMLHttpRequest")
+            val token = storage.getAuthToken()
+            if (token.isNotBlank()) {
+                setRequestProperty("X-App-Auth-Token", token)
+            }
+            if (!idempotencyKey.isNullOrBlank()) {
+                setRequestProperty("X-Idempotency-Key", idempotencyKey)
+            }
+            try {
+                val cookie = CookieManager.getInstance().getCookie(BASE_URL)
+                if (!cookie.isNullOrBlank()) {
+                    setRequestProperty("Cookie", cookie)
+                }
+            } catch (_: Exception) {
+            }
+        }
+
+        try {
+            if (method == "POST" && bodyJson != null) {
+                conn.doOutput = true
+                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
+                    writer.write(bodyJson.toString())
+                    writer.flush()
+                }
+            } else {
+                conn.connect()
+            }
+
+            val code = conn.responseCode
+            try {
+                val setCookies = conn.headerFields["Set-Cookie"]
+                if (!setCookies.isNullOrEmpty()) {
+                    val cm = CookieManager.getInstance()
+                    for (sc in setCookies) {
+                        cm.setCookie(BASE_URL, sc)
+                    }
+                    cm.flush()
+                }
+            } catch (_: Exception) {
+            }
+
+            val stream = if (code in 200..399) conn.inputStream else conn.errorStream
+            val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            val parsed = try {
+                JSONObject(raw)
+            } catch (_: Exception) {
+                JSONObject().put("status", "error").put("message", "تعذر قراءة استجابة الخادم ($code)")
+            }
+
+            // Persist refreshed app_auth_token whenever returned
+            val refreshedToken = parsed.optString("app_auth_token").trim()
+            if (refreshedToken.isNotEmpty()) {
+                storage.saveAuthToken(refreshedToken)
+            }
+
+            ApiResult(code, parsed, raw)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    fun parseHomeFeedJson(root: JSONObject): HomeFeedData {
+        val sypRate = root.optDouble("syp_buy_rate", root.optDouble("syp_rate", 15000.0)).let {
+            if (it > 10.0) it else 15000.0
+        }
+        storage.setSypRate(sypRate)
+
+        val banners = buildList {
+            val arr = root.optJSONArray("banners") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val b = arr.optJSONObject(i) ?: continue
+                add(
+                    BannerModel(
+                        id = b.optString("id", "b_$i"),
+                        tag = b.optString("tag", "رقميات"),
+                        title = b.optString("title"),
+                        subtitle = b.optString("subtitle"),
+                        actionType = b.optString("action_type", "catalog"),
+                        actionTarget = b.optString("action_target", "")
+                    )
+                )
+            }
+        }
+
+        val categories = buildList {
+            val arr = root.optJSONArray("categories") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val c = arr.optJSONObject(i) ?: continue
+                add(
+                    CategoryModel(
+                        id = c.optString("id"),
+                        name = c.optString("name"),
+                        imageUrl = c.optString("image"),
+                        isFeatured = c.optBoolean("is_featured", false),
+                        productCount = c.optInt("product_count", 0)
+                    )
+                )
+            }
+        }
+
+        fun parseProductsArray(key: String): List<ProductModel> {
+            val arr = root.optJSONArray(key) ?: return emptyList()
+            return buildList {
+                for (i in 0 until arr.length()) {
+                    val p = arr.optJSONObject(i) ?: continue
+                    add(parseProductJson(p, sypRate))
+                }
+            }
+        }
+
+        val allProducts = parseProductsArray("all_products").ifEmpty { parseProductsArray("products") }
+        val featured = parseProductsArray("featured_products").ifEmpty { allProducts.filter { it.isFeatured }.take(8) }
+        val offers = parseProductsArray("offer_products").ifEmpty { allProducts.filter { it.isSale }.take(8) }
+        val bestSellers = parseProductsArray("best_sellers").ifEmpty { allProducts.take(8) }
+        val digital = parseProductsArray("digital_products").ifEmpty { allProducts.filter { it.productType == "digital" }.take(12) }
+        val latest = parseProductsArray("latest_products").ifEmpty { allProducts.take(12) }
+        val gateways = parseGatewaysArray(root.optJSONArray("gateways"))
+
+        return HomeFeedData(
+            sypRate = sypRate,
+            banners = banners,
+            categories = categories,
+            featuredProducts = featured,
+            offerProducts = offers,
+            bestSellers = bestSellers,
+            digitalProducts = digital,
+            latestProducts = latest,
+            allProducts = allProducts,
+            gateways = gateways
+        )
+    }
+
+    private fun parseProductJson(p: JSONObject, sypRate: Double): ProductModel {
+        val variants = buildList {
+            val vArr = p.optJSONArray("variants") ?: JSONArray()
+            for (j in 0 until vArr.length()) {
+                val v = vArr.optJSONObject(j) ?: continue
+                val vp = v.optDouble("price", 0.0)
+                add(
+                    VariantModel(
+                        id = v.optString("id"),
+                        name = v.optString("name"),
+                        sku = v.optString("sku"),
+                        priceUsd = vp,
+                        priceSyp = v.optDouble("price_syp", vp * sypRate)
+                    )
+                )
+            }
+        }
+
+        val fields = buildList {
+            val fArr = p.optJSONArray("form_fields") ?: JSONArray()
+            for (j in 0 until fArr.length()) {
+                val f = fArr.optJSONObject(j) ?: continue
+                val opts = buildList {
+                    val oArr = f.optJSONArray("options") ?: JSONArray()
+                    for (k in 0 until oArr.length()) {
+                        add(oArr.optString(k))
+                    }
+                }
+                add(
+                    FormFieldModel(
+                        name = f.optString("name", "note"),
+                        label = f.optString("label", "بيانات إضافية"),
+                        type = f.optString("type", "text"),
+                        placeholder = f.optString("placeholder", ""),
+                        required = f.optBoolean("required", false),
+                        options = opts
+                    )
+                )
+            }
+        }
+
+        val baseUsd = p.optDouble("price", variants.firstOrNull()?.priceUsd ?: 0.0)
+        return ProductModel(
+            id = p.optString("id"),
+            name = p.optString("name"),
+            code = p.optString("code"),
+            description = p.optString("description"),
+            instructions = p.optString("instructions"),
+            categoryId = p.optString("category_id"),
+            categoryName = p.optString("category_name", "متجر رقميات"),
+            imageUrl = p.optString("image"),
+            priceUsd = baseUsd,
+            priceSyp = p.optDouble("price_syp", baseUsd * sypRate),
+            productType = p.optString("product_type", "digital"),
+            isFeatured = p.optBoolean("is_featured", false),
+            isSale = p.optBoolean("is_sale", false),
+            isOutOfStock = p.optBoolean("is_out_of_stock", false),
+            deliveryTimeDisplay = p.optString("delivery_time_display", "تسليم فوري"),
+            formFields = fields,
+            variants = variants
+        )
+    }
+
+    fun parseGatewaysArray(arr: JSONArray?): List<GatewayModel> {
+        if (arr == null) return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val g = arr.optJSONObject(i) ?: continue
+                val curArr = g.optJSONArray("currencies") ?: JSONArray()
+                var hasUsd = false
+                var hasSyp = false
+                for (c in 0 until curArr.length()) {
+                    val code = curArr.optString(c).uppercase()
+                    if (code == "USD") hasUsd = true
+                    if (code == "SYP") hasSyp = true
+                }
+                if (!hasUsd && !hasSyp) {
+                    hasUsd = g.optBoolean("supports_usd", true)
+                    hasSyp = g.optBoolean("supports_syp", true)
+                }
+                add(
+                    GatewayModel(
+                        provider = g.optString("provider"),
+                        name = g.optString("name"),
+                        subtitle = g.optString("subtitle", g.optString("description", "")),
+                        logoUrl = g.optString("logo_url", g.optString("icon_url", "")),
+                        type = g.optString("type", "api_gateway"),
+                        supportsUsd = hasUsd,
+                        supportsSyp = hasSyp,
+                        isComingSoon = g.optBoolean("is_coming_soon", false),
+                        isMaintenanceMode = g.optBoolean("is_maintenance_mode", false),
+                        minDepositUsd = g.optDouble("min_deposit_usd", 0.0),
+                        maxDepositUsd = g.optDouble("max_deposit_usd", 0.0),
+                        depositFeePercent = g.optDouble("deposit_fee_percent", 0.0),
+                        manualInstructions = g.optString("instructions", ""),
+                        accountIdentifier = g.optString("account_number", g.optString("wallet_address", ""))
+                    )
+                )
+            }
+        }
+    }
+
+    fun parseWalletJson(root: JSONObject): WalletState {
+        val rate = root.optDouble("syp_buy_rate", root.optDouble("syp_rate", storage.getSypRate()))
+        if (rate > 10.0) storage.setSypRate(rate)
+        val phones = buildList {
+            val pArr = root.optJSONArray("saved_mtn_phones") ?: JSONArray()
+            for (i in 0 until pArr.length()) {
+                val ph = pArr.optString(i).trim()
+                if (ph.isNotEmpty()) add(ph)
+            }
+        }
+        val txs = buildList {
+            val tArr = root.optJSONArray("recent_transactions") ?: JSONArray()
+            for (i in 0 until tArr.length()) {
+                val t = tArr.optJSONObject(i) ?: continue
+                add(
+                    WalletTransactionModel(
+                        id = t.optString("id"),
+                        methodName = t.optString("method_name", "شحن رصيد"),
+                        amount = t.optDouble("amount", 0.0),
+                        currency = t.optString("currency", "USD"),
+                        status = t.optString("status", "pending"),
+                        statusAr = t.optString("status_ar", "قيد المراجعة"),
+                        createdAt = t.optString("created_at")
+                    )
+                )
+            }
+        }
+        return WalletState(
+            isAuthenticated = root.optBoolean("is_authenticated", false),
+            balanceUsd = root.optDouble("balance_usd", 0.0),
+            balanceSyp = root.optDouble("balance_syp", 0.0),
+            walletCurrency = root.optString("wallet_currency", "USD"),
+            sypRate = rate,
+            gateways = parseGatewaysArray(root.optJSONArray("gateways")),
+            savedMtnPhones = phones,
+            recentTransactions = txs
+        )
+    }
+
+    fun parseOrdersListJson(root: JSONObject): List<OrderSummaryModel> {
+        val arr = root.optJSONArray("orders") ?: return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val ffMap = mutableMapOf<String, String>()
+                val ffObj = o.optJSONObject("fulfillment")
+                if (ffObj != null) {
+                    val keys = ffObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        ffMap[k] = ffObj.optString(k)
+                    }
+                }
+                add(
+                    OrderSummaryModel(
+                        id = o.optString("id"),
+                        number = o.optString("number"),
+                        title = o.optString("title", "طلب رقميات"),
+                        imageUrl = o.optString("image_url"),
+                        status = o.optString("status"),
+                        statusAr = o.optString("status_ar", o.optString("status")),
+                        isPaid = o.optBoolean("is_paid", false),
+                        paymentMethodAr = o.optString("payment_method_ar", "محفظة رقميات"),
+                        totalUsd = o.optDouble("total_usd", 0.0),
+                        totalSyp = o.optDouble("total_syp", 0.0),
+                        createdAt = o.optString("created_at"),
+                        fulfillment = ffMap,
+                        canCancel = o.optBoolean("can_cancel", false)
+                    )
+                )
+            }
+        }
+    }
+
+    fun parseOrderDetailJson(root: JSONObject): OrderDetailModel? {
+        val o = root.optJSONObject("order") ?: return null
+        val items = buildList {
+            val arr = o.optJSONArray("items") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val it = arr.optJSONObject(i) ?: continue
+                add(
+                    OrderLineItem(
+                        id = it.optString("id"),
+                        productId = it.optString("product_id"),
+                        productName = it.optString("product_name"),
+                        variantName = it.optString("variant_name"),
+                        imageUrl = it.optString("image_url"),
+                        quantity = it.optInt("quantity", 1),
+                        unitPriceUsd = it.optDouble("unit_price_usd", 0.0),
+                        subtotalUsd = it.optDouble("subtotal_usd", 0.0),
+                        subtotalSyp = it.optDouble("subtotal_syp", 0.0)
+                    )
+                )
+            }
+        }
+        val ffMap = mutableMapOf<String, String>()
+        o.optJSONObject("fulfillment")?.let { ff ->
+            val keys = ff.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                ffMap[k] = ff.optString(k)
+            }
+        }
+        val custInputs = buildList {
+            val arr = o.optJSONArray("customer_inputs") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val pair = arr.optJSONArray(i)
+                if (pair != null && pair.length() >= 2) {
+                    add(pair.optString(0) to pair.optString(1))
+                } else {
+                    val obj = arr.optJSONObject(i)
+                    if (obj != null) {
+                        add(obj.optString("label", "البيانات") to obj.optString("value", ""))
+                    }
+                }
+            }
+        }
+        val logs = buildList {
+            val arr = o.optJSONArray("logs") ?: JSONArray()
+            for (i in 0 until arr.length()) {
+                val lg = arr.optJSONObject(i) ?: continue
+                add(
+                    OrderLogEntry(
+                        status = lg.optString("status"),
+                        note = lg.optString("note"),
+                        createdAt = lg.optString("created_at")
+                    )
+                )
+            }
+        }
+        return OrderDetailModel(
+            id = o.optString("id"),
+            number = o.optString("number"),
+            status = o.optString("status"),
+            statusAr = o.optString("status_ar"),
+            isPaid = o.optBoolean("is_paid", false),
+            paymentMethodAr = o.optString("payment_method_ar"),
+            subtotalUsd = o.optDouble("subtotal_usd", 0.0),
+            discountUsd = o.optDouble("discount_usd", 0.0),
+            totalUsd = o.optDouble("total_usd", 0.0),
+            totalSyp = o.optDouble("total_syp", 0.0),
+            createdAt = o.optString("created_at"),
+            items = items,
+            fulfillment = ffMap,
+            customerInputs = custInputs,
+            logs = logs,
+            canCancel = o.optBoolean("can_cancel", false),
+            refundRequested = o.optBoolean("refund_requested", false),
+            canRequestRefund = o.optBoolean("can_request_refund", false)
+        )
+    }
+
+    fun parseProfileJson(root: JSONObject): UserProfileModel {
+        val p = root.optJSONObject("profile") ?: JSONObject()
+        return UserProfileModel(
+            uid = p.optString("uid"),
+            username = p.optString("username"),
+            email = p.optString("email"),
+            firstName = p.optString("first_name"),
+            lastName = p.optString("last_name"),
+            fullName = p.optString("full_name"),
+            phone = p.optString("phone"),
+            tierAr = p.optString("tier_ar", "عميل"),
+            emailVerified = p.optBoolean("email_verified", false),
+            kycStatus = p.optString("kyc_status", "none"),
+            twoFactorEnabled = p.optBoolean("two_factor_enabled", false),
+            isAdmin = p.optBoolean("is_admin", false),
+            ordersTotal = p.optInt("orders_total", 0),
+            ordersCompleted = p.optInt("orders_completed", 0),
+            joinedAt = p.optString("joined_at")
+        )
+    }
+
+    fun newIdempotencyKey(prefix: String): String = "${prefix}_${UUID.randomUUID()}"
+}

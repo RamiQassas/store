@@ -8298,14 +8298,15 @@ def api_app_version_info(request):
     platform_url = (getattr(settings, "SITE_URL", "https://raqamiyatapp.com") or "https://raqamiyatapp.com").rstrip("/")
     return JsonResponse({
         "status": "ok",
-        "version_code": 330,
-        "version_name": "3.3.0",
+        "version_code": 400,
+        "version_name": "4.0.0",
         "live_sync": True,
         "commit": get_local_commit_sha(),
         "apk_url": "https://github.com/RamiQassas/store/releases/download/v2.0.0-apk/Raqamiyat-Release.apk",
+        "aab_url": "https://github.com/RamiQassas/store/releases/download/v2.0.0-apk/Raqamiyat-Release.aab",
         "local_apk_url": f"{platform_url}/download/app/?direct=1",
         "force_update": False,
-        "release_notes": "إصدار عالمي جديد بالكامل (Raqamiyat Ultra v3.3.0): تصميم Fintech زجاجي وذهبي فاخر، أيقونات متجهة احترافية، سلايدر تفاعلي متحرك، حركات فيزيائية انسيابية، شريط سفلي عائم، ومزامنة حية للرصيد والبوابات.",
+        "release_notes": "إصدار أندرويد أصلي متكامل (Raqamiyat Native v4.0.0 - Jetpack Compose): شاشة ترحيب تفاعلية للتثبيت الأول، سلة وكوبونات خصم، مفضلة، إدارة حساب وتوثيق، تفاصيل طلبات وأكواد فورية، وتكامل بوابات الدفع الرسمية.",
     })
 
 
@@ -9011,6 +9012,12 @@ def api_app_payment_deposit(request):
         payload = request.POST
 
     provider = str(payload.get("provider", "")).strip()
+    idem_key = str(request.headers.get("X-Idempotency-Key") or payload.get("idempotency_key") or "").strip()
+    if idem_key:
+        from django.core.cache import cache
+        lock_k = f"app_dep_idem_{user.id}_{idem_key[:64]}"
+        if not cache.add(lock_k, "1", timeout=45):
+            return JsonResponse({"status": "error", "message": "جاري معالجة طلب الإيداع بالفعل، يرجى الانتظار لثوانٍ وعدم تكرار الضغط."}, status=429)
     provider_low = provider.lower()
     if provider_low == "shamcash":
         provider_low = "sham_cash"
@@ -9382,6 +9389,12 @@ def api_app_create_order(request):
         payload = request.POST
 
     payment_method = str(payload.get("payment_method", "wallet")).strip().lower() or "wallet"
+    idem_key = str(request.headers.get("X-Idempotency-Key") or payload.get("idempotency_key") or "").strip()
+    if idem_key:
+        from django.core.cache import cache
+        lock_k = f"app_ord_idem_{user.id}_{idem_key[:64]}"
+        if not cache.add(lock_k, "1", timeout=45):
+            return JsonResponse({"status": "error", "message": "جاري تنفيذ طلبك بالفعل، يرجى الانتظار لثوانٍ وعدم تكرار الضغط."}, status=429)
     gateway_curr = str(payload.get("currency_code") or payload.get("gateway_currency") or "USD").strip().upper()
     if gateway_curr not in ("USD", "SYP"):
         gateway_curr = "USD"
@@ -9421,6 +9434,19 @@ def api_app_create_order(request):
 
         if not items_data:
             return JsonResponse({"status": "error", "message": "السلة فارغة أو المنتجات غير متوفرة حالياً"}, status=400)
+
+        if coupon_code:
+            try:
+                from apps.orders.models import Coupon as _Coupon
+                from apps.orders.services import validate_coupon as _validate_coupon
+                store_filter_c = {"store": req_store} if req_store else {"store__isnull": True}
+                c_obj = _Coupon.all_objects.filter(code__iexact=coupon_code, is_active=True, **store_filter_c).first()
+                first_v = ProductVariant.all_objects.select_related("product").filter(id=items_data[0]["variant_id"]).first()
+                if c_obj and first_v:
+                    disc_c = _validate_coupon(c_obj, user, first_v, subtotal=total_needed)
+                    total_needed = max(Decimal("0.00"), total_needed - disc_c)
+            except Exception:
+                pass
 
         wallet = get_or_create_wallet(user)
         if wallet.available_balance < total_needed:
@@ -9844,6 +9870,35 @@ def api_app_order_action(request, pk):
             "message": f"حالة الطلب الحالية: {order.get_status_display()}",
         })
 
+    if action == "request_refund":
+        if not order.is_paid or order.status in (Order.Status.CANCELLED, Order.Status.REFUNDED):
+            return JsonResponse({"status": "error", "message": "لا يمكن تقديم طلب استرداد لهذا الطلب في حالته الحالية."}, status=400)
+        reason = str(payload.get("reason") or "طلب استرداد من العميل عبر تطبيق رقميات").strip()[:300]
+        meta = order.metadata if isinstance(order.metadata, dict) else {}
+        if meta.get("refund_requested"):
+            return JsonResponse({"status": "error", "message": "تم إرسال طلب استرداد لهذا الطلب مسبقاً وهو قيد المراجعة."}, status=400)
+        meta["refund_requested"] = True
+        meta["refund_reason"] = reason
+        meta["refund_requested_at"] = timezone.now().isoformat()
+        order.metadata = meta
+        order.save(update_fields=["metadata", "updated_at"])
+        OrderLog.objects.create(order=order, status=order.status, note=f"طلب استرداد من التطبيق: {reason}", created_by=user)
+        try:
+            from apps.notifications.services import notify_staff
+            notify_staff(
+                f"طلب استرداد للطلب #{order.number}",
+                f"تقدم العميل {user.display_name} بطلب استرداد للطلب #{order.number}. السبب: {reason}",
+                action_url=f"/control/orders/{order.id}/",
+                store=order.store,
+            )
+        except Exception:
+            pass
+        return JsonResponse({
+            "status": "success",
+            "refund_requested": True,
+            "message": "تم تسجيل طلب الاسترداد بنجاح وإرساله للإدارة للمراجعة.",
+        })
+
     return JsonResponse({"status": "error", "message": "إجراء غير معروف"}, status=400)
 
 
@@ -10163,7 +10218,7 @@ def download_android_apk(request):
                 open(found_path, "rb"),
                 content_type="application/vnd.android.package-archive",
                 as_attachment=True,
-                filename="Raqamiyat-v3.3.0.apk"
+                filename="Raqamiyat-v4.0.0.apk"
             )
             response["Content-Length"] = os.path.getsize(found_path)
             response["Cache-Control"] = "no-store"

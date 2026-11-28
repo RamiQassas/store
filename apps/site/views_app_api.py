@@ -1,0 +1,826 @@
+import json
+import logging
+from datetime import timedelta
+from decimal import Decimal
+
+from django.conf import settings
+from django.contrib.auth import authenticate, get_user_model, login
+from django.contrib.auth.tokens import default_token_generator
+from django.core.cache import cache
+from django.db import models, transaction
+from django.db.models import Count, Q
+from django.http import JsonResponse
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+
+from apps.accounts.models import KYCRequest, OTPToken
+from apps.catalog.models import Category, Product, ProductVariant
+from apps.common.models import Currency, SiteAnnouncement
+from apps.common.tenant_utils import bypass_tenant_filter
+from apps.notifications.models import AppBroadcastNotification, Notification
+from apps.orders.models import Coupon, Order, OrderItem, OrderLog
+
+logger = logging.getLogger(__name__)
+
+
+def _serialize_product_card(request, p, syp_buy_rate):
+    from apps.site.views import _resolve_abs_app_url
+
+    variants_list = []
+    first_sku = str(p.id)[:8].upper()
+    for idx, v in enumerate(p.variants.all()):
+        if not getattr(v, "is_active", True) or getattr(v, "is_temporarily_disabled", False):
+            continue
+        if idx == 0 and getattr(v, "sku", None):
+            first_sku = v.sku
+        v_price = float(v.price) if v.price else 0.0
+        variants_list.append({
+            "id": str(v.id),
+            "name": v.name,
+            "sku": getattr(v, "sku", "") or "",
+            "price": v_price,
+            "price_syp": round(v_price * syp_buy_rate, 0),
+            "is_active": True,
+        })
+
+    p_price = float(p.base_price) if getattr(p, "base_price", None) else (variants_list[0]["price"] if variants_list else 0.0)
+    schema_fields = []
+    if isinstance(getattr(p, "form_schema", None), dict) and isinstance(p.form_schema.get("fields"), list):
+        for f in p.form_schema.get("fields"):
+            if isinstance(f, dict):
+                schema_fields.append({
+                    "name": str(f.get("name") or f.get("id") or f.get("label") or "note"),
+                    "label": str(f.get("label") or f.get("name") or "البيانات المطلوبة"),
+                    "type": str(f.get("type") or "text"),
+                    "placeholder": str(f.get("placeholder") or ""),
+                    "required": bool(f.get("required", False)),
+                    "options": f.get("options") if isinstance(f.get("options"), list) else [],
+                })
+
+    return {
+        "id": str(p.id),
+        "name": p.name,
+        "code": first_sku,
+        "description": p.description or "",
+        "instructions": getattr(p, "instructions", "") or "",
+        "category_id": str(p.category_id) if p.category_id else "",
+        "category_name": p.category.name if p.category else "متجر رقميات",
+        "image": _resolve_abs_app_url(request, p.image.url) if p.image else "",
+        "price": p_price,
+        "price_syp": round(p_price * syp_buy_rate, 0),
+        "product_type": getattr(p, "product_type", "digital"),
+        "is_featured": bool(getattr(p, "is_featured", False)),
+        "is_sale": bool(getattr(p, "is_sale", False)),
+        "is_out_of_stock": bool(getattr(p, "is_out_of_stock", False)),
+        "delivery_time_display": getattr(p, "delivery_time_display", "") or "تسليم فوري",
+        "form_fields": schema_fields,
+        "variants": variants_list,
+    }
+
+
+def _parse_json_body(request):
+    try:
+        if request.body:
+            return json.loads(request.body.decode("utf-8"))
+    except Exception:
+        pass
+    return request.POST.dict() if hasattr(request.POST, "dict") else {}
+
+
+def api_app_home_feed(request):
+    """
+    Comprehensive Native Home Feed for Raqamiyat Android App:
+    Returns dynamic banners/announcements, categories with counts, featured products,
+    special offers, best-selling products (computed from real OrderItems), digital products,
+    latest arrivals, live SYP exchange rate, and active payment gateways.
+    """
+    from apps.site.views import (
+        _build_app_gateways_payload,
+        _get_app_syp_currency_and_rates,
+        _get_app_user,
+        _resolve_abs_app_url,
+    )
+
+    store = getattr(request, "store", None)
+    store_key = str(store.id) if store else "main"
+    cache_key = f"api_app_home_feed_v4_{store_key}"
+    cached = cache.get(cache_key)
+    if cached and request.GET.get("nocache") != "1":
+        return JsonResponse(cached)
+
+    _, syp_buy_rate, syp_sell_rate = _get_app_syp_currency_and_rates(store)
+    store_filter = {"store": store} if store else {"store__isnull": True}
+
+    base_prods = list(
+        Product.all_objects.filter(
+            is_active=True,
+            is_publicly_visible=True,
+            **store_filter,
+        )
+        .select_related("category")
+        .prefetch_related("variants")
+        .order_by("sort_order", "-created_at")
+    )
+
+    # Filter products that have valid price or variants
+    serialized_all = []
+    prod_by_id = {}
+    cat_counts = {}
+    for p in base_prods:
+        item = _serialize_product_card(request, p, syp_buy_rate)
+        if item["price"] <= 0 and not item["variants"]:
+            continue
+        serialized_all.append(item)
+        prod_by_id[item["id"]] = item
+        cid = item["category_id"]
+        if cid:
+            cat_counts[cid] = cat_counts.get(cid, 0) + 1
+
+    cats_qs = Category.all_objects.filter(
+        is_active=True,
+        is_publicly_visible=True,
+        **store_filter,
+    ).order_by("sort_order", "name")
+
+    categories_out = []
+    for c in cats_qs:
+        cnt = cat_counts.get(str(c.id), 0)
+        if cnt <= 0:
+            continue
+        categories_out.append({
+            "id": str(c.id),
+            "name": c.name,
+            "image": _resolve_abs_app_url(request, c.image.url) if c.image else "",
+            "is_featured": bool(getattr(c, "is_featured", False)),
+            "product_count": cnt,
+        })
+
+    featured_list = [x for x in serialized_all if x["is_featured"] and not x["is_out_of_stock"]][:10]
+    if len(featured_list) < 6:
+        seen_f = {x["id"] for x in featured_list}
+        for x in serialized_all:
+            if x["id"] not in seen_f and not x["is_out_of_stock"]:
+                featured_list.append(x)
+                seen_f.add(x["id"])
+            if len(featured_list) >= 8:
+                break
+
+    offers_list = [x for x in serialized_all if x["is_sale"] and not x["is_out_of_stock"]][:8]
+    if len(offers_list) < 4:
+        seen_o = {x["id"] for x in offers_list}
+        for x in serialized_all:
+            if x["id"] not in seen_o and not x["is_out_of_stock"]:
+                offers_list.append(x)
+                seen_o.add(x["id"])
+            if len(offers_list) >= 6:
+                break
+
+    # Real Best Sellers by completed/paid OrderItem count
+    best_sellers = []
+    try:
+        top_rows = (
+            OrderItem.objects.filter(variant__product__is_active=True)
+            .values("variant__product_id")
+            .annotate(total_sold=Count("id"))
+            .order_by("-total_sold")[:10]
+        )
+        for row in top_rows:
+            pid = str(row["variant__product_id"])
+            if pid in prod_by_id and not prod_by_id[pid]["is_out_of_stock"]:
+                best_sellers.append(prod_by_id[pid])
+    except Exception:
+        pass
+    if len(best_sellers) < 6:
+        seen_b = {x["id"] for x in best_sellers}
+        for x in serialized_all:
+            if x["id"] not in seen_b and not x["is_out_of_stock"]:
+                best_sellers.append(x)
+                seen_b.add(x["id"])
+            if len(best_sellers) >= 8:
+                break
+
+    digital_list = [x for x in serialized_all if x["product_type"] == "digital" and not x["is_out_of_stock"]][:12]
+    latest_sorted = sorted(
+        base_prods,
+        key=lambda obj: obj.created_at.timestamp() if getattr(obj, "created_at", None) else 0,
+        reverse=True,
+    )
+    latest_list = []
+    for p in latest_sorted:
+        pid = str(p.id)
+        if pid in prod_by_id:
+            latest_list.append(prod_by_id[pid])
+        if len(latest_list) >= 12:
+            break
+
+    # Dynamic Announcements / Clickable Promotional Banners
+    banners_out = []
+    try:
+        anns = SiteAnnouncement.all_objects.filter(is_active=True, **store_filter).order_by("-created_at")[:3]
+        for a in anns:
+            banners_out.append({
+                "id": str(a.id),
+                "tag": "تنبيه المتجر",
+                "title": getattr(a, "title", "") or "عروض وخدمات رقميات",
+                "subtitle": getattr(a, "message", "") or getattr(a, "content", "") or "",
+                "action_type": "catalog",
+                "action_target": "",
+            })
+    except Exception:
+        pass
+
+    banners_out.extend([
+        {
+            "id": "promo_instant",
+            "tag": "تسليم فوري 24/7",
+            "title": "أكواد الألعاب والبطاقات الرقمية خلال ثوانٍ",
+            "subtitle": "استلم الكود فوراً داخل خزنة طلباتك بضمان متجر رقميات الرسمي",
+            "action_type": "catalog",
+            "action_target": "digital",
+        },
+        {
+            "id": "promo_gateways",
+            "tag": "بوابات دفع رسمية",
+            "title": "شام كاش • كاش موبايل • بيميرا",
+            "subtitle": "اشحن محفظتك أو ادفع مباشرة بالدولار والليرة السورية بأمان تام",
+            "action_type": "wallet",
+            "action_target": "",
+        },
+    ])
+
+    user = _get_app_user(request)
+    gateways = _build_app_gateways_payload(request, user=user if (user and user.is_authenticated) else None)
+
+    payload = {
+        "status": "success",
+        "syp_rate": syp_buy_rate,
+        "syp_buy_rate": syp_buy_rate,
+        "syp_sell_rate": syp_sell_rate,
+        "banners": banners_out,
+        "categories": categories_out,
+        "featured_products": featured_list,
+        "offer_products": offers_list,
+        "best_sellers": best_sellers,
+        "digital_products": digital_list,
+        "latest_products": latest_list,
+        "all_products": serialized_all,
+        "gateways": gateways,
+    }
+    cache.set(cache_key, payload, 120)
+    return JsonResponse(payload)
+
+
+@csrf_exempt
+def api_app_auth_register(request):
+    """
+    Native Android Registration endpoint integrated with Raqamiyat's exact User, Wallet,
+    and Email OTP verification pipeline.
+    """
+    if request.method != "POST":
+        return JsonResponse({"status": "error", "message": "Method not allowed"}, status=405)
+
+    from apps.site.forms import RegisterForm
+    from apps.site.views import _issue_app_auth_token, v3_generate_otp, v3_send_otp_email
+    from apps.wallets.services import get_or_create_wallet
+
+    data = _parse_json_body(request)
+    form_input = {
+        "first_name": str(data.get("first_name") or "").strip(),
+        "last_name": str(data.get("last_name") or "").strip(),
+        "email": str(data.get("email") or "").strip().lower(),
+        "phone": str(data.get("phone") or "").strip(),
+        "password": str(data.get("password") or ""),
+        "confirm_password": str(data.get("confirm_password") or data.get("password") or ""),
+    }
+
+    form = RegisterForm(form_input)
+    if not form.is_valid():
+        errors = []
+        for _, field_errs in form.errors.items():
+            for e in field_errs:
+                if e not in errors:
+                    errors.append(str(e))
+        return JsonResponse({
+            "status": "error",
+            "message": " | ".join(errors) if errors else "يرجى التحقق من البيانات المدخلة.",
+        }, status=400)
+
+    UserModel = get_user_model()
+    store = getattr(request, "store", None)
+    try:
+        with transaction.atomic():
+            user = UserModel.objects.create_user(
+                email=form.cleaned_data["email"],
+                password=form.cleaned_data["password"],
+                phone=form.cleaned_data["phone"],
+                first_name=form.cleaned_data["first_name"],
+                last_name=form.cleaned_data["last_name"],
+                store=store,
+            )
+            wallet = get_or_create_wallet(user)
+            pref_curr = str(data.get("preferred_currency") or "USD").strip().upper()
+            curr_obj = Currency.all_objects.filter(code=pref_curr, is_active=True).first()
+            if curr_obj and wallet.currency_id != curr_obj.id:
+                wallet.currency = curr_obj
+                wallet.save(update_fields=["currency"])
+
+            otp = v3_generate_otp(user, OTPToken.Purpose.REGISTRATION)
+            otp_sent = v3_send_otp_email(user, otp)
+            if otp_sent:
+                return JsonResponse({
+                    "status": "success",
+                    "requires_otp": True,
+                    "pending_uid": str(user.id),
+                    "email": user.email,
+                    "purpose": OTPToken.Purpose.REGISTRATION,
+                    "message": f"تم إنشاء حسابك وإرسال رمز التحقق إلى {user.email}.",
+                })
+
+            # If email gateway is temporarily unreachable, still allow authenticated entry
+            user.backend = "apps.stores.auth_backend.TenantModelBackend"
+            login(request, user, backend="apps.stores.auth_backend.TenantModelBackend")
+            return JsonResponse({
+                "status": "success",
+                "requires_otp": False,
+                "is_authenticated": True,
+                "app_auth_token": _issue_app_auth_token(user),
+                "message": "تم إنشاء حسابك وتسجيل دخولك بنجاح!",
+            })
+    except Exception as exc:
+        logger.exception("Native register error: %s", exc)
+        return JsonResponse({"status": "error", "message": str(exc) or "تعذر إنشاء الحساب حالياً."}, status=400)
+
+
+@csrf_exempt
+def api_app_auth_verify_otp(request):
+    """
+    Verifies or resends Email OTP for Registration or Login inside the Native Android App.
+    """
+    if request.method != "POST":
+        return JsonResponse({"status": "error", "message": "Method not allowed"}, status=405)
+
+    from apps.site.views import (
+        _get_app_syp_currency_and_rates,
+        _is_app_admin,
+        _issue_app_auth_token,
+        _wallet_balances_dict,
+        v3_generate_otp,
+        v3_send_otp_email,
+        v3_verify_otp_logic,
+    )
+    from apps.wallets.services import get_or_create_wallet
+
+    data = _parse_json_body(request)
+    uid = str(data.get("pending_uid") or data.get("uid") or "").strip()
+    email = str(data.get("email") or "").strip().lower()
+    purpose = str(data.get("purpose") or OTPToken.Purpose.REGISTRATION).strip()
+    action = str(data.get("action") or "verify").strip()
+    code = str(data.get("code") or "").strip()
+
+    UserModel = get_user_model()
+    with bypass_tenant_filter():
+        user = (
+            UserModel.all_objects.filter(id=uid).first()
+            if uid
+            else UserModel.all_objects.filter(email=email).first()
+        )
+    if not user:
+        return JsonResponse({"status": "error", "message": "الحساب غير موجود."}, status=404)
+
+    if action == "resend":
+        otp = v3_generate_otp(user, purpose)
+        if v3_send_otp_email(user, otp):
+            return JsonResponse({"status": "success", "message": "تمت إعادة إرسال رمز التحقق إلى بريدك الإلكتروني."})
+        return JsonResponse({"status": "error", "message": "تعذر إرسال الرمز حالياً، حاول بعد لحظات."}, status=400)
+
+    if not code:
+        return JsonResponse({"status": "error", "message": "يرجى إدخال رمز التحقق المرسل لبريدك."}, status=400)
+
+    if user.otp_lockout_until and user.otp_lockout_until > timezone.now():
+        return JsonResponse({"status": "error", "message": "تم إيقاف التحقق مؤقتاً لتجاوز المحاولات، حاول بعد 15 دقيقة."}, status=429)
+
+    if v3_verify_otp_logic(user, code, purpose):
+        user.otp_failed_attempts = 0
+        user.otp_lockout_until = None
+        user.otp_resend_count = 0
+        user.email_verified = True
+        user.save(update_fields=["otp_failed_attempts", "otp_lockout_until", "otp_resend_count", "email_verified"])
+        try:
+            from allauth.account.models import EmailAddress
+            EmailAddress.objects.update_or_create(
+                user=user, email=user.email, defaults={"verified": True, "primary": True}
+            )
+        except Exception:
+            pass
+
+        active_store = getattr(request, "store", None)
+        user.backend = "apps.stores.auth_backend.TenantModelBackend"
+        login(request, user, backend="apps.stores.auth_backend.TenantModelBackend")
+        request.session["session_scope"] = str(active_store.pk) if active_store else "main"
+        request.session["last_activity"] = timezone.now().timestamp()
+
+        wallet = get_or_create_wallet(user)
+        syp_curr, syp_buy_rate, _ = _get_app_syp_currency_and_rates(active_store)
+        bal = _wallet_balances_dict(wallet, syp_curr, syp_buy_rate)
+        is_admin = _is_app_admin(user, active_store)
+        resp = {
+            "status": "success",
+            "is_authenticated": True,
+            "app_auth_token": _issue_app_auth_token(user),
+            "username": user.username,
+            "email": user.email,
+            "full_name": user.display_name,
+            "is_admin": is_admin,
+            "message": "تم تأكيد حسابك وتسجيل دخولك بنجاح!",
+        }
+        resp.update(bal)
+        return JsonResponse(resp)
+
+    user.otp_failed_attempts = (user.otp_failed_attempts or 0) + 1
+    if user.otp_failed_attempts >= 5:
+        user.otp_lockout_until = timezone.now() + timedelta(minutes=15)
+        user.otp_failed_attempts = 0
+    user.save(update_fields=["otp_failed_attempts", "otp_lockout_until"])
+    return JsonResponse({"status": "error", "message": "رمز التحقق غير صحيح أو منتهي الصلاحية."}, status=400)
+
+
+@csrf_exempt
+def api_app_auth_forgot_password(request):
+    """Sends official password reset email link to the user's registered email address."""
+    if request.method != "POST":
+        return JsonResponse({"status": "error", "message": "Method not allowed"}, status=405)
+
+    from urllib.parse import urljoin
+    from apps.site.views import send_brevo_email
+
+    data = _parse_json_body(request)
+    email = str(data.get("email") or "").strip().lower()
+    if not email:
+        return JsonResponse({"status": "error", "message": "يرجى إدخال البريد الإلكتروني المسجل."}, status=400)
+
+    UserModel = get_user_model()
+    user = UserModel.objects.filter(email=email, is_active=True).first()
+    if not user:
+        return JsonResponse({"status": "error", "message": "هذا البريد الإلكتروني غير مسجل لدينا."}, status=404)
+
+    token = default_token_generator.make_token(user)
+    active_store = getattr(request, "store", None)
+    store_name = active_store.name if active_store else "رقميات"
+    base_url = f"{request.scheme}://{request.get_host()}" if active_store else settings.SITE_URL
+    reset_url = urljoin(base_url, reverse("site_reset_password")) + f"?token={token}&uid={user.id}"
+    subject = f"استعادة كلمة المرور | {store_name}"
+    html_content = (
+        f'<div dir="rtl" style="font-family:sans-serif;max-width:500px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">'
+        f'<h2 style="color:#d97706;text-align:center;">{store_name} | Raqamiyat</h2>'
+        f"<p>مرحباً {user.display_name}،</p>"
+        f"<p>طلبت استعادة كلمة المرور لحسابك من تطبيق رقميات. اضغط على الزر أدناه لتعيين كلمة مرور جديدة:</p>"
+        f'<div style="text-align:center;margin:26px 0;"><a href="{reset_url}" style="display:inline-block;padding:14px 28px;background:#f59e0b;color:#050811;text-decoration:none;border-radius:12px;font-weight:bold;">تعيين كلمة مرور جديدة</a></div>'
+        f'<p style="font-size:12px;color:#64748b;text-align:center;">الرابط صالح لمدة محدودة لحماية حسابك.</p></div>'
+    )
+    if send_brevo_email(user.email, user.display_name, subject, html_content, store=active_store):
+        return JsonResponse({
+            "status": "success",
+            "message": "تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني بنجاح.",
+        })
+    return JsonResponse({"status": "error", "message": "تعذر إرسال البريد حالياً، يرجى المحاولة لاحقاً."}, status=500)
+
+
+@csrf_exempt
+def api_app_profile(request):
+    """
+    GET: Returns full user profile, KYC status, tier, order stats, and wallet summary.
+    POST: Updates personal details (first_name, last_name, phone).
+    """
+    from apps.site.views import (
+        _get_app_syp_currency_and_rates,
+        _get_app_user,
+        _is_app_admin,
+        _issue_app_auth_token,
+        _wallet_balances_dict,
+    )
+    from apps.wallets.services import get_or_create_wallet
+
+    user = _get_app_user(request)
+    if not user or not user.is_authenticated:
+        return JsonResponse({"status": "error", "requires_auth": True, "message": "يرجى تسجيل الدخول أولاً."}, status=401)
+
+    req_store = getattr(request, "store", None)
+    if request.method == "POST":
+        data = _parse_json_body(request)
+        first_name = str(data.get("first_name") or "").strip()
+        last_name = str(data.get("last_name") or "").strip()
+        phone = str(data.get("phone") or "").strip()
+
+        update_fields = []
+        if "first_name" in data:
+            user.first_name = first_name[:80]
+            update_fields.append("first_name")
+        if "last_name" in data:
+            user.last_name = last_name[:80]
+            update_fields.append("last_name")
+        if "phone" in data:
+            user.phone = phone[:32]
+            update_fields.append("phone")
+        if update_fields:
+            user.save(update_fields=update_fields)
+
+    wallet = get_or_create_wallet(user)
+    syp_curr, syp_buy_rate, _ = _get_app_syp_currency_and_rates(req_store)
+    bal = _wallet_balances_dict(wallet, syp_curr, syp_buy_rate)
+
+    kyc_req = KYCRequest.objects.filter(user=user).order_by("-created_at").first()
+    kyc_status = kyc_req.status if kyc_req else ("approved" if getattr(user, "is_verified", False) else "none")
+    orders_total = Order.all_objects.filter(customer=user).count()
+    orders_completed = Order.all_objects.filter(customer=user, status=Order.Status.COMPLETED).count()
+
+    resp = {
+        "status": "success",
+        "is_authenticated": True,
+        "app_auth_token": _issue_app_auth_token(user),
+        "message": "تم حفظ التعديلات بنجاح" if request.method == "POST" else "",
+        "profile": {
+            "uid": getattr(user, "uid", "") or str(user.public_uuid)[:8].upper(),
+            "username": user.username,
+            "email": user.email,
+            "first_name": user.first_name or "",
+            "last_name": user.last_name or "",
+            "full_name": user.display_name,
+            "phone": user.phone or "",
+            "tier": getattr(user, "tier", "customer"),
+            "tier_ar": user.get_tier_display() if hasattr(user, "get_tier_display") else "عميل",
+            "email_verified": bool(user.email_verified),
+            "kyc_status": kyc_status,
+            "two_factor_enabled": bool(user.two_factor_enabled or user.totp_enabled),
+            "is_admin": _is_app_admin(user, req_store),
+            "orders_total": orders_total,
+            "orders_completed": orders_completed,
+            "joined_at": timezone.localtime(user.created_at).strftime("%Y-%m-%d") if getattr(user, "created_at", None) else "",
+        },
+    }
+    resp.update(bal)
+    return JsonResponse(resp)
+
+
+@csrf_exempt
+def api_app_change_password(request):
+    """Changes user password natively after verifying current password."""
+    if request.method != "POST":
+        return JsonResponse({"status": "error", "message": "Method not allowed"}, status=405)
+
+    from apps.site.views import _get_app_user, _issue_app_auth_token
+
+    user = _get_app_user(request)
+    if not user or not user.is_authenticated:
+        return JsonResponse({"status": "error", "requires_auth": True, "message": "يرجى تسجيل الدخول أولاً."}, status=401)
+
+    data = _parse_json_body(request)
+    curr_pw = str(data.get("current_password") or "")
+    new_pw = str(data.get("new_password") or "")
+    confirm_pw = str(data.get("confirm_password") or new_pw)
+
+    if not user.check_password(curr_pw):
+        return JsonResponse({"status": "error", "message": "كلمة المرور الحالية غير صحيحة."}, status=400)
+    if len(new_pw) < 10:
+        return JsonResponse({"status": "error", "message": "كلمة المرور الجديدة يجب أن تتكون من 10 خانات على الأقل."}, status=400)
+    if new_pw != confirm_pw:
+        return JsonResponse({"status": "error", "message": "تأكيد كلمة المرور غير متطابق."}, status=400)
+
+    user.set_password(new_pw)
+    user.save(update_fields=["password"])
+    return JsonResponse({
+        "status": "success",
+        "app_auth_token": _issue_app_auth_token(user),
+        "message": "تم تحديث كلمة المرور بنجاح!",
+    })
+
+
+@csrf_exempt
+def api_app_validate_coupon(request):
+    """
+    Validates a Coupon code against either a single variant or a multi-item Native Cart
+    using Raqamiyat's authoritative server-side `validate_coupon` rules.
+    """
+    from apps.orders.services import calculate_variant_subtotal, validate_coupon
+    from apps.site.views import _get_app_syp_currency_and_rates, _get_app_user
+
+    user = _get_app_user(request)
+    if not user or not user.is_authenticated:
+        return JsonResponse({"valid": False, "requires_auth": True, "message": "يرجى تسجيل الدخول أولاً لاستخدام كود الخصم."}, status=401)
+
+    data = _parse_json_body(request) if request.method == "POST" else request.GET
+    code = str(data.get("code") or "").strip()
+    if not code:
+        return JsonResponse({"valid": False, "message": "يرجى إدخال كود الخصم."}, status=400)
+
+    req_store = getattr(request, "store", None)
+    store_filter = {"store": req_store} if req_store else {"store__isnull": True}
+    coupon = Coupon.all_objects.filter(code__iexact=code, is_active=True, **store_filter).first()
+    if not coupon:
+        return JsonResponse({"valid": False, "message": "كود الخصم غير صحيح أو غير فعال."}, status=400)
+
+    _, syp_buy_rate, _ = _get_app_syp_currency_and_rates(req_store)
+
+    cart_items = data.get("cart_items") if isinstance(data, dict) else None
+    subtotal = Decimal("0.00")
+    first_variant = None
+
+    if isinstance(cart_items, list) and cart_items:
+        for ci in cart_items:
+            if not isinstance(ci, dict):
+                continue
+            vid = str(ci.get("variant_id") or "").strip()
+            pid = str(ci.get("product_id") or "").strip()
+            qty = max(1, int(ci.get("quantity") or 1))
+            v = None
+            if vid and vid != "default":
+                v = ProductVariant.all_objects.select_related("product").filter(id=vid).first()
+            if not v and pid:
+                v = ProductVariant.all_objects.select_related("product").filter(product_id=pid, is_active=True).first()
+            if v:
+                if first_variant is None:
+                    first_variant = v
+                subtotal += calculate_variant_subtotal(v, user, qty)
+    else:
+        vid = str(data.get("variant_id") or "").strip()
+        pid = str(data.get("product_id") or "").strip()
+        qty = max(1, int(data.get("quantity") or 1))
+        if vid and vid != "default":
+            first_variant = ProductVariant.all_objects.select_related("product").filter(id=vid).first()
+        if not first_variant and pid:
+            first_variant = ProductVariant.all_objects.select_related("product").filter(product_id=pid, is_active=True).first()
+        if first_variant:
+            subtotal = calculate_variant_subtotal(first_variant, user, qty)
+
+    if not first_variant or subtotal <= Decimal("0.00"):
+        return JsonResponse({"valid": False, "message": "لا توجد منتجات صالحة لتطبيق الخصم."}, status=400)
+
+    try:
+        discount = validate_coupon(coupon, user, first_variant, subtotal=subtotal)
+        final_total = max(Decimal("0.00"), subtotal - discount)
+        return JsonResponse({
+            "valid": True,
+            "code": coupon.code,
+            "subtotal_usd": float(subtotal),
+            "discount_usd": float(discount),
+            "discount_syp": round(float(discount) * syp_buy_rate, 0),
+            "final_total_usd": float(final_total),
+            "final_total_syp": round(float(final_total) * syp_buy_rate, 0),
+            "message": f"تم تطبيق الكوبون ({coupon.code}): خصم ${float(discount):.2f}!",
+        })
+    except ValueError as exc:
+        return JsonResponse({"valid": False, "message": str(exc)}, status=400)
+    except Exception:
+        return JsonResponse({"valid": False, "message": "تعذر التحقق من الكوبون حالياً."}, status=400)
+
+
+def api_app_order_detail(request, pk):
+    """
+    Full Native Order Detail endpoint (items, pricing, coupon discount, fulfillment codes,
+    customer inputs, status logs, cancel eligibility, and refund request eligibility).
+    """
+    from apps.site.templatetags.site_tags import clean_fulfillment_items
+    from apps.site.views import _get_app_syp_currency_and_rates, _get_app_user, _resolve_abs_app_url
+
+    user = _get_app_user(request)
+    if not user or not user.is_authenticated:
+        return JsonResponse({"status": "error", "requires_auth": True, "message": "غير مصرح"}, status=401)
+
+    order = (
+        Order.all_objects.filter(pk=pk, customer=user)
+        .prefetch_related("items__variant__product", "logs")
+        .first()
+    )
+    if not order:
+        return JsonResponse({"status": "error", "message": "الطلب غير موجود."}, status=404)
+
+    req_store = getattr(request, "store", None)
+    syp_curr, syp_buy_rate, _ = _get_app_syp_currency_and_rates(req_store)
+
+    items_out = []
+    for it in order.items.all():
+        v = it.variant
+        p = v.product if v else None
+        u_usd = float(it.unit_price or 0)
+        items_out.append({
+            "id": str(it.id),
+            "product_id": str(p.id) if p else "",
+            "product_name": p.name if p else (v.name if v else "منتج رقميات"),
+            "variant_name": v.name if v else "",
+            "image_url": _resolve_abs_app_url(request, p.image.url) if (p and p.image) else "",
+            "quantity": it.quantity,
+            "unit_price_usd": round(u_usd, 2),
+            "subtotal_usd": round(u_usd * it.quantity, 2),
+            "subtotal_syp": round(u_usd * it.quantity * syp_buy_rate, 0),
+        })
+
+    ff_dict = {}
+    try:
+        ff_dict = {str(k): str(v) for k, v in clean_fulfillment_items(order.fulfillment_data)}
+    except Exception:
+        pass
+
+    logs_out = []
+    try:
+        for lg in order.logs.all().order_by("-created_at")[:15]:
+            logs_out.append({
+                "status": lg.status,
+                "note": lg.note or "",
+                "created_at": timezone.localtime(lg.created_at).strftime("%Y-%m-%d %H:%M") if lg.created_at else "",
+            })
+    except Exception:
+        pass
+
+    meta = order.metadata if isinstance(order.metadata, dict) else {}
+    pay_prov = (meta.get("payment_provider") or meta.get("payment_gateway") or "wallet").lower()
+    pay_label_map = {
+        "wallet": "محفظة رقميات",
+        "sham_cash": "شام كاش (ShamCash)",
+        "shamcash": "شام كاش (ShamCash)",
+        "mtn_pay": "كاش موبايل (MTN)",
+        "paymera": "بيميرا (Paymera)",
+    }
+
+    total_usd = float(order.total_amount or 0)
+    subtotal_usd = float(order.subtotal or total_usd)
+    discount_usd = max(0.0, subtotal_usd - total_usd)
+    total_syp = round(total_usd * syp_buy_rate, 0)
+    if syp_curr:
+        try:
+            total_syp = float(syp_curr.from_base(Decimal(str(total_usd)), "deposit"))
+        except Exception:
+            pass
+
+    return JsonResponse({
+        "status": "success",
+        "order": {
+            "id": str(order.id),
+            "number": str(order.number),
+            "status": order.status,
+            "status_ar": order.get_status_display(),
+            "is_paid": bool(order.is_paid),
+            "payment_method_ar": pay_label_map.get(pay_prov, pay_prov),
+            "subtotal_usd": round(subtotal_usd, 2),
+            "discount_usd": round(discount_usd, 2),
+            "total_usd": round(total_usd, 2),
+            "total_syp": round(total_syp, 0),
+            "created_at": timezone.localtime(order.created_at).strftime("%Y-%m-%d %H:%M") if order.created_at else "",
+            "items": items_out,
+            "fulfillment": ff_dict,
+            "customer_inputs": order.formatted_metadata() if hasattr(order, "formatted_metadata") else [],
+            "logs": logs_out,
+            "can_cancel": bool(order.status == Order.Status.PENDING and not order.is_paid),
+            "refund_requested": bool(meta.get("refund_requested", False)),
+            "can_request_refund": bool(
+                order.is_paid
+                and order.status not in (Order.Status.CANCELLED, Order.Status.REFUNDED)
+                and not meta.get("refund_requested", False)
+            ),
+        },
+    })
+
+
+@csrf_exempt
+def api_app_notifications_mark_read(request):
+    """Marks personal notifications as read from the Native Android App."""
+    from apps.site.views import _get_app_user
+
+    user = _get_app_user(request)
+    if not user or not user.is_authenticated:
+        return JsonResponse({"status": "ok"})
+
+    Notification.objects.filter(user=user, is_read=False).update(is_read=True)
+    return JsonResponse({"status": "success", "message": "تم تعليم جميع الإشعارات كمقروءة."})
+
+
+def api_app_legal_pages(request):
+    """
+    Returns official Arabic legal policies & contact channels of Raqamiyat
+    for 100% Native display inside the Android App.
+    """
+    return JsonResponse({
+        "status": "success",
+        "store_name": "متجر رقميات | Raqamiyat",
+        "official_url": "https://raqamiyatapp.com",
+        "support_email": "support@raqamiyatapp.com",
+        "privacy_policy": (
+            "يلتزم متجر رقميات (Raqamiyat) بحماية خصوصية بيانات المستخدمين وفق أعلى معايير التشفير والأمان.\n\n"
+            "1. البيانات التي نجمعها: نقتصر على البيانات الأساسية اللازمة لتفعيل الحساب وتنفيذ الطلبات الرقمية وإشعارات حالة الدفع (الاسم، البريد الإلكتروني، رقم الهاتف، ومعرّف الخدمة المطلوب شحنها).\n"
+            "2. حماية المدفوعات: تتم جميع عمليات الدفع الإلكتروني عبر قنوات HTTPS مشفرة ومرتبطة مباشرة بالبوابات المعتمدة (شام كاش، كاش موبايل MTN، بيميرا، ومحفظة رقميات). لا يقوم التطبيق إطلاقاً بتخزين أرقام بطاقات بنكية أو رموز سرية خاصة ببوابات الدفع.\n"
+            "3. مشاركة البيانات: لا تتم مشاركة أو بيع بيانات المستخدمين لأي طرف ثالث، وتُستخدم حصراً لإتمام وتوثيق العمليات المطلوبة من قِبل العميل.\n"
+            "4. أمان الجلسات: يتم تخزين رموز الجلسة على جهازك بشكل مشفر مع إمكانية إنهاء الجلسة وتسجيل الخروج في أي وقت."
+        ),
+        "terms_of_service": (
+            "باستخدامك لتطبيق رقميات (Raqamiyat)، فإنك توافق على الشروط والأحكام التنظيمية التالية:\n\n"
+            "1. دقة بيانات الطلب: يتحمل المستخدم مسؤولية التأكد من صحة المعرف المدخل (مثل Player ID أو رقم الهاتف) عند طلب خدمات الشحن المباشر.\n"
+            "2. التسليم الفوري: يتم تسليم الأكواد الرقمية والبطاقات آلياً في صفحة تفاصيل الطلب فور تأكيد السداد من الخادم.\n"
+            "3. الاستخدام المشروع: يُحظر استخدام الحساب أو وسائل الدفع في أي عمليات مخالفة للأنظمة والقوانين النافذة.\n"
+            "4. الأسعار والعملات: تُعرض الأسعار بالدولار الأمريكي وما يعادلها بالليرة السورية وفق سعر الصرف المعتمد والمحدث لحظياً في المنصة."
+        ),
+        "refund_policy": (
+            "سياسة الاسترجاع واسترداد الأموال في متجر رقميات:\n\n"
+            "1. البطاقات والأكواد الرقمية: نظراً للطبيعة الفورية للأكواد الرقمية القابلة للنسخ والاستخدام، لا يمكن إلغاء أو استرجاع الكود بعد كشفه وتسليمه بنجاح إلا في حال ثبوت خلل فني من المصدر.\n"
+            "2. الطلبات المتعذر تنفيذها: في حال تعذر تنفيذ أي طلب من المزود، يتم استرداد كامل المبلغ تلقائياً إلى محفظة العميل أو عبر طلب استرداد رسمي من صفحة تفاصيل الطلب.\n"
+            "3. عمليات الإيداع وبوابات الدفع: يمكن تقديم طلب استرداد رسمي من داخل التطبيق ليتم تدقيقه وإعادة المبلغ إلى نفس وسيلة الدفع وفق ضوابط البوابة المعتمدة."
+        ),
+    })

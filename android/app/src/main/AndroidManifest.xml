@@ -2,16 +2,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Essential Network Permissions -->
+    <!-- Essential Network & Connectivity Permissions -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Camera & Storage for Quick Product Studio -->
+    <!-- Camera & Media for Admin Product Studio -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
 
-    <!-- Push Notifications & In-App Auto Updates -->
+    <!-- Notifications & In-App Self Updater -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -19,7 +19,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
-    <!-- Package visibility for ShamCash Deep Linking & System Browsers (Android 11+) -->
+    <!-- Package visibility for ShamCash Native App Launching & Chrome Custom Tabs (Android 11+) -->
     <queries>
         <intent>
             <action android:name="android.intent.action.VIEW" />
@@ -40,7 +40,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.RaqamiyatApp"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="false"
         android:hardwareAccelerated="true">
 
         <activity
@@ -55,7 +55,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Verified Android App Links (ONLY for ShamCash payment return, never hijacks normal browser logins) -->
+            <!-- Verified Android App Links (Strictly scoped to ShamCash & Payment status return so normal browser logins stay in the browser) -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -64,31 +64,32 @@
                 <data android:scheme="https" android:host="raqamiyatapp.com" android:pathPrefix="/payments/status" />
             </intent-filter>
 
-            <!-- App SSO Auth & Payment Return Deep Link -->
+            <!-- Optional Product & Order Deep Links (Opens chooser without hijacking browser logins) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="raqamiyatapp.com" android:pathPrefix="/catalog/" />
+                <data android:scheme="https" android:host="raqamiyatapp.com" android:pathPrefix="/dashboard/orders/" />
+            </intent-filter>
+
+            <!-- Custom Scheme Deep Links for SSO, Products, Orders & Wallet -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="raqamiyat" android:host="auth" />
                 <data android:scheme="raqamiyat" android:host="open" />
+                <data android:scheme="raqamiyat" android:host="product" />
+                <data android:scheme="raqamiyat" android:host="order" />
+                <data android:scheme="raqamiyat" android:host="wallet" />
             </intent-filter>
         </activity>
-
-        <activity
-            android:name=".ProductDetailActivity"
-            android:exported="false"
-            android:theme="@style/Theme.RaqamiyatApp.NoActionBar" />
 
         <activity
             android:name=".NativeCameraStudioActivity"
             android:exported="false"
             android:screenOrientation="portrait"
-            android:windowSoftInputMode="adjustResize"
-            android:theme="@style/Theme.RaqamiyatApp.NoActionBar" />
-
-        <activity
-            android:name=".NativePaymentActivity"
-            android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.RaqamiyatApp.NoActionBar" />
 
@@ -98,7 +99,7 @@
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="true" />
 
-        <!-- FileProvider for secure Camera photo capture -->
+        <!-- FileProvider for APK Self-Update & Camera Studio -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

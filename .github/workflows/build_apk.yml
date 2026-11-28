@@ -1,4 +1,4 @@
-name: Build Raqamiyat Android APK
+name: Build Raqamiyat Android APK & Google Play AAB
 
 on:
   push:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Build Native Compose APK & AAB
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -27,28 +27,29 @@ jobs:
         with:
           gradle-version: '8.2'
 
-      - name: Build Release and Debug APKs
+      - name: Build Release APK, Release AAB (Google Play) and Debug APK
         run: |
           cd android
-          gradle assembleRelease assembleDebug --stacktrace
+          gradle assembleRelease bundleRelease assembleDebug --stacktrace
 
-      - name: Prepare APK Files
+      - name: Prepare APK and AAB Deliverables
         run: |
           mkdir -p release_apk
           cp android/app/build/outputs/apk/release/app-release.apk release_apk/Raqamiyat-Release.apk
+          cp android/app/build/outputs/apk/release/app-release.apk release_apk/Raqamiyat-v4.0.0.apk
           cp android/app/build/outputs/apk/release/app-release.apk release_apk/Raqamiyat-v3.3.0.apk
-          cp android/app/build/outputs/apk/release/app-release.apk release_apk/Raqamiyat-v3.2.3.apk
-          cp android/app/build/outputs/apk/release/app-release.apk release_apk/Raqamiyat-v3.2.2.apk
           cp android/app/build/outputs/apk/release/app-release.apk release_apk/Raqamiyat-v2.2.0.apk
-          cp android/app/build/outputs/apk/release/app-release.apk release_apk/Raqamiyat-v2.1.0.apk
-          cp android/app/build/outputs/apk/release/app-release.apk release_apk/Raqamiyat-v2.0.0.apk
           cp android/app/build/outputs/apk/debug/app-debug.apk release_apk/Raqamiyat-Debug.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab release_apk/Raqamiyat-Release.aab
+          cp android/app/build/outputs/bundle/release/app-release.aab release_apk/Raqamiyat-v4.0.0.aab
 
-      - name: Upload APK Artifacts
+      - name: Upload APK & AAB Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Raqamiyat-Android-APKs
-          path: release_apk/*.apk
+          name: Raqamiyat-Native-Android-Deliverables
+          path: |
+            release_apk/*.apk
+            release_apk/*.aab
           if-no-files-found: error
 
       - name: Create or Update GitHub Release
@@ -56,18 +57,19 @@ jobs:
         if: github.ref == 'refs/heads/master'
         with:
           tag_name: v2.0.0-apk
-          name: Raqamiyat Android App v2.2.0 (Native Studio, Google Account Picker & Admin Visibility)
+          name: Raqamiyat Native Android App v4.0.0 (Kotlin + Jetpack Compose + APK & Google Play AAB)
           body: |
-            ### تطبيق رقميات للأندرويد الاحترافي - Raqamiyat Android App (v2.2.0) 📱⚡
+            ### تطبيق رقميات للأندرويد الأصلي المتكامل - Raqamiyat Native Android App (v4.0.0) 📱⚡
             
-            - **تسجيل الدخول الذكي عبر Google مع منتقي حسابات الجهاز (Google Sign-In with Device Account Picker)**: تكامل كامل عبر Chrome Custom Tabs لإظهار نافذة اختيار حسابات Google المسجلة على الهاتف مباشرة بلمسة واحدة.
-            - **إصلاح استوديو التصوير السريع ومنع التعليق (Camera Studio Pre-Compression & Zero Stalling)**: ضغط فوري للصور محلياً قبل الرفع وتقليص الحجم من 30MB إلى أقل من 350KB، مع مؤقت إيقاف ومؤشرات حالة حية، وحل مشكلة التعليق ("يضل يحمل ولا يكمل") نهائياً.
-            - **اختيار وضبط الكاميرا الأساسية 1x (Primary Physical Lens Selection)**: تمييز الكاميرا الأساسية عن العدسات العريضة، مع زر مخصص لتشغيل كاميرا الهاتف الأساسية بدقة 200MP.
-            - **تمييز التطبيق عن المتصفح في لوحة التحكم (Admin Platform Visibility)**: ظهور شارة تفاعلية واضحة (📱 تطبيق رقميات / 🌐 متصفح ويب) أمام كل مستخدم وكل طلب لدى الإدارة.
-            - **طابع Native حقيقي (True Native Feel)**: إزالة التحديد العرضي للنصوص، خلفية وإطارات داكنة متطابقة، منع تأثيرات الارتداد العشوائي، واستجابة لمس فورية.
-            - **محرك الأوفلاين الذكي والتخزين المحلي (Local-First Reading)**: تصفح المنتجات والأسعار والتصنيفات والصور بالكامل بدون إنترنت.
-            - **حماية المعاملات والعمليات الحساسة (Server-Authoritative Transactions)**: منع العمليات المالية الحساسة عند غياب الإنترنت مع حظر العمليات المكررة (Idempotency Key).
-          files: release_apk/*.apk
-
+            - **مبني بالكامل بتقنية Kotlin + Jetpack Compose (Material 3)**: تطبيق أندرويد أصلي 100% (Mobile Native) يدعم العربية وRTL بالكامل، وليس تطبيق WebView تقليدي.
+            - **شاشة ترحيب تفاعلية للتثبيت والاستخدام الأول (`OnboardingScreen`)**: جولة تعريفية متحركة مع اختيار عملة العرض المفضلة (`USD $` أو `SYP ل.س`) وتفعيل الإشعارات والبدء السريع.
+            - **واجهة رئيسية وتصنيفات وبحث وفلاتر ومفضلة**: بنرات تفاعلية، وصول سريع، المنتجات المميزة، العروض، الأكثر مبيعاً، المنتجات الرقمية، وأحدث المنتجات مع Shimmer Skeletons.
+            - **سلة مشتريات متكاملة وكوبونات خصم مرتبطة بالخادم**: تعديل الكميات، التحقق الفوري من قسائم الخصم، وحساب الصافي بالدولار والليرة السورية.
+            - **منظومة الدفع والمحفظة الرسمية**: محفظة رقميات، فتح تطبيق شام كاش (`ShamCash`) مباشرة والعودة التلقائية مع التحقق من الخادم، كاش موبايل (`MTN`) عبر رمز SMS OTP من داخل التطبيق، بيميرا (`Paymera`)، الإيداع اليدوي، وكروت شحن رقميات، مع مفاتيح منع التكرار (`Idempotency-Key`).
+            - **حساب المستخدم وخزنة الأكواد وتفاصيل الطلب**: تسجيل دخول، تسجيل عبر Google بلمسة واحدة، إنشاء حساب مع تحقق OTP، استعادة وتغيير كلمة المرور، تعديل الملف الشخصي، نسخ الأكواد بلمسة واحدة، وتقديم طلب استرداد الأموال.
+            - **يتضمن حزمتي التثبيت والنشر**: ملف `Raqamiyat-Release.apk` للتثبيت المباشر + ملف `Raqamiyat-Release.aab` الجاهز للرفع على Google Play Console.
+          files: |
+            release_apk/*.apk
+            release_apk/*.aab
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

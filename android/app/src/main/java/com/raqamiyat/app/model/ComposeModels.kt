@@ -1,0 +1,294 @@
+package com.raqamiyat.app.model
+
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.roundToLong
+
+enum class BottomNavTab(val labelAr: String) {
+    HOME("الرئيسية"),
+    CATEGORIES("التصنيفات"),
+    SEARCH("البحث"),
+    ORDERS("طلباتي"),
+    ACCOUNT("حسابي")
+}
+
+enum class ProductSortOption(val labelAr: String) {
+    FEATURED("الأكثر تميزاً"),
+    NEWEST("الأحدث وصولاً"),
+    PRICE_LOW_HIGH("السعر: الأقل أولاً"),
+    PRICE_HIGH_LOW("السعر: الأعلى أولاً")
+}
+
+data class BannerModel(
+    val id: String,
+    val tag: String,
+    val title: String,
+    val subtitle: String,
+    val actionType: String,
+    val actionTarget: String
+)
+
+data class CategoryModel(
+    val id: String,
+    val name: String,
+    val imageUrl: String,
+    val isFeatured: Boolean,
+    val productCount: Int
+)
+
+data class VariantModel(
+    val id: String,
+    val name: String,
+    val sku: String,
+    val priceUsd: Double,
+    val priceSyp: Double
+)
+
+data class FormFieldModel(
+    val name: String,
+    val label: String,
+    val type: String,
+    val placeholder: String,
+    val required: Boolean,
+    val options: List<String> = emptyList()
+)
+
+data class ProductModel(
+    val id: String,
+    val name: String,
+    val code: String,
+    val description: String,
+    val instructions: String,
+    val categoryId: String,
+    val categoryName: String,
+    val imageUrl: String,
+    val priceUsd: Double,
+    val priceSyp: Double,
+    val productType: String,
+    val isFeatured: Boolean,
+    val isSale: Boolean,
+    val isOutOfStock: Boolean,
+    val deliveryTimeDisplay: String,
+    val formFields: List<FormFieldModel> = emptyList(),
+    val variants: List<VariantModel> = emptyList()
+)
+
+data class HomeFeedData(
+    val sypRate: Double,
+    val banners: List<BannerModel>,
+    val categories: List<CategoryModel>,
+    val featuredProducts: List<ProductModel>,
+    val offerProducts: List<ProductModel>,
+    val bestSellers: List<ProductModel>,
+    val digitalProducts: List<ProductModel>,
+    val latestProducts: List<ProductModel>,
+    val allProducts: List<ProductModel>,
+    val gateways: List<GatewayModel>
+)
+
+data class CartEntry(
+    val productId: String,
+    val productName: String,
+    val variantId: String,
+    val variantName: String,
+    val imageUrl: String,
+    val unitPriceUsd: Double,
+    val quantity: Int,
+    val customInput: String = ""
+) {
+    val lineKey: String get() = "$productId::$variantId::${customInput.trim()}"
+    val lineSubtotalUsd: Double get() = unitPriceUsd * quantity
+}
+
+data class CouponState(
+    val code: String = "",
+    val isValid: Boolean = false,
+    val discountUsd: Double = 0.0,
+    val finalTotalUsd: Double = 0.0,
+    val message: String = "",
+    val isChecking: Boolean = false
+)
+
+data class GatewayModel(
+    val provider: String,
+    val name: String,
+    val subtitle: String,
+    val logoUrl: String,
+    val type: String,
+    val supportsUsd: Boolean,
+    val supportsSyp: Boolean,
+    val isComingSoon: Boolean,
+    val isMaintenanceMode: Boolean,
+    val minDepositUsd: Double,
+    val maxDepositUsd: Double,
+    val depositFeePercent: Double,
+    val manualInstructions: String = "",
+    val accountIdentifier: String = ""
+) {
+    val isBlocked: Boolean get() = isComingSoon || isMaintenanceMode
+}
+
+data class WalletTransactionModel(
+    val id: String,
+    val methodName: String,
+    val amount: Double,
+    val currency: String,
+    val status: String,
+    val statusAr: String,
+    val createdAt: String
+)
+
+data class WalletState(
+    val isAuthenticated: Boolean = false,
+    val balanceUsd: Double = 0.0,
+    val balanceSyp: Double = 0.0,
+    val walletCurrency: String = "USD",
+    val sypRate: Double = 15000.0,
+    val gateways: List<GatewayModel> = emptyList(),
+    val savedMtnPhones: List<String> = emptyList(),
+    val recentTransactions: List<WalletTransactionModel> = emptyList()
+)
+
+data class OrderSummaryModel(
+    val id: String,
+    val number: String,
+    val title: String,
+    val imageUrl: String,
+    val status: String,
+    val statusAr: String,
+    val isPaid: Boolean,
+    val paymentMethodAr: String,
+    val totalUsd: Double,
+    val totalSyp: Double,
+    val createdAt: String,
+    val fulfillment: Map<String, String> = emptyMap(),
+    val canCancel: Boolean = false
+)
+
+data class OrderLineItem(
+    val id: String,
+    val productId: String,
+    val productName: String,
+    val variantName: String,
+    val imageUrl: String,
+    val quantity: Int,
+    val unitPriceUsd: Double,
+    val subtotalUsd: Double,
+    val subtotalSyp: Double
+)
+
+data class OrderLogEntry(
+    val status: String,
+    val note: String,
+    val createdAt: String
+)
+
+data class OrderDetailModel(
+    val id: String,
+    val number: String,
+    val status: String,
+    val statusAr: String,
+    val isPaid: Boolean,
+    val paymentMethodAr: String,
+    val subtotalUsd: Double,
+    val discountUsd: Double,
+    val totalUsd: Double,
+    val totalSyp: Double,
+    val createdAt: String,
+    val items: List<OrderLineItem>,
+    val fulfillment: Map<String, String>,
+    val customerInputs: List<Pair<String, String>>,
+    val logs: List<OrderLogEntry>,
+    val canCancel: Boolean,
+    val refundRequested: Boolean,
+    val canRequestRefund: Boolean
+)
+
+data class UserProfileModel(
+    val uid: String = "",
+    val username: String = "",
+    val email: String = "",
+    val firstName: String = "",
+    val lastName: String = "",
+    val fullName: String = "",
+    val phone: String = "",
+    val tierAr: String = "عميل",
+    val emailVerified: Boolean = false,
+    val kycStatus: String = "none",
+    val twoFactorEnabled: Boolean = false,
+    val isAdmin: Boolean = false,
+    val ordersTotal: Int = 0,
+    val ordersCompleted: Int = 0,
+    val joinedAt: String = ""
+)
+
+data class AppNotificationModel(
+    val id: String,
+    val category: String,
+    val title: String,
+    val body: String,
+    val actionUrl: String,
+    val createdAt: String = ""
+)
+
+data class LegalPagesModel(
+    val storeName: String = "متجر رقميات | Raqamiyat",
+    val officialUrl: String = "https://raqamiyatapp.com",
+    val supportEmail: String = "support@raqamiyatapp.com",
+    val privacyPolicy: String = "",
+    val termsOfService: String = "",
+    val refundPolicy: String = ""
+)
+
+data class PendingMtnPaymentState(
+    val invoiceNumber: Long,
+    val depositId: String = "",
+    val orderId: String = "",
+    val amountDisplay: String = "",
+    val step: Int = 1, // 1 = enter phone, 2 = enter SMS OTP
+    val phone: String = "",
+    val operationNumber: String = "",
+    val isBusy: Boolean = false,
+    val errorMessage: String = ""
+)
+
+data class PendingOtpVerificationState(
+    val pendingUid: String,
+    val email: String,
+    val purpose: String,
+    val infoMessage: String
+)
+
+data class AppVersionInfo(
+    val versionCode: Int,
+    val versionName: String,
+    val apkUrl: String,
+    val localApkUrl: String,
+    val releaseNotes: String,
+    val forceUpdate: Boolean
+)
+
+object CurrencyFormatter {
+    fun formatPrimary(amountUsd: Double, preferredCurrency: String, sypRate: Double): String {
+        return if (preferredCurrency.equals("SYP", ignoreCase = true)) {
+            val syp = (amountUsd * sypRate).roundToLong()
+            "${NumberFormat.getNumberInstance(Locale.US).format(syp)} ل.س"
+        } else {
+            String.format(Locale.US, "$%.2f", amountUsd)
+        }
+    }
+
+    fun formatSecondary(amountUsd: Double, preferredCurrency: String, sypRate: Double): String {
+        return if (preferredCurrency.equals("SYP", ignoreCase = true)) {
+            String.format(Locale.US, "≈ $%.2f USD", amountUsd)
+        } else {
+            val syp = (amountUsd * sypRate).roundToLong()
+            "≈ ${NumberFormat.getNumberInstance(Locale.US).format(syp)} ل.س"
+        }
+    }
+
+    fun formatSypDirect(amountSyp: Double): String {
+        val syp = amountSyp.roundToLong()
+        return "${NumberFormat.getNumberInstance(Locale.US).format(syp)} ل.س"
+    }
+}
