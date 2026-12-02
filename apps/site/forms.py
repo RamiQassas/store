@@ -95,6 +95,7 @@ class RegisterForm(forms.Form):
     phone = forms.CharField(
         label="الهاتف",
         max_length=32,
+        required=False,
         widget=forms.TextInput(attrs={"placeholder": "+9639xxxxxxxx"}),
         error_messages={"required": "يرجى إدخال رقم الهاتف."},
     )
@@ -115,6 +116,12 @@ class RegisterForm(forms.Form):
         },
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from django.conf import settings as django_settings
+        if not getattr(django_settings, "NAITS_HIDE_SENSITIVE_PAGES", False):
+            self.fields["phone"].required = True
+
     def clean_email(self):
         from apps.common.tenant_utils import get_current_store, bypass_tenant_filter
         email = self.cleaned_data["email"].lower()
@@ -129,7 +136,10 @@ class RegisterForm(forms.Form):
         return email
 
     def clean_phone(self):
+        from django.conf import settings as django_settings
         raw_phone = self.cleaned_data.get("phone", "").strip()
+        if not raw_phone and getattr(django_settings, "NAITS_HIDE_SENSITIVE_PAGES", False):
+            return ""
         arabic_digits = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
         phone = raw_phone.translate(arabic_digits).replace(" ", "").replace("-", "")
         if not phone:
@@ -278,9 +288,9 @@ class PaymentGatewayIntegrationForm(forms.ModelForm):
             "mode": forms.Select(attrs={"class": "builder-input"}),
             "terminal_id": forms.TextInput(attrs={"class": "builder-input", "placeholder": ""}),
             "base_url": forms.TextInput(attrs={"class": "builder-input", "placeholder": "", "dir": "ltr"}),
-            "api_key": forms.TextInput(attrs={"class": "builder-input", "autocomplete": "off", "dir": "ltr"}),
-            "api_secret": forms.PasswordInput(attrs={"class": "builder-input", "autocomplete": "new-password", "render_value": False, "dir": "ltr"}),
-            "webhook_secret": forms.PasswordInput(attrs={"class": "builder-input", "autocomplete": "new-password", "render_value": False, "dir": "ltr"}),
+            "api_key": forms.PasswordInput(render_value=False, attrs={"class": "builder-input", "autocomplete": "new-password", "dir": "ltr"}),
+            "api_secret": forms.PasswordInput(render_value=False, attrs={"class": "builder-input", "autocomplete": "new-password", "dir": "ltr"}),
+            "webhook_secret": forms.PasswordInput(render_value=False, attrs={"class": "builder-input", "autocomplete": "new-password", "dir": "ltr"}),
             "is_active": forms.CheckboxInput(attrs={"class": "rounded text-cyan"}),
             "is_coming_soon": forms.CheckboxInput(attrs={"class": "rounded text-amber-400"}),
             "is_maintenance_mode": forms.CheckboxInput(attrs={"class": "rounded text-rose-400"}),
@@ -295,8 +305,10 @@ class PaymentGatewayIntegrationForm(forms.ModelForm):
         for opt_field in ("terminal_id", "base_url", "api_key", "api_secret", "webhook_secret", "supported_assets", "settings"):
             if opt_field in self.fields:
                 self.fields[opt_field].required = False
-        if self.instance and self.instance.pk and self.instance.api_secret and "api_secret" in self.fields:
-            self.fields["api_secret"].widget.attrs["placeholder"] = "محفوظ ومؤمّن — اتركه فارغاً للإبقاء عليه"
+        if self.instance and self.instance.pk:
+            for sec_field in ("api_key", "api_secret", "webhook_secret"):
+                if getattr(self.instance, sec_field, "") and sec_field in self.fields:
+                    self.fields[sec_field].widget.attrs["placeholder"] = "•••••••• محفوظ ومؤمّن — اتركه فارغاً للإبقاء عليه"
 
     def clean_base_url(self):
         val = (self.cleaned_data.get("base_url") or "").strip().rstrip("/")
@@ -310,12 +322,21 @@ class PaymentGatewayIntegrationForm(forms.ModelForm):
         return val
 
     def clean_api_key(self):
-        return (self.cleaned_data.get("api_key") or "").strip()
+        val = (self.cleaned_data.get("api_key") or "").strip()
+        if not val and self.instance and self.instance.pk and self.instance.api_key:
+            return self.instance.api_key
+        return val
 
     def clean_api_secret(self):
         val = (self.cleaned_data.get("api_secret") or "").strip()
         if not val and self.instance and self.instance.pk and self.instance.api_secret:
             return self.instance.api_secret
+        return val
+
+    def clean_webhook_secret(self):
+        val = (self.cleaned_data.get("webhook_secret") or "").strip()
+        if not val and self.instance and self.instance.pk and self.instance.webhook_secret:
+            return self.instance.webhook_secret
         return val
 
     def clean_supported_assets(self):
@@ -905,7 +926,19 @@ class APIIntegrationForm(forms.ModelForm):
             "provider": forms.Select(attrs={"class": "builder-input"}),
             "name": forms.TextInput(attrs={"class": "builder-input", "placeholder": "مثال: رقميات"}),
             "base_url": forms.URLInput(attrs={"class": "builder-input", "placeholder": "https://api.alkasr-vip.com/client/api أو https://tafa3olcard.com/api/v1/client-api"}),
-            "api_token": forms.TextInput(attrs={"class": "builder-input", "placeholder": "أدخل الرمز السري للاتصال بالـ API"}),
+            "api_token": forms.PasswordInput(render_value=False, attrs={"class": "builder-input", "autocomplete": "new-password", "placeholder": "أدخل الرمز السري للاتصال بالـ API", "dir": "ltr"}),
             "is_active": forms.CheckboxInput(attrs={"class": "rounded text-cyan"}),
             "allow_sub_stores": forms.CheckboxInput(attrs={"class": "rounded text-cyan"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance and self.instance.pk and self.instance.api_token and "api_token" in self.fields:
+            self.fields["api_token"].required = False
+            self.fields["api_token"].widget.attrs["placeholder"] = "•••••••• محفوظ ومؤمّن — اتركه فارغاً للإبقاء عليه"
+
+    def clean_api_token(self):
+        val = (self.cleaned_data.get("api_token") or "").strip()
+        if not val and self.instance and self.instance.pk and self.instance.api_token:
+            return self.instance.api_token
+        return val

@@ -41,6 +41,7 @@
       </div>
     </div>
 
+    {% if not NAITS_HIDE_SENSITIVE_PAGES %}
     <div class="rq-form-group">
       <label class="rq-label" for="id_phone">رقم الهاتف</label>
       <div class="rq-auth-input-wrap">
@@ -48,6 +49,7 @@
         <input type="tel" name="phone" id="id_phone" value="{{ form_data.phone|default:'' }}" class="rq-input" placeholder="+9639xxxxxxxx" dir="ltr" style="text-align: right;" required>
       </div>
     </div>
+    {% endif %}
 
     {% if currencies %}
     <div class="rq-form-group">

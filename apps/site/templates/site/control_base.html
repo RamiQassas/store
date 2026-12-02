@@ -592,9 +592,11 @@
                 <i class="fas fa-lightbulb"></i> مقترحات العملاء
             </a>
             <div class="admin-nav-group"><span>الربط ومزودو الخدمة (API)</span></div>
+            {% if not NAITS_HIDE_SENSITIVE_PAGES %}
             <a href="{% url 'control_compliance_dashboard' %}" class="admin-nav-link text-emerald-400 font-bold {% if 'compliance' in request.path %}active{% endif %}">
                 <i class="fas fa-shield-halved text-emerald-400"></i> الامتثال والربط المالي (شام كاش)
             </a>
+            {% endif %}
             <a href="{% url 'control_apicontrol_dashboard' %}" class="admin-nav-link {% if 'apicontrol' in request.path %}active{% endif %}">
                 <i class="fas fa-plug text-sky-400"></i> إدارة الربط والمزودين
             </a>
@@ -607,6 +609,7 @@
             <a href="{% url 'control_users_list' %}" class="admin-nav-link {% if 'user' in request.path and 'moderate' not in request.path %}active{% endif %}">
                 <i class="fas fa-users-cog"></i> إدارة المستخدمين
             </a>
+            {% if not NAITS_HIDE_SENSITIVE_PAGES %}
             <a href="{% url 'control_kycs_list' %}" class="admin-nav-link {% if 'control/kyc' in request.path and 'settings' not in request.path %}active{% endif %}">
                 <i class="fas fa-user-shield"></i> طلبات التوثيق (KYC)
             </a>
@@ -614,6 +617,7 @@
             <a href="{% url 'control_kyc_settings' %}" class="admin-nav-link {% if 'kyc/settings' in request.path %}active{% endif %}">
                 <i class="fas fa-user-lock"></i> إعدادات التوثيق والحدود
             </a>
+            {% endif %}
             {% endif %}
             <a href="{% url 'control_send_notification' %}" class="admin-nav-link {% if 'notifications/send' in request.path %}active{% endif %}">
                 <i class="fas fa-paper-plane"></i> إرسال إشعارات
@@ -639,12 +643,14 @@
             <a href="{% url 'control_social_media' %}" class="admin-nav-link {% if 'social-media' in request.path %}active{% endif %}">
                 <i class="fas fa-share-nodes"></i> وسائل التواصل الاجتماعي
             </a>
+            {% if not NAITS_HIDE_SENSITIVE_PAGES %}
             <a href="{% url 'control_meta_ads_dashboard' %}" class="admin-nav-link {% if 'meta-ads' in request.path %}active{% endif %}">
                 <i class="fas fa-chart-pie text-emerald-400"></i> لوحة إعلانات ميتا (Meta Ads)
             </a>
             <a href="{% url 'control_meta_pixel' %}" class="admin-nav-link {% if 'meta-pixel' in request.path %}active{% endif %}">
                 <i class="fab fa-facebook text-blue-400"></i> إعدادات بيكسل ميتا (Meta Pixel)
             </a>
+            {% endif %}
             {% endif %}
 
             {% if not is_tenant %}
@@ -694,12 +700,14 @@
             <a href="{% url 'merchant_pages' %}" class="admin-nav-link {% if 'merchant/pages' in request.path or 'merchant/page/' in request.path %}active{% endif %}">
                 <i class="fas fa-file-alt"></i> إدارة الصفحات
             </a>
+            {% if not NAITS_HIDE_SENSITIVE_PAGES %}
             <a href="{% url 'merchant_meta_ads_dashboard' %}" class="admin-nav-link {% if 'meta-ads' in request.path %}active{% endif %}">
                 <i class="fas fa-chart-pie text-emerald-400"></i> إحصائيات إعلانات ميتا
             </a>
             <a href="{% url 'merchant_meta_pixel' %}" class="admin-nav-link {% if 'meta-pixel' in request.path %}active{% endif %}">
                 <i class="fab fa-facebook text-blue-400"></i> بيكسل ميتا (Meta Pixel)
             </a>
+            {% endif %}
             <a href="{% url 'merchant_subscription' %}" class="admin-nav-link {% if 'subscription' in request.path %}active{% endif %}">
                 <i class="fas fa-credit-card"></i> باقة الاشتراك
             </a>

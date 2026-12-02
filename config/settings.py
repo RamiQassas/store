@@ -227,6 +227,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.common.middleware.NAITSComplianceAndSecurityHeadersMiddleware",
     "apps.common.middleware.SecurityIntrusionDetectionMiddleware",
     "apps.stores.middleware.TenantSecurityMiddleware",
     "allauth.account.middleware.AccountMiddleware",
@@ -513,3 +514,10 @@ SYRIATEL_CASH_PROXY_URL = env("SYRIATEL_CASH_PROXY_URL", "")
 AUTO_DEPLOY_ENABLED = env_bool("AUTO_DEPLOY_ENABLED", True)
 LEGACY_DEPLOY_WEBHOOK_TOKEN = env("LEGACY_DEPLOY_WEBHOOK_TOKEN", "")
 GITHUB_WEBHOOK_SECRET = env("GITHUB_WEBHOOK_SECRET", "")
+
+# NAITS Compliance & Security Review Mode (Reversible Feature Switches)
+# Set NAITS_HIDE_SENSITIVE_PAGES=False (or ask to restore) to instantly re-enable
+# ShamCash compliance, Meta/Facebook Ads & Pixel, KYC verification, and phone registration.
+NAITS_HIDE_SENSITIVE_PAGES = env_bool("NAITS_HIDE_SENSITIVE_PAGES", True)
+# Protects raw API keys, tokens, and secrets from being displayed in /control/ and /admin/ UIs
+NAITS_MASK_API_SECRETS = env_bool("NAITS_MASK_API_SECRETS", True)

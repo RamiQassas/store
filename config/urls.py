@@ -102,15 +102,15 @@ def version_view(request):
 
     payload = {
         "status": "online",
-        "commit": get_local_commit_sha(),
-        "products_active_count": Product.all_objects.filter(is_active=True).count(),
-        "categories_active": Category.all_objects.filter(is_active=True).count(),
     }
     if request.user.is_authenticated and request.user.is_superuser:
         from django.db import models
         stores_info = list(Product.all_objects.values('store', 'store__name', 'store__subdomain').annotate(cnt=models.Count('id')))
         profiles_info = list(ProviderProfile.all_objects.values('id', 'provider_name', 'store_id', 'store__name', 'store__subdomain'))
         payload.update({
+            "commit": get_local_commit_sha(),
+            "products_active_count": Product.all_objects.filter(is_active=True).count(),
+            "categories_active": Category.all_objects.filter(is_active=True).count(),
             "provider_products_count": ProviderProduct.objects.count(),
             "provider_products_active": ProviderProduct.objects.filter(is_active=True).count(),
             "products_all_count": Product.all_objects.count(),
@@ -126,15 +126,13 @@ def version_view(request):
 
 @require_GET
 def debug_provider_products(request):
-    if not settings.DEBUG and not (request.user.is_authenticated and request.user.is_superuser):
+    if not settings.DEBUG:
         return JsonResponse({"detail": "Not found."}, status=404)
     if not (request.user.is_authenticated and request.user.is_superuser):
         return JsonResponse({"detail": "Authentication required."}, status=403)
-    from apps.providers.models import ProviderProduct, ProviderProfile
+    from apps.providers.models import ProviderProduct
     from apps.catalog.models import ProductVariant
-    profile = ProviderProfile.all_objects.filter(is_active=True).first()
-    token = (profile.api_token[:6] + "...") if (profile and profile.api_token) else None
-    
+
     prods = []
     for p in ProviderProduct.objects.all():
         v = ProductVariant.objects.filter(api_product_id=p.remote_id).first()
@@ -157,12 +155,12 @@ def debug_provider_products(request):
             "variant_qty_type": (v.metadata or {}).get("qty_type") if v else None,
             "variant_meta": v.metadata if v else None,
         })
-    return JsonResponse({"count": len(prods), "token_prefix": token, "products": prods})
+    return JsonResponse({"count": len(prods), "products": prods})
 
 
 @require_GET
 def alkasr_raw_products(request):
-    if not settings.DEBUG and not (request.user.is_authenticated and request.user.is_superuser):
+    if not settings.DEBUG:
         return JsonResponse({"detail": "Not found."}, status=404)
     if not (request.user.is_authenticated and request.user.is_superuser):
         return JsonResponse({"detail": "Authentication required."}, status=403)

@@ -1,3 +1,5 @@
+from django import forms
+from django.conf import settings
 from django.contrib import admin
 from django.urls import path
 from django.shortcuts import redirect
@@ -10,8 +12,34 @@ from .models import (
     ProviderResponseLog, ProviderErrorLog, ProviderMapping
 )
 
+
+class _MaskedProviderProfileAdminForm(forms.ModelForm):
+    """Protects provider API token in Django Admin (write-only; never renders plaintext)."""
+
+    class Meta:
+        model = ProviderProfile
+        fields = "__all__"
+        widgets = {
+            "api_token": forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if getattr(settings, "NAITS_MASK_API_SECRETS", True) and "api_token" in self.fields:
+            self.fields["api_token"].required = False
+            if self.instance and self.instance.pk and self.instance.api_token:
+                self.fields["api_token"].widget.attrs["placeholder"] = "•••••••• (محفوظ ومخفي لأغراض الأمان)"
+
+    def clean_api_token(self):
+        val = (self.cleaned_data.get("api_token") or "").strip()
+        if not val and self.instance and self.instance.pk:
+            return self.instance.api_token
+        return val
+
+
 @admin.register(ProviderProfile)
 class ProviderProfileAdmin(admin.ModelAdmin):
+    form = _MaskedProviderProfileAdminForm
     list_display = ('provider_name', 'store', 'is_active', 'balance', 'currency', 'last_sync_at', 'sync_button')
     list_filter = ('is_active', 'store')
     search_fields = ('provider_name', 'store__name')

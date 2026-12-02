@@ -102,9 +102,11 @@
       <button id="health-check-btn" onclick="runHealthCheck()" class="btn btn-outline btn-sm" style="border-color: rgba(0,201,167,0.45); color: #00C9A7;">
         <i class="fas fa-heartbeat ml-1"></i> فحص الاتصال
       </button>
+      {% if not NAITS_HIDE_SENSITIVE_PAGES %}
       <a href="{% url 'shamcash_auditor_portal' %}" target="_blank" class="btn btn-primary btn-sm" style="background: linear-gradient(135deg, #00C9A7, #059669); border: none;">
         <i class="fas fa-user-shield ml-1"></i> بوابة المدقق
       </a>
+      {% endif %}
       <button type="button" onclick="openResetModal()" class="btn btn-outline btn-sm sc-btn-full" style="border-color: rgba(239,68,68,0.45); color: #f87171;">
         <i class="fas fa-trash-restore ml-1"></i> تصفير البيانات المالية
       </button>
@@ -128,12 +130,14 @@
     <a href="{% url 'shamcash_logs' %}" class="btn btn-outline btn-sm">
       <i class="fas fa-history ml-1"></i> السجلات (5 سنوات)
     </a>
+    {% if not NAITS_HIDE_SENSITIVE_PAGES %}
     <a href="{% url 'shamcash_compliance_dossier' %}" class="btn btn-outline btn-sm">
       <i class="fas fa-id-card ml-1"></i> ملف الامتثال (KYC)
     </a>
     <button type="button" onclick="openAuditorModal()" class="btn btn-outline btn-sm" style="border-color: rgba(245,158,11,0.4); color: #f59e0b;">
       <i class="fas fa-user-plus ml-1"></i> حساب مدقق
     </button>
+    {% endif %}
   </div>
 
   <!-- Filters & Inventory Bar -->
@@ -443,6 +447,7 @@
       </div>
     </div>
 
+    {% if not NAITS_HIDE_SENSITIVE_PAGES %}
     <!-- Auditor Accounts & Compliance Summary -->
     <div class="glass-panel" style="padding: 1.25rem;">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
@@ -479,6 +484,7 @@
         {% endfor %}
       </div>
     </div>
+    {% endif %}
   </div>
 
   <!-- Recent Invoices & Bills (Desktop Table + Mobile Cards) -->

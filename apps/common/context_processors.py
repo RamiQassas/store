@@ -94,14 +94,17 @@ def common_context(request):
     except Exception:
         pass
 
+    naits_hide = getattr(settings, "NAITS_HIDE_SENSITIVE_PAGES", False)
     context = {
         "ALL_CURRENCIES": all_currencies,
         "available_currencies": all_currencies,
         "SITE_GATEWAYS": site_gateways,
-        "PENDING_KYC_COUNT": KYCRequest.objects.filter(status=KYCRequest.Status.PENDING).count() if is_staff else 0,
+        "PENDING_KYC_COUNT": 0 if naits_hide else (KYCRequest.objects.filter(status=KYCRequest.Status.PENDING).count() if is_staff else 0),
         "active_announcement": SiteAnnouncement.all_objects.filter(store=active_store, is_active=True).first(),
         "FEATURES": features,
         "features": features,
+        "NAITS_HIDE_SENSITIVE_PAGES": naits_hide,
+        "NAITS_MASK_API_SECRETS": getattr(settings, "NAITS_MASK_API_SECRETS", True),
     }
     
     if user and user.is_authenticated:

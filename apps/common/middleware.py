@@ -2,6 +2,7 @@ import logging
 import json
 import re
 import hashlib
+from django.conf import settings
 from django.http import HttpResponsePermanentRedirect, HttpResponseForbidden, Http404
 from django.core.exceptions import PermissionDenied, ObjectDoesNotExist
 from django.core.cache import cache
@@ -29,6 +30,69 @@ class DomainRedirectMiddleware:
             return HttpResponsePermanentRedirect(new_url)
 
         return self.get_response(request)
+
+
+class NAITSComplianceAndSecurityHeadersMiddleware:
+    """
+    1. Reversible NAITS Compliance Route Guard:
+       When settings.NAITS_HIDE_SENSITIVE_PAGES is True, hides ShamCash compliance,
+       Facebook/Meta Ads & Pixel, and KYC verification endpoints (returns 404).
+       Setting NAITS_HIDE_SENSITIVE_PAGES=False restores all pages immediately.
+    2. Hardens HTTP security headers (Permissions-Policy, X-Permitted-Cross-Domain-Policies,
+       Cache-Control: no-store on sensitive/admin/auth/API routes, and strips Server leakage).
+    """
+
+    HIDDEN_PATH_PREFIXES = (
+        "/control/compliance",
+        "/control/shamcash/compliance",
+        "/control/shamcash/create-auditor",
+        "/shamcash/portal",
+        "/control/settings/meta-pixel",
+        "/control/marketing/meta-ads",
+        "/control/merchant/meta-ads",
+        "/control/merchant/meta-pixel",
+        "/dashboard/verification",
+        "/control/kyc",
+    )
+
+    NO_STORE_PATH_PREFIXES = (
+        "/control/",
+        "/admin/",
+        "/dashboard/",
+        "/auth/",
+        "/api/",
+    )
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        path = (getattr(request, "path", "") or "").lower()
+
+        if getattr(settings, "NAITS_HIDE_SENSITIVE_PAGES", False):
+            for prefix in self.HIDDEN_PATH_PREFIXES:
+                if path == prefix or path.startswith(prefix + "/"):
+                    raise Http404("Page not found")
+
+        response = self.get_response(request)
+
+        # NAITS Web Security Hardening Headers
+        response.setdefault(
+            "Permissions-Policy",
+            "geolocation=(), microphone=(), camera=(), payment=(), usb=(), interest-cohort=()",
+        )
+        response.setdefault("X-Permitted-Cross-Domain-Policies", "none")
+
+        if any(path.startswith(p) for p in self.NO_STORE_PATH_PREFIXES):
+            response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            response["Pragma"] = "no-cache"
+
+        # Strip server version fingerprinting if present
+        for hdr in ("Server", "X-Powered-By"):
+            if hdr in response:
+                del response[hdr]
+
+        return response
 
 
 # ══════════════════════════════════════════════════════════════════════════════
