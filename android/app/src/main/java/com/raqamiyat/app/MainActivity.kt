@@ -406,7 +406,7 @@ private fun RaqamiyatMainShell(
     // Inline Syriatel Cash SMS OTP Bottom Sheet (whenever active)
     uiState.pendingSyriatelState?.let { syriatel ->
         SyriatelCashOtpBottomSheet(
-            syriatelState = syriatel,
+            syrState = syriatel,
             savedPhones = uiState.walletState.savedSyriatelPhones,
             viewModel = viewModel
         )
