@@ -720,7 +720,11 @@ fun AccountHubScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("إدارة الحساب والمحفظة", style = MaterialTheme.typography.titleMedium, color = RaqGold)
-                    AccountMenuTile(Icons.Filled.AccountBalanceWallet, "المحفظة وشحن الرصيد", "شام كاش، سيرتيل كاش، كاش موبايل، بيميرا، وكروت الشحن", RaqGold) {
+                    val liveGatewayNames = remember(uiState.walletState.gateways, uiState.homeFeed?.gateways) {
+                        val list = uiState.walletState.gateways.ifEmpty { uiState.homeFeed?.gateways.orEmpty() }
+                        list.filter { !it.isBlocked }.joinToString("، ") { it.name }.ifBlank { "وسائل الدفع المفعّلة حالياً في الموقع" }
+                    }
+                    AccountMenuTile(Icons.Filled.AccountBalanceWallet, "المحفظة وشحن الرصيد", liveGatewayNames, RaqGold) {
                         viewModel.openWalletScreen(true)
                     }
                     AccountMenuTile(Icons.Filled.Edit, "تعديل البيانات الشخصية", "الاسم الكامل ورقم الهاتف", RaqCyan) {

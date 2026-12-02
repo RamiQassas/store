@@ -566,12 +566,7 @@ fun WalletAndGatewaysScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("1. اختر بوابة شحن الرصيد المعتمدة", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary)
-                        StatusChipBadge("محلي وعالمي 🌍", RaqEmerald)
-                    }
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(listOf("ShamCash", "Syriatel Cash", "MTN Cash", "Paymera", "Visa / Mastercard", "USDT")) { badge ->
-                            StatusChipBadge(badge, RaqCyan)
-                        }
+                        StatusChipBadge("محدّث تلقائياً من الموقع", RaqEmerald)
                     }
                     if (gateways.isEmpty()) {
                         ShimmerBox(modifier = Modifier.fillMaxWidth().height(90.dp), cornerRadius = 18.dp)
