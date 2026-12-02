@@ -579,52 +579,138 @@ fun AccountHubScreen(
                 }
             }
         } else {
-            // Authenticated Profile Header Card
+            // Luxury VIP Authenticated Profile Header Card with Metallic Shimmer
             item {
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = RaqCardSurface,
-                    border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.4f))
+                    shape = RoundedCornerShape(24.dp),
+                    border = BorderStroke(
+                        width = 1.4.dp,
+                        brush = Brush.linearGradient(
+                            listOf(RaqGoldBright.copy(alpha = 0.7f), RaqCyan.copy(alpha = 0.4f), RaqGold.copy(alpha = 0.5f))
+                        )
+                    )
                 ) {
-                    Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(60.dp)
-                                    .clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(RaqGoldBright, RaqGoldDeep))),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = prof.fullName.firstOrNull()?.uppercase() ?: "R",
-                                    color = RaqObsidian,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 24.sp
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF241A07), Color(0xFF121C34), Color(0xFF0A1224))
                                 )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(prof.fullName.ifBlank { prof.username }, style = MaterialTheme.typography.titleLarge, color = RaqTextPrimary)
-                                Text(prof.email, color = RaqTextSecondary, fontSize = 12.sp)
-                                Row(
-                                    modifier = Modifier.padding(top = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(150.dp)
+                                .align(Alignment.TopEnd)
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(RaqGold.copy(alpha = 0.2f), Color.Transparent)
+                                    )
+                                )
+                        )
+                        GoldShimmerSweep(modifier = Modifier.matchParentSize(), alpha = 0.1f)
+
+                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(64.dp)
+                                        .clip(CircleShape)
+                                        .background(Brush.linearGradient(listOf(RaqGoldBright, RaqGold, RaqGoldDeep)))
+                                        .border(2.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    StatusChipBadge("UID: ${prof.uid}", RaqCyan)
-                                    StatusChipBadge(prof.tierAr, RaqGold)
-                                    if (prof.emailVerified) StatusChipBadge("موثق ✓", RaqEmerald)
+                                    Text(
+                                        text = prof.fullName.firstOrNull()?.uppercase() ?: "R",
+                                        color = RaqObsidian,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 26.sp
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(prof.fullName.ifBlank { prof.username }, style = MaterialTheme.typography.titleLarge, color = RaqTextPrimary)
+                                    Text(prof.email, color = RaqTextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Row(
+                                        modifier = Modifier.padding(top = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        StatusChipBadge("UID: ${prof.uid}", RaqCyan)
+                                        StatusChipBadge(prof.tierAr, RaqGold)
+                                        if (prof.emailVerified) StatusChipBadge("موثق ✓", RaqEmerald)
+                                    }
                                 }
                             }
-                        }
 
-                        HorizontalDivider(color = RaqBorderSubtle)
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
 
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            StatCounterColumn("رصيد المحفظة", CurrencyFormatter.formatPrimary(uiState.walletState.balanceUsd, uiState.preferredCurrency, uiState.sypRate))
-                            StatCounterColumn("إجمالي الطلبات", prof.ordersTotal.toString())
-                            StatCounterColumn("المكتملة", prof.ordersCompleted.toString())
+                            // Interactive 3-Column Live Stats Bar
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .bounceClick { viewModel.openWalletScreen(true) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = RaqObsidian.copy(alpha = 0.55f),
+                                    border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.35f))
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        AnimatedBalanceText(
+                                            amountUsd = uiState.walletState.balanceUsd,
+                                            preferredCurrency = uiState.preferredCurrency,
+                                            sypRate = uiState.sypRate,
+                                            color = RaqGoldBright,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                        Text("رصيد المحفظة", color = RaqTextSecondary, fontSize = 10.sp)
+                                    }
+                                }
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .bounceClick { viewModel.selectTab(BottomNavTab.ORDERS) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = RaqObsidian.copy(alpha = 0.55f),
+                                    border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.3f))
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(prof.ordersTotal.toString(), color = RaqCyan, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                        Text("إجمالي الطلبات", color = RaqTextSecondary, fontSize = 10.sp)
+                                    }
+                                }
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .bounceClick { viewModel.openSearchWithFilter("favorites") },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = RaqObsidian.copy(alpha = 0.55f),
+                                    border = BorderStroke(1.dp, RaqCoralRed.copy(alpha = 0.3f))
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(uiState.favoriteIds.size.toString(), color = RaqCoralRed, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                        Text("المفضلة", color = RaqTextSecondary, fontSize = 10.sp)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -634,7 +720,7 @@ fun AccountHubScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("إدارة الحساب والمحفظة", style = MaterialTheme.typography.titleMedium, color = RaqGold)
-                    AccountMenuTile(Icons.Filled.AccountBalanceWallet, "المحفظة وشحن الرصيد", "شام كاش، كاش موبايل، بيميرا، وكروت الشحن", RaqGold) {
+                    AccountMenuTile(Icons.Filled.AccountBalanceWallet, "المحفظة وشحن الرصيد", "شام كاش، سيرتيل كاش، كاش موبايل، بيميرا، وكروت الشحن", RaqGold) {
                         viewModel.openWalletScreen(true)
                     }
                     AccountMenuTile(Icons.Filled.Edit, "تعديل البيانات الشخصية", "الاسم الكامل ورقم الهاتف", RaqCyan) {
@@ -753,11 +839,11 @@ private fun AccountMenuTile(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+            .clip(RoundedCornerShape(18.dp))
+            .bounceClick(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
         color = RaqCardSurface,
-        border = BorderStroke(1.dp, RaqBorderSubtle)
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.22f))
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
@@ -766,9 +852,14 @@ private fun AccountMenuTile(
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(accent.copy(alpha = 0.15f)),
+                    .size(42.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(
+                        Brush.radialGradient(
+                            listOf(accent.copy(alpha = 0.28f), accent.copy(alpha = 0.08f))
+                        )
+                    )
+                    .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(13.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(21.dp))
@@ -777,7 +868,7 @@ private fun AccountMenuTile(
                 Text(title, color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Text(subtitle, color = RaqTextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Icon(Icons.Filled.ChevronLeft, contentDescription = null, tint = RaqTextMuted)
+            Icon(Icons.Filled.ChevronLeft, contentDescription = null, tint = accent.copy(alpha = 0.75f))
         }
     }
 }

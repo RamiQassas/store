@@ -55,14 +55,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Verified Android App Links (Strictly scoped to ShamCash & Payment status return so normal browser browsing & catalog stay in the browser) -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="raqamiyatapp.com" android:pathPrefix="/payments/shamcash/redirect" />
-                <data android:scheme="https" android:host="raqamiyatapp.com" android:pathPrefix="/payments/status" />
-            </intent-filter>
+            <!-- Website HTTPS URLs are intentionally NOT intercepted here so Chrome/browser clicks
+                 (catalog, orders, dashboard, etc.) stay inside the web browser.
+                 The app uses its dedicated custom scheme (raqamiyat://) for explicit app links. -->
 
             <!-- Custom Scheme Deep Links for SSO, Products, Orders & Wallet -->
             <intent-filter>

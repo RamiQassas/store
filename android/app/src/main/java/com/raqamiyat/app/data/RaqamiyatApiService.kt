@@ -22,6 +22,18 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
     companion object {
         const val BASE_URL = "https://raqamiyatapp.com"
         private const val USER_AGENT = "RaqamiyatNativeAndroid/1.0.0 (Kotlin; JetpackCompose)"
+
+        fun resolveMediaUrl(raw: String?): String {
+            val cleaned = raw?.trim().orEmpty()
+            if (cleaned.isBlank() || cleaned.equals("null", ignoreCase = true)) return ""
+            return when {
+                cleaned.startsWith("https://", ignoreCase = true) -> cleaned
+                cleaned.startsWith("http://", ignoreCase = true) -> "https://" + cleaned.removePrefix("http://")
+                cleaned.startsWith("//") -> "https:$cleaned"
+                cleaned.startsWith("/") -> "$BASE_URL$cleaned"
+                else -> "$BASE_URL/$cleaned"
+            }
+        }
     }
 
     data class ApiResult(
@@ -143,7 +155,7 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                     CategoryModel(
                         id = c.optString("id"),
                         name = c.optString("name"),
-                        imageUrl = c.optString("image"),
+                        imageUrl = resolveMediaUrl(c.optString("image").ifBlank { c.optString("image_url") }),
                         isFeatured = c.optBoolean("is_featured", false),
                         productCount = c.optInt("product_count", 0)
                     )
@@ -233,7 +245,11 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
             instructions = p.optString("instructions"),
             categoryId = p.optString("category_id"),
             categoryName = p.optString("category_name", "متجر رقميات"),
-            imageUrl = p.optString("image"),
+            imageUrl = resolveMediaUrl(
+                p.optString("image").ifBlank {
+                    p.optString("image_url").ifBlank { p.optString("thumbnail") }
+                }
+            ),
             priceUsd = baseUsd,
             priceSyp = p.optDouble("price_syp", baseUsd * sypRate),
             productType = p.optString("product_type", "digital"),
@@ -272,12 +288,18 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                         acctId = staticRows.optJSONObject(0)?.optString("value", "").orEmpty()
                     }
                 }
+                val providerCode = g.optString("provider", g.optString("code", ""))
+                val rawLogo = g.optString("logo_url").ifBlank {
+                    g.optString("icon_url").ifBlank {
+                        if (providerCode.isNotBlank()) "/api/app/gateway-logo/$providerCode/" else ""
+                    }
+                }
                 add(
                     GatewayModel(
-                        provider = g.optString("provider", g.optString("code", "")),
+                        provider = providerCode,
                         name = g.optString("name"),
                         subtitle = g.optString("subtitle", g.optString("description", "")),
-                        logoUrl = g.optString("logo_url", g.optString("icon_url", "")),
+                        logoUrl = resolveMediaUrl(rawLogo),
                         type = normalizedType,
                         supportsUsd = hasUsd,
                         supportsSyp = hasSyp,

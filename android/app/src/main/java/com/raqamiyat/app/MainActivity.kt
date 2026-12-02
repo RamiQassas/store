@@ -36,6 +36,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
+import coil.Coil
+import coil.ImageLoader
+import coil.decode.SvgDecoder
 import com.raqamiyat.app.model.BottomNavTab
 import com.raqamiyat.app.model.CurrencyFormatter
 import com.raqamiyat.app.ui.components.AnimatedBalanceText
@@ -63,6 +66,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+
+        // Configure global Coil ImageLoader with SVG support & smooth crossfade for all product/gateway media
+        Coil.setImageLoader(
+            ImageLoader.Builder(applicationContext)
+                .components { add(SvgDecoder.Factory()) }
+                .crossfade(true)
+                .respectCacheHeaders(false)
+                .build()
+        )
 
         // Start Background Notification Channel & Poller
         AppNotificationSync(this).startContinuousBackgroundSync()

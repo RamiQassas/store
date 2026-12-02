@@ -8308,22 +8308,12 @@ def app_sso_exchange(request):
 
 def android_assetlinks_json(request):
     """
-    Serves Android App Links verification file so https://raqamiyatapp.com/payments/shamcash/redirect/...
-    automatically returns the user into the Raqamiyat Android App after completing payment in ShamCash.
+    Returns an empty App Links verification list so Android browsers (Chrome, etc.)
+    always keep website navigation (/catalog/, /dashboard/orders/, etc.) inside the browser
+    instead of hijacking clicks into the Android app.
+    The Android app uses its dedicated custom scheme (raqamiyat://) and onResume() polling.
     """
-    data = [
-        {
-            "relation": ["delegate_permission/common.handle_all_urls"],
-            "target": {
-                "namespace": "android_app",
-                "package_name": "com.raqamiyat.app",
-                "sha256_cert_fingerprints": [
-                    "9B:09:A7:D0:FD:8F:25:36:22:25:32:A3:52:F2:66:58:F7:9D:7F:AB:1C:F1:E1:E3:24:02:ED:2A:23:A7:0E:9C"
-                ],
-            },
-        }
-    ]
-    return JsonResponse(data, safe=False)
+    return JsonResponse([], safe=False)
 
 
 def api_app_version_info(request):
@@ -8339,8 +8329,8 @@ def api_app_version_info(request):
         "version_name": "1.0.0",
         "live_sync": True,
         "commit": get_local_commit_sha(),
-        "apk_url": "https://github.com/RamiQassas/store/releases/download/v2.0.0-apk/Raqamiyat-Release.apk",
-        "aab_url": "https://github.com/RamiQassas/store/releases/download/v2.0.0-apk/Raqamiyat-Release.aab",
+        "apk_url": "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-Release.apk",
+        "aab_url": "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-Release.aab",
         "local_apk_url": f"{platform_url}/download/app/?direct=1",
         "force_update": False,
         "release_notes": "إصدار رقميات الرسمي 1.0.0: ربط حي ومباشر بقاعدة بيانات الموقع للرصيد وبوابات الدفع (شام كاش، كاش موبايل، سيريتل كاش، بيميرا)، تصميم احترافي وتأثيرات حركة سلسة، ومنع تحويل تصفح المنتجات من المتصفح إلى التطبيق.",

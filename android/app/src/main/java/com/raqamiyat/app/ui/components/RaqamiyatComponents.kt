@@ -69,6 +69,33 @@ fun Modifier.bounceClick(
 }
 
 @Composable
+fun GoldShimmerSweep(
+    modifier: Modifier = Modifier,
+    color: Color = RaqGoldBright,
+    alpha: Float = 0.14f
+) {
+    val transition = rememberInfiniteTransition(label = "goldSweep")
+    val offsetX by transition.animateFloat(
+        initialValue = -500f,
+        targetValue = 1200f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "goldSweepX"
+    )
+    Box(
+        modifier = modifier.background(
+            Brush.linearGradient(
+                colors = listOf(Color.Transparent, color.copy(alpha = alpha), Color.Transparent),
+                start = Offset(offsetX, 0f),
+                end = Offset(offsetX + 280f, 260f)
+            )
+        )
+    )
+}
+
+@Composable
 fun PulsingLiveDot(
     color: Color = RaqEmerald,
     size: Dp = 8.dp

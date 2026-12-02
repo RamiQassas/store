@@ -1164,6 +1164,7 @@ fun ProductDetailScreen(
     val formValues = remember(product.id) { mutableStateMapOf<String, String>() }
     var showDirectBuySheet by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
     val unitUsd = selectedVariant?.priceUsd ?: product.priceUsd
     val totalUsd = unitUsd * quantity
     val isFav = uiState.favoriteIds.contains(product.id)
@@ -1179,23 +1180,33 @@ fun ProductDetailScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 110.dp)
         ) {
-            // Hero Image Header
+            // Immersive Hero Image Header with Radial Glow & Crossfade
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(270.dp)
+                    .height(290.dp)
                     .background(RaqDeepNavy)
             ) {
                 if (product.imageUrl.isNotBlank()) {
                     AsyncImage(
-                        model = product.imageUrl,
+                        model = ImageRequest.Builder(context)
+                            .data(product.imageUrl)
+                            .crossfade(true)
+                            .build(),
                         contentDescription = product.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Bolt, contentDescription = null, tint = RaqGold, modifier = Modifier.size(64.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.radialGradient(listOf(RaqGold.copy(alpha = 0.2f), RaqDeepNavy))
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Bolt, contentDescription = null, tint = RaqGold, modifier = Modifier.size(68.dp))
                     }
                 }
 
@@ -1222,6 +1233,7 @@ fun ProductDetailScreen(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(RaqObsidian.copy(alpha = 0.72f))
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
                     ) {
                         Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = RaqTextPrimary)
                     }
@@ -1232,6 +1244,7 @@ fun ProductDetailScreen(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(RaqObsidian.copy(alpha = 0.72f))
+                                .border(1.dp, if (isFav) RaqCoralRed.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.14f), CircleShape)
                         ) {
                             Icon(
                                 imageVector = if (isFav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
@@ -1270,74 +1283,144 @@ fun ProductDetailScreen(
                     color = RaqTextPrimary
                 )
 
-                // Price Display Card
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = RaqCardSurface,
-                    border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.35f))
+                // Trust & Instant Delivery Micro-Badges Strip
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = RaqCardSurface,
+                        border = BorderStroke(1.dp, RaqEmerald.copy(alpha = 0.25f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Filled.Bolt, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("تسليم فوري", color = RaqTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = RaqCardSurface,
+                        border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.25f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = RaqGold, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("ضمان رسمي", color = RaqTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        color = RaqCardSurface,
+                        border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.25f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Filled.Lock, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("دفع مشفّر", color = RaqTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                // Animated Rolling Total Price Card
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.2.dp, RaqGold.copy(alpha = 0.45f))
+                ) {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .background(
+                                Brush.linearGradient(listOf(Color(0xFF1F1808), RaqCardSurface))
+                            )
                     ) {
-                        Column {
-                            Text("السعر الإجمالي", color = RaqTextSecondary, fontSize = 12.sp)
-                            Text(
-                                text = CurrencyFormatter.formatPrimary(totalUsd, uiState.preferredCurrency, uiState.sypRate),
-                                color = RaqGoldBright,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 24.sp
-                            )
-                            Text(
-                                text = CurrencyFormatter.formatSecondary(totalUsd, uiState.preferredCurrency, uiState.sypRate),
-                                color = RaqTextSecondary,
-                                fontSize = 12.sp
-                            )
-                        }
-
-                        // Quantity Selector
                         Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            FilledTonalIconButton(
-                                onClick = { if (quantity > 1) quantity-- },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(Icons.Filled.Remove, contentDescription = "إنقاص")
+                            Column {
+                                Text("السعر الإجمالي", color = RaqTextSecondary, fontSize = 12.sp)
+                                AnimatedBalanceText(
+                                    amountUsd = totalUsd,
+                                    preferredCurrency = uiState.preferredCurrency,
+                                    sypRate = uiState.sypRate,
+                                    color = RaqGoldBright,
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                Text(
+                                    text = CurrencyFormatter.formatSecondary(totalUsd, uiState.preferredCurrency, uiState.sypRate),
+                                    color = RaqCyan,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
-                            Text(
-                                text = quantity.toString(),
-                                color = RaqTextPrimary,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 18.sp
-                            )
-                            FilledTonalIconButton(
-                                onClick = { if (quantity < 50) quantity++ },
-                                modifier = Modifier.size(36.dp)
+
+                            // Quantity Selector
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(Icons.Filled.Add, contentDescription = "زيادة")
+                                FilledTonalIconButton(
+                                    onClick = { if (quantity > 1) quantity-- },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(Icons.Filled.Remove, contentDescription = "إنقاص")
+                                }
+                                Text(
+                                    text = quantity.toString(),
+                                    color = RaqTextPrimary,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 18.sp
+                                )
+                                FilledTonalIconButton(
+                                    onClick = { if (quantity < 50) quantity++ },
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Icon(Icons.Filled.Add, contentDescription = "زيادة")
+                                }
                             }
                         }
                     }
                 }
 
-                // Variants Selection (if multiple options/packages exist)
+                // Variants Selection with bounceClick & animated gold border
                 if (product.variants.size > 1) {
                     Text("اختر الباقة / الفئة المطلوبة:", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         product.variants.forEach { v ->
                             val active = selectedVariant?.id == v.id
+                            val vBg by animateColorAsState(
+                                targetValue = if (active) Color(0xFF261E0B) else RaqCardSurface,
+                                animationSpec = tween(200),
+                                label = "varBg_${v.id}"
+                            )
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable { selectedVariant = v },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (active) Color(0xFF261E0B) else RaqCardSurface,
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .bounceClick { selectedVariant = v },
+                                shape = RoundedCornerShape(16.dp),
+                                color = vBg,
                                 border = BorderStroke(if (active) 1.8.dp else 1.dp, if (active) RaqGold else RaqBorderSubtle)
                             ) {
                                 Row(
