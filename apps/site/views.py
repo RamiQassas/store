@@ -10629,21 +10629,28 @@ def download_android_apk(request):
         # Refresh locally on the site server instead of redirecting user to GitHub
         try:
             os.makedirs(apk_dir, exist_ok=True)
-            upstream_url = getattr(
+            primary_url = getattr(
                 settings,
                 "ANDROID_APK_UPSTREAM_URL",
                 "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-v1.0.0.apk"
             )
-            resp = http_requests.get(upstream_url, stream=True, timeout=30)
-            if resp.status_code == 200:
-                tmp_path = local_apk_path + ".tmp"
-                with open(tmp_path, "wb") as f:
-                    for chunk in resp.iter_content(chunk_size=65536):
-                        if chunk:
-                            f.write(chunk)
-                if os.path.exists(tmp_path) and os.path.getsize(tmp_path) > 100000:
-                    os.replace(tmp_path, local_apk_path)
-                    found_path = local_apk_path
+            fallback_urls = [
+                primary_url,
+                "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-Release.apk",
+                "https://github.com/RamiQassas/store/releases/download/v2.0.0-apk/Raqamiyat-Release.apk",
+            ]
+            for upstream_url in fallback_urls:
+                resp = http_requests.get(upstream_url, stream=True, timeout=30)
+                if resp.status_code == 200:
+                    tmp_path = local_apk_path + ".tmp"
+                    with open(tmp_path, "wb") as f:
+                        for chunk in resp.iter_content(chunk_size=65536):
+                            if chunk:
+                                f.write(chunk)
+                    if os.path.exists(tmp_path) and os.path.getsize(tmp_path) > 100000:
+                        os.replace(tmp_path, local_apk_path)
+                        found_path = local_apk_path
+                        break
         except Exception as exc:
             logger.warning("Failed to cache APK locally: %s", exc)
 

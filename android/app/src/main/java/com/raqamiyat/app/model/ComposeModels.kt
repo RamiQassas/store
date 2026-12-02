@@ -300,6 +300,10 @@ object CurrencyFormatter {
         }
     }
 
+    fun formatUsd(amountUsd: Double): String {
+        return String.format(Locale.US, "$%.2f", amountUsd)
+    }
+
     fun formatSypDirect(amountSyp: Double): String {
         val syp = amountSyp.roundToLong()
         return "${NumberFormat.getNumberInstance(Locale.US).format(syp)} ل.س"
