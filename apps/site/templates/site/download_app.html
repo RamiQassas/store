@@ -1,50 +1,50 @@
 {% extends "site/base.html" %}
 {% load static %}
 
-{% block title %}تحميل تطبيق رقميات 1.0.0 الرسمي للأندرويد | Raqamiyat{% endblock %}
+{% block title %}تحميل تطبيق رقميات الرسمي للأندرويد | Raqamiyat{% endblock %}
 
 {% block extra_head %}
 <style>
   .rq-dl-page {
     position: relative;
-    padding: 2.5rem 0 5.5rem;
+    padding: 2.75rem 0 5.5rem;
     overflow: hidden;
   }
 
   .rq-dl-orb-1, .rq-dl-orb-2 {
     position: absolute;
     border-radius: 50%;
-    filter: blur(90px);
+    filter: blur(95px);
     pointer-events: none;
     z-index: 0;
   }
   .rq-dl-orb-1 {
-    width: 360px; height: 360px;
-    top: -80px; right: -80px;
+    width: 400px; height: 400px;
+    top: -100px; right: -100px;
     background: rgba(245, 176, 39, 0.16);
   }
   .rq-dl-orb-2 {
-    width: 320px; height: 320px;
-    bottom: 60px; left: -90px;
+    width: 340px; height: 340px;
+    bottom: 40px; left: -100px;
     background: rgba(34, 211, 238, 0.13);
   }
 
   .rq-dl-wrap {
     position: relative;
     z-index: 1;
-    max-width: 1120px;
+    max-width: 1140px;
     margin: 0 auto;
     padding: 0 1.25rem;
   }
 
   .rq-dl-hero {
-    background: linear-gradient(145deg, rgba(18, 28, 50, 0.92), rgba(8, 13, 26, 0.96));
-    border: 1px solid rgba(245, 176, 39, 0.28);
-    border-radius: 28px;
-    padding: 2.75rem 2.25rem;
-    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.45);
+    background: linear-gradient(145deg, rgba(16, 25, 46, 0.94), rgba(7, 11, 23, 0.98));
+    border: 1px solid rgba(245, 176, 39, 0.3);
+    border-radius: 30px;
+    padding: 3rem 2.5rem;
+    box-shadow: 0 30px 75px rgba(0, 0, 0, 0.5);
     display: grid;
-    grid-template-columns: 1.2fr 0.8fr;
+    grid-template-columns: 1.15fr 0.85fr;
     gap: 2.5rem;
     align-items: center;
   }
@@ -53,14 +53,14 @@
     display: inline-flex;
     align-items: center;
     gap: 0.55rem;
-    padding: 0.45rem 1rem;
+    padding: 0.45rem 1.05rem;
     border-radius: 999px;
     background: rgba(16, 185, 129, 0.12);
     border: 1px solid rgba(16, 185, 129, 0.35);
     color: #34d399;
     font-size: 0.8rem;
     font-weight: 800;
-    margin-bottom: 1.2rem;
+    margin-bottom: 1.25rem;
   }
 
   .rq-dl-pulse {
@@ -70,7 +70,6 @@
     box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
     animation: rqPulse 1.8s infinite;
   }
-
   @keyframes rqPulse {
     0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
     70% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
@@ -78,9 +77,9 @@
   }
 
   .rq-dl-title {
-    font-size: clamp(1.9rem, 3.6vw, 2.85rem);
+    font-size: clamp(2rem, 3.8vw, 3rem);
     font-weight: 900;
-    line-height: 1.22;
+    line-height: 1.2;
     color: #f8fafc;
     margin: 0 0 1rem;
   }
@@ -94,38 +93,38 @@
     color: #b4c2d8;
     font-size: 0.98rem;
     line-height: 1.85;
-    margin: 0 0 1.75rem;
+    margin: 0 0 1.85rem;
     max-width: 540px;
   }
 
   .rq-dl-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.9rem;
+    gap: 0.95rem;
     align-items: center;
-    margin-bottom: 1.6rem;
+    margin-bottom: 1.65rem;
   }
 
   .rq-dl-primary-btn {
     display: inline-flex;
     align-items: center;
     gap: 1rem;
-    padding: 0.95rem 1.6rem;
+    padding: 0.95rem 1.7rem;
     border-radius: 18px;
     background: linear-gradient(135deg, #fde047, #f59e0b);
     color: #060a14 !important;
     text-decoration: none;
     font-weight: 900;
-    box-shadow: 0 14px 34px rgba(245, 158, 11, 0.32);
+    box-shadow: 0 14px 36px rgba(245, 158, 11, 0.34);
     transition: transform 0.22s ease, box-shadow 0.22s ease;
   }
   .rq-dl-primary-btn:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 18px 42px rgba(245, 158, 11, 0.48);
+    transform: translateY(-3px);
+    box-shadow: 0 20px 46px rgba(245, 158, 11, 0.5);
   }
-  .rq-dl-primary-btn i.fab { font-size: 1.8rem; }
+  .rq-dl-primary-btn i.fab { font-size: 1.85rem; }
   .rq-dl-primary-sub { display: block; font-size: 0.72rem; font-weight: 800; opacity: 0.82; }
-  .rq-dl-primary-main { display: block; font-size: 1.05rem; font-weight: 900; }
+  .rq-dl-primary-main { display: block; font-size: 1.06rem; font-weight: 900; }
 
   .rq-dl-ios-pill {
     display: inline-flex;
@@ -142,7 +141,7 @@
   .rq-dl-soon {
     padding: 0.2rem 0.55rem;
     border-radius: 999px;
-    background: rgba(245, 158, 11, 0.15);
+    background: rgba(245, 158, 11, 0.16);
     color: #fbbf24;
     font-size: 0.7rem;
   }
@@ -150,8 +149,8 @@
   .rq-dl-meta-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 1.1rem;
-    font-size: 0.8rem;
+    gap: 1.2rem;
+    font-size: 0.82rem;
     font-weight: 700;
     color: #94a3b8;
   }
@@ -161,61 +160,101 @@
     gap: 0.4rem;
   }
 
-  /* Interactive Phone Mockup */
+  /* Photorealistic Flagship Smartphone Showcase */
   .rq-phone-stage {
     display: flex;
     justify-content: center;
+    position: relative;
+  }
+  .rq-phone-glow {
+    position: absolute;
+    width: 280px; height: 280px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(245, 176, 39, 0.26), rgba(34, 211, 238, 0.1), transparent 70%);
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    filter: blur(24px);
+    z-index: 0;
   }
   .rq-phone-shell {
-    width: 270px;
-    border-radius: 38px;
-    padding: 12px;
-    background: linear-gradient(160deg, #1e293b, #0b1120);
-    border: 2px solid rgba(245, 176, 39, 0.4);
-    box-shadow: 0 28px 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(245, 176, 39, 0.12);
-    animation: rqFloat 4.5s ease-in-out infinite;
+    position: relative;
+    z-index: 1;
+    width: 292px;
+    border-radius: 42px;
+    padding: 11px;
+    background: linear-gradient(155deg, #2d3b55 0%, #111827 50%, #090e1a 100%);
+    border: 1.5px solid rgba(245, 176, 39, 0.5);
+    box-shadow: 0 34px 70px rgba(0, 0, 0, 0.65), inset 0 1px 1px rgba(255, 255, 255, 0.2);
+    transform: perspective(1000px) rotateY(-8deg) rotateX(3deg);
+    animation: rqFloat 5s ease-in-out infinite;
   }
   @keyframes rqFloat {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-8px); }
+    0%, 100% { transform: perspective(1000px) rotateY(-8deg) rotateX(3deg) translateY(0); }
+    50% { transform: perspective(1000px) rotateY(-5deg) rotateX(2deg) translateY(-10px); }
   }
   .rq-phone-inner {
     background: #060a14;
-    border-radius: 28px;
-    padding: 14px;
+    border-radius: 32px;
+    padding: 12px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
+    overflow: hidden;
   }
-  .rq-phone-notch {
-    width: 72px; height: 14px;
+  .rq-phone-island {
+    width: 78px; height: 16px;
     border-radius: 999px;
-    background: #111827;
+    background: #0f172a;
+    border: 1px solid rgba(255,255,255,0.06);
     margin: 0 auto 2px;
   }
   .rq-phone-head {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 0.78rem;
-    font-weight: 900;
-    color: #fff;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
   }
-  .rq-phone-ver {
-    background: rgba(245, 176, 39, 0.16);
-    color: #fde047;
-    padding: 2px 7px;
-    border-radius: 6px;
-    font-size: 0.65rem;
+  .rq-phone-brand {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 0.82rem; font-weight: 900; color: #f8fafc;
+  }
+  .rq-phone-brand-ico {
+    width: 22px; height: 22px; border-radius: 7px;
+    background: linear-gradient(135deg, #fde047, #f59e0b);
+    color: #060a14;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0.7rem;
   }
   .rq-phone-wallet {
-    background: linear-gradient(135deg, #281b06, #121c34);
-    border: 1px solid rgba(245, 176, 39, 0.45);
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #2b1d07, #121c34, #091224);
+    border: 1px solid rgba(245, 176, 39, 0.5);
     border-radius: 16px;
     padding: 12px;
   }
-  .rq-phone-wallet-lbl { font-size: 0.66rem; color: #94a3b8; }
-  .rq-phone-wallet-val { font-size: 1.25rem; font-weight: 900; color: #fde047; margin-top: 2px; }
+  .rq-phone-wallet::after {
+    content: "";
+    position: absolute;
+    top: -40%; left: -60%;
+    width: 55%; height: 180%;
+    background: linear-gradient(110deg, transparent, rgba(253, 224, 71, 0.16), transparent);
+    animation: rqSheen 3.6s infinite;
+  }
+  @keyframes rqSheen {
+    0% { left: -60%; }
+    100% { left: 130%; }
+  }
+  .rq-phone-wallet-top {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 0.64rem; color: #94a3b8; font-weight: 700;
+  }
+  .rq-phone-wallet-val {
+    font-size: 1.35rem; font-weight: 900; color: #fde047; margin: 4px 0 2px;
+  }
+  .rq-phone-wallet-sub { font-size: 0.62rem; color: #22d3ee; font-weight: 700; }
+
   .rq-phone-cards {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -225,40 +264,64 @@
     background: #121c32;
     border: 1px solid #243556;
     border-radius: 14px;
-    padding: 10px 8px;
-    text-align: center;
+    overflow: hidden;
+    text-align: right;
   }
-  .rq-phone-item i { font-size: 1.15rem; color: #22d3ee; margin-bottom: 5px; }
-  .rq-phone-item-t { font-size: 0.7rem; font-weight: 800; color: #f8fafc; }
+  .rq-phone-thumb {
+    height: 62px;
+    background: #0c1324;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  .rq-phone-thumb img {
+    width: 100%; height: 100%; object-fit: cover;
+  }
+  .rq-phone-thumb i { font-size: 1.25rem; color: #22d3ee; }
+  .rq-phone-item-body { padding: 6px 8px; }
+  .rq-phone-item-t {
+    font-size: 0.66rem; font-weight: 800; color: #f8fafc;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .rq-phone-item-p { font-size: 0.68rem; font-weight: 900; color: #fde047; margin-top: 2px; }
+
+  .rq-phone-nav {
+    display: flex; justify-content: space-around; align-items: center;
+    padding: 7px 4px 2px;
+    border-top: 1px solid rgba(255,255,255,0.07);
+    color: #64748b; font-size: 0.78rem;
+  }
+  .rq-phone-nav .active {
+    background: #f5b027; color: #060a14;
+    padding: 4px 10px; border-radius: 999px;
+  }
 
   /* Features Grid */
   .rq-dl-features {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 1.15rem;
-    margin-top: 2rem;
+    margin-top: 2.25rem;
   }
   .rq-dl-feat {
     background: rgba(18, 28, 50, 0.72);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 20px;
-    padding: 1.45rem;
-    transition: transform 0.2s ease, border-color 0.2s ease;
+    border-radius: 22px;
+    padding: 1.5rem;
+    transition: transform 0.22s ease, border-color 0.22s ease;
   }
   .rq-dl-feat:hover {
     transform: translateY(-4px);
-    border-color: rgba(245, 176, 39, 0.4);
+    border-color: rgba(245, 176, 39, 0.42);
   }
   .rq-dl-feat-icon {
-    width: 44px; height: 44px;
+    width: 46px; height: 46px;
     border-radius: 14px;
     display: flex; align-items: center; justify-content: center;
-    font-size: 1.15rem;
-    margin-bottom: 0.9rem;
+    font-size: 1.2rem;
+    margin-bottom: 0.95rem;
   }
-  .rq-dl-feat h3 { margin: 0 0 0.45rem; font-size: 0.95rem; font-weight: 900; color: #f8fafc; }
-  .rq-dl-feat p { margin: 0; font-size: 0.8rem; color: #94a3b8; line-height: 1.7; }
+  .rq-dl-feat h3 { margin: 0 0 0.45rem; font-size: 0.96rem; font-weight: 900; color: #f8fafc; }
+  .rq-dl-feat p { margin: 0; font-size: 0.81rem; color: #94a3b8; line-height: 1.7; }
 
   /* Install Steps */
   .rq-dl-steps {
@@ -266,7 +329,7 @@
     background: rgba(18, 28, 50, 0.65);
     border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 24px;
-    padding: 1.85rem;
+    padding: 1.9rem;
   }
   .rq-dl-steps-grid {
     display: grid;
@@ -275,30 +338,31 @@
     margin-top: 1.25rem;
   }
   .rq-dl-step {
-    background: rgba(6, 10, 20, 0.55);
+    background: rgba(6, 10, 20, 0.58);
     border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 16px;
-    padding: 1.2rem;
+    border-radius: 18px;
+    padding: 1.25rem;
   }
   .rq-dl-step-num {
-    width: 32px; height: 32px;
-    border-radius: 10px;
+    width: 34px; height: 34px;
+    border-radius: 11px;
     background: linear-gradient(135deg, #fde047, #f59e0b);
     color: #060a14;
     font-weight: 900;
-    font-size: 0.88rem;
+    font-size: 0.9rem;
     display: inline-flex; align-items: center; justify-content: center;
-    margin-bottom: 0.7rem;
+    margin-bottom: 0.75rem;
   }
-  .rq-dl-step h4 { margin: 0 0 0.35rem; font-size: 0.92rem; font-weight: 800; color: #f8fafc; }
-  .rq-dl-step p { margin: 0; font-size: 0.8rem; color: #94a3b8; line-height: 1.6; }
+  .rq-dl-step h4 { margin: 0 0 0.35rem; font-size: 0.94rem; font-weight: 800; color: #f8fafc; }
+  .rq-dl-step p { margin: 0; font-size: 0.81rem; color: #94a3b8; line-height: 1.65; }
 
   @media (max-width: 960px) {
-    .rq-dl-hero { grid-template-columns: 1fr; padding: 1.75rem 1.35rem; text-align: center; }
+    .rq-dl-hero { grid-template-columns: 1fr; padding: 1.85rem 1.35rem; text-align: center; }
     .rq-dl-desc { margin-left: auto; margin-right: auto; }
     .rq-dl-actions, .rq-dl-meta-row { justify-content: center; }
     .rq-dl-features { grid-template-columns: repeat(2, 1fr); }
     .rq-dl-steps-grid { grid-template-columns: 1fr; }
+    .rq-phone-shell { transform: none; animation: none; }
   }
   @media (max-width: 560px) {
     .rq-dl-features { grid-template-columns: 1fr; }
@@ -317,23 +381,23 @@
       <div>
         <div class="rq-dl-badge">
           <span class="rq-dl-pulse"></span>
-          <span>الإصدار الرسمي 1.0.0 • تطبيق رقميات 1.0.0 للأندرويد</span>
+          <span>الإصدار الرسمي 1.0.0 • تطبيق رقميات للأندرويد</span>
         </div>
 
         <h1 class="rq-dl-title">
-          تسوّق من <span>رقميات 1.0.0</span> مباشرة من هاتفك
+          تسوّق من <span>رقميات</span> مباشرة من هاتفك
         </h1>
 
         <p class="rq-dl-desc">
-          تطبيق أندرويد أصلي فائق السرعة يمنحك تجربة تسوق سلسة للأجهزة والمنتجات التقنية، مع محفظة مدمجة، دفع مباشر عبر البوابات المعتمدة، ومتابعة لحظية لطلباتك وإشعاراتك.
+          تطبيق أندرويد أصلي فائق السرعة يمنحك تجربة تسوق متكاملة للأجهزة والمنتجات التقنية، مع محفظة مدمجة، دفع مباشر عبر البوابات المعتمدة، ومتابعة فورية لطلباتك وإشعاراتك.
         </p>
 
         <div class="rq-dl-actions">
           <a href="{% url 'download_android_apk' %}?direct=1" class="rq-dl-primary-btn">
             <i class="fab fa-android"></i>
             <div>
-              <span class="rq-dl-primary-sub">ملف APK مباشر • الإصدار 1.0.0 ({{ apk_size_mb|default:"15.0" }} MB)</span>
-              <span class="rq-dl-primary-main">تحميل رقميات 1.0.0 الآن</span>
+              <span class="rq-dl-primary-sub">ملف APK مباشر ({{ apk_size_mb|default:"15.0" }} MB)</span>
+              <span class="rq-dl-primary-main">تحميل تطبيق رقميات الآن</span>
             </div>
             <i class="fas fa-download"></i>
           </a>
@@ -352,40 +416,74 @@
         </div>
       </div>
 
-      <!-- Floating App Preview -->
+      <!-- Live 3D Smartphone Preview with Real Store Products -->
       <div class="rq-phone-stage">
+        <div class="rq-phone-glow"></div>
         <div class="rq-phone-shell">
           <div class="rq-phone-inner">
-            <div class="rq-phone-notch"></div>
+            <div class="rq-phone-island"></div>
             <div class="rq-phone-head">
-              <span>⚡ رقميات</span>
-              <span class="rq-phone-ver">v1.0.0</span>
+              <div class="rq-phone-brand">
+                <span class="rq-phone-brand-ico"><i class="fas fa-bolt"></i></span>
+                <span>رقميات | Raqamiyat</span>
+              </div>
+              <span style="display:inline-flex;align-items:center;gap:4px;font-size:0.64rem;color:#34d399;font-weight:800;">
+                <span style="width:6px;height:6px;border-radius:50%;background:#10b981;"></span> متصل
+              </span>
             </div>
+
             <div class="rq-phone-wallet">
-              <div class="rq-phone-wallet-lbl">رصيد محفظتك المتاح</div>
+              <div class="rq-phone-wallet-top">
+                <span>رصيد المحفظة المتاح</span>
+                <span style="color:#fde047;">USD $</span>
+              </div>
               <div class="rq-phone-wallet-val">$125.00</div>
+              <div class="rq-phone-wallet-sub">شحن فوري عبر شام كاش وسيرتيل كاش</div>
             </div>
+
             <div class="rq-phone-cards">
-              <div class="rq-phone-item">
-                <i class="fas fa-headphones"></i>
-                <div class="rq-phone-item-t">سماعات أصلية</div>
-                <div class="rq-phone-item-p">$24.00</div>
-              </div>
-              <div class="rq-phone-item">
-                <i class="fas fa-charging-station"></i>
-                <div class="rq-phone-item-t">شاحن سريع</div>
-                <div class="rq-phone-item-p">$18.50</div>
-              </div>
-              <div class="rq-phone-item">
-                <i class="fas fa-wifi"></i>
-                <div class="rq-phone-item-t">راوتر شبكات</div>
-                <div class="rq-phone-item-p">$42.00</div>
-              </div>
-              <div class="rq-phone-item">
-                <i class="fas fa-video"></i>
-                <div class="rq-phone-item-t">كاميرا ذكية</div>
-                <div class="rq-phone-item-p">$35.00</div>
-              </div>
+              {% if preview_products %}
+                {% for p in preview_products %}
+                <div class="rq-phone-item">
+                  <div class="rq-phone-thumb">
+                    {% if p.image_url %}
+                    <img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">
+                    {% else %}
+                    <i class="fas fa-microchip"></i>
+                    {% endif %}
+                  </div>
+                  <div class="rq-phone-item-body">
+                    <div class="rq-phone-item-t">{{ p.name }}</div>
+                    <div class="rq-phone-item-p">{{ p.price }}</div>
+                  </div>
+                </div>
+                {% endfor %}
+              {% else %}
+                <div class="rq-phone-item">
+                  <div class="rq-phone-thumb"><i class="fas fa-headphones"></i></div>
+                  <div class="rq-phone-item-body"><div class="rq-phone-item-t">سماعات لاسلكية</div><div class="rq-phone-item-p">$24.00</div></div>
+                </div>
+                <div class="rq-phone-item">
+                  <div class="rq-phone-thumb"><i class="fas fa-charging-station"></i></div>
+                  <div class="rq-phone-item-body"><div class="rq-phone-item-t">شاحن سريع 65W</div><div class="rq-phone-item-p">$18.50</div></div>
+                </div>
+                <div class="rq-phone-item">
+                  <div class="rq-phone-thumb"><i class="fas fa-wifi"></i></div>
+                  <div class="rq-phone-item-body"><div class="rq-phone-item-t">راوتر شبكات</div><div class="rq-phone-item-p">$42.00</div></div>
+                </div>
+                <div class="rq-phone-item">
+                  <div class="rq-phone-thumb"><i class="fas fa-video"></i></div>
+                  <div class="rq-phone-item-body"><div class="rq-phone-item-t">كاميرا ذكية</div><div class="rq-phone-item-p">$35.00</div></div>
+                </div>
+              {% endif %}
+            </div>
+
+            <div class="rq-phone-nav">
+              <span class="active"><i class="fas fa-home"></i></span>
+              <span><i class="fas fa-th-large"></i></span>
+              <span><i class="fas fa-search"></i></span>
+              <span><i class="fas fa-receipt"></i></span>
+              <span><i class="fas fa-user"></i></span>
             </div>
           </div>
         </div>
@@ -420,13 +518,13 @@
     <section class="rq-dl-steps">
       <h2 style="margin: 0; font-size: 1.15rem; font-weight: 900; color: #f8fafc;">
         <i class="fas fa-circle-down" style="color: #f59e0b; margin-left: 0.45rem;"></i>
-        خطوات تثبيت تطبيق رقميات 1.0.0 في ثوانٍ
+        خطوات تثبيت التطبيق في ثوانٍ
       </h2>
       <div class="rq-dl-steps-grid">
         <div class="rq-dl-step">
           <span class="rq-dl-step-num">1</span>
           <h4>تحميل ملف التطبيق</h4>
-          <p>اضغط على زر «تحميل رقميات 1.0.0 الآن» لتنزيل ملف <code>Raqamiyat-1.0.0.apk</code> مباشرة.</p>
+          <p>اضغط على زر «تحميل تطبيق رقميات الآن» بالأعلى لتنزيل ملف التطبيق مباشرة.</p>
         </div>
         <div class="rq-dl-step">
           <span class="rq-dl-step-num">2</span>

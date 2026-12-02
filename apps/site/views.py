@@ -10672,10 +10672,28 @@ def download_android_apk(request):
             content_type="text/plain; charset=utf-8"
         )
 
-    apk_size_mb = round(os.path.getsize(found_path) / (1024 * 1024), 1) if found_path else 6.6
+    apk_size_mb = round(os.path.getsize(found_path) / (1024 * 1024), 1) if found_path else 15.0
+    preview_products = []
+    try:
+        store = getattr(request, "store", None)
+        qs = Product.all_objects.filter(is_active=True, is_publicly_visible=True)
+        qs = qs.filter(store=store) if store else qs.filter(store__isnull=True)
+        for p in qs.exclude(image="").exclude(image__isnull=True).order_by("-is_featured", "-created_at")[:4]:
+            try:
+                img_u = p.image.url if p.image else ""
+            except Exception:
+                img_u = ""
+            preview_products.append({
+                "name": p.name,
+                "price": f"${float(p.base_price or 0):.2f}",
+                "image_url": img_u,
+            })
+    except Exception:
+        pass
     return render(request, "site/download_app.html", {
         "apk_available": bool(found_path),
         "apk_size_mb": apk_size_mb,
+        "preview_products": preview_products,
     })
 
 
