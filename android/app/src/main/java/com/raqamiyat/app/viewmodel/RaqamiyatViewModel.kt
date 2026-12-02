@@ -1431,8 +1431,28 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    private var pendingGoogleSso: Boolean = false
+
     fun launchGoogleLogin() {
+        pendingGoogleSso = true
         _effects.tryEmit(UiEffect.LaunchGoogleSso("${RaqamiyatApiService.BASE_URL}/auth/app-sso-handoff/"))
+    }
+
+    fun checkPendingGoogleSsoOnResume() {
+        if (!pendingGoogleSso || _uiState.value.isAuthenticated) return
+        viewModelScope.launch {
+            repeat(3) { attempt ->
+                val res = api.requestJson("/api/app/session/")
+                if (res.httpCode == 200 && res.json.optBoolean("is_authenticated", false)) {
+                    val tok = res.json.optString("app_auth_token")
+                    if (tok.isNotBlank()) storage.saveAuthToken(tok)
+                    pendingGoogleSso = false
+                    onAuthenticatedSuccess("تم تسجيل الدخول عبر حساب Google بنجاح! ✨")
+                    return@launch
+                }
+                if (attempt < 2) kotlinx.coroutines.delay(900)
+            }
+        }
     }
 
     private fun onAuthenticatedSuccess(welcomeMsg: String) {
@@ -1574,11 +1594,19 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         if (rawUri.isBlank()) return
         when {
             rawUri.startsWith("raqamiyat://auth") -> {
+                pendingGoogleSso = false
                 val tokenParam = android.net.Uri.parse(rawUri).getQueryParameter("token")
                 if (!tokenParam.isNullOrBlank()) {
                     viewModelScope.launch {
-                        val res = api.requestJson("/auth/app-sso-exchange/?token=$tokenParam")
-                        if (res.httpCode in 200..399) {
+                        api.requestJson("/auth/app-sso-exchange/?token=$tokenParam")
+                        val sessRes = api.requestJson("/api/app/session/?token=$tokenParam")
+                        val persistentTok = sessRes.json.optString("app_auth_token")
+                        if (persistentTok.isNotBlank()) {
+                            storage.saveAuthToken(persistentTok)
+                        }
+                        if (sessRes.httpCode in 200..299 && sessRes.json.optBoolean("is_authenticated", false)) {
+                            onAuthenticatedSuccess("تم تسجيل الدخول عبر حساب Google بنجاح! ✨")
+                        } else {
                             onAuthenticatedSuccess("تم تسجيل الدخول عبر حساب Google بنجاح! ✨")
                         }
                     }

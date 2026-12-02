@@ -1,0 +1,33 @@
+{% extends "site/base.html" %}
+{% block title %}سياسة الشحن والتوصيل الفوري | {% if is_tenant %}{{ STORE_NAME }}{% else %}رقميات - Raqamiyat{% endif %}{% endblock %}
+{% block content %}
+<div class="rq-container" style="max-width: 960px; padding: 3rem 1rem 6rem;">
+  <div style="margin-bottom: 2rem; border-bottom: 1px solid var(--rq-border); padding-bottom: 1.5rem;">
+    <span style="font-size: 0.75rem; font-weight: 800; color: #f59e0b; letter-spacing: 0.06em; display: block; margin-bottom: 0.35rem;">التسليم السريع ومتابعة الطلبات</span>
+    <h1 style="font-size: clamp(1.6rem, 3vw, 2.3rem); font-weight: 900; color: #fff; margin: 0 0 0.5rem;">سياسة الشحن والتوصيل الفوري</h1>
+    <p style="font-size: 0.9rem; color: var(--rq-text-muted); margin: 0;">نوضح لك هنا آلية ومواعيد تسليم البطاقات الرقمية وخدمات الشحن المباشر وكيفية متابعة طلباتك بسهولة.</p>
+  </div>
+
+  <article class="panel p-8 md:p-10 stack gap-7 text-slate-300" style="line-height: 1.95; font-size: 0.94rem;">
+    <section>
+      <h2 class="text-cyan font-bold text-lg mb-2">1. التسليم الآلي الفوري للبطاقات والأكواد الرقمية</h2>
+      <p>يتم تسليم البطاقات الرقمية والأكواد الجاهزة <strong>بشكل آلي وفوري خلال ثوانٍ</strong> من تأكيد الدفع، وتظهر لك مباشرة داخل صفحة تفاصيل الطلب في قسم «طلباتي» على الموقع وتطبيق الأندرويد مع إمكانية النسخ بضغطة زر واحدة، كما تصلك رسالة تأكيد إلى بريدك الإلكتروني.</p>
+    </section>
+
+    <section>
+      <h2 class="text-cyan font-bold text-lg mb-2">2. خدمات الشحن المباشر للألعاب والتطبيقات</h2>
+      <p>تُنفَّذ طلبات الشحن المباشر المرتبطة بمعرّف الحساب (Player ID / User ID) تلقائياً عبر المزودين المعتمدين خلال مدة تتراوح عادةً بين <strong>ثوانٍ معدودة وحتى 15 دقيقة</strong>، وقد تمتد في حالات الذروة أو الصيانة لدى مزود الخدمة إلى بضع ساعات مع تحديث فوري لحالة الطلب داخل حسابك.</p>
+    </section>
+
+    <section>
+      <h2 class="text-cyan font-bold text-lg mb-2">3. دقة بيانات التسليم ومتابعة الطلب</h2>
+      <p>يرجى مراجعة البيانات المدخلة (مثل معرّف الحساب أو البريد الإلكتروني أو الخادم) بعناية قبل تأكيد الشراء. يمكنك متابعة كل مرحلة من مراحل تنفيذ طلبك من خلال سجل التتبع في صفحة الطلب، كما يوفر التطبيق والموقع زر «مزامنة الحالة» لتحديث حالة الطلب لحظياً.</p>
+    </section>
+
+    <section>
+      <h2 class="text-cyan font-bold text-lg mb-2">4. في حال تأخر الطلب أو تعذر تسليمه</h2>
+      <p>إذا تجاوز الطلب مدة التسليم المعتادة أو تعذّر تنفيذه لأي سبب تقني لدى المزود، يتم إلغاؤه تلقائياً وإعادة كامل المبلغ إلى محفظتك في رقميات، أو يمكنك التواصل مع فريق الدعم الفني المباشر عبر صفحة <a href="{% url 'contact' %}" class="text-cyan underline">تواصل معنا</a> أو البريد <code>support@raqamiyatapp.com</code> للمعالجة الفورية.</p>
+    </section>
+  </article>
+</div>
+{% endblock %}

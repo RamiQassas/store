@@ -1,0 +1,38 @@
+{% extends "site/base.html" %}
+{% block title %}معايير الأمان المالي والدفع الآمن | {% if is_tenant %}{{ STORE_NAME }}{% else %}رقميات - Raqamiyat{% endif %}{% endblock %}
+{% block content %}
+<div class="rq-container" style="max-width: 960px; padding: 3rem 1rem 6rem;">
+  <div style="margin-bottom: 2rem; border-bottom: 1px solid var(--rq-border); padding-bottom: 1.5rem;">
+    <span style="font-size: 0.75rem; font-weight: 800; color: #10b981; letter-spacing: 0.06em; display: block; margin-bottom: 0.35rem;">حماية المعاملات والمدفوعات</span>
+    <h1 style="font-size: clamp(1.6rem, 3vw, 2.3rem); font-weight: 900; color: #fff; margin: 0 0 0.5rem;">معايير الأمان المالي والدفع الآمن</h1>
+    <p style="font-size: 0.9rem; color: var(--rq-text-muted); margin: 0;">نطبق في منصة وتطبيق رقميات أعلى معايير الحماية التقنية والمالية لضمان سلامة رصيدك وموثوقية كل عملية دفع وشحن.</p>
+  </div>
+
+  <article class="panel p-8 md:p-10 stack gap-7 text-slate-300" style="line-height: 1.95; font-size: 0.94rem;">
+    <section>
+      <h2 class="text-cyan font-bold text-lg mb-2">1. التشفير الكامل لقنوات الاتصال</h2>
+      <p>تتم جميع العمليات المالية وطلبات الشحن وتسجيل الدخول عبر قنوات اتصال مشفّرة بالكامل ببروتوكول <strong>HTTPS / TLS</strong> مع تفعيل سياسة <code>HSTS</code> الصارمة، مما يمنع التنصّت أو التلاعب بالبيانات أثناء انتقالها بين جهازك وخوادم المنصة.</p>
+    </section>
+
+    <section>
+      <h2 class="text-cyan font-bold text-lg mb-2">2. الربط الرسمي والمباشر مع بوابات الدفع المعتمدة</h2>
+      <p>تتعامل منصة رقميات حصراً مع بوابات الدفع الإلكتروني المعتمدة (مثل شام كاش، سيرتيل كاش، كاش موبايل MTN، وبيميرا) عبر واجهات برمجية رسمية من جهة الخادم. يتم التحقق من كل عملية دفع عبر رموز تأكيد مؤقتة (OTP) أو عبر تطبيق مزود الدفع الرسمي مباشرة دون أن نطلب منك أو نخزّن كلمة مرور حسابك المالي.</p>
+    </section>
+
+    <section>
+      <h2 class="text-cyan font-bold text-lg mb-2">3. الحماية من الخصم المكرر والتلاعب</h2>
+      <p>تُحمى جميع طلبات الشراء وشحن المحفظة بمفاتيح منع التكرار (<code>Idempotency Keys</code>) ومطابقة فورية لحالة العملية مع بوابة الدفع، بحيث لا يمكن خصم المبلغ مرتين لنفس الطلب حتى في حال ضعف الإنترنت أو إعادة الضغط على زر الدفع.</p>
+    </section>
+
+    <section>
+      <h2 class="text-cyan font-bold text-lg mb-2">4. أمان حسابك ونصائح حماية الرصيد</h2>
+      <ul class="list-disc pr-6 space-y-1.5 mt-2">
+        <li>اختر كلمة مرور قوية وفريدة لا تقل عن 8 خانات ولا تشاركها مع أي شخص.</li>
+        <li>تأكد دائماً من أنك تتصفح النطاق الرسمي الوحيد <code>https://raqamiyatapp.com</code> أو تستخدم تطبيق رقميات الرسمي.</li>
+        <li>لن يطلب منك فريق الدعم الفني أبداً كلمة مرور حسابك أو رمز التحقق (OTP) المرسل إلى هاتفك أو بريدك.</li>
+        <li>في حال ملاحظة أي نشاط غير معتاد، تواصل معنا فوراً عبر <code>support@raqamiyatapp.com</code> أو صفحة <a href="{% url 'contact' %}" class="text-cyan underline">الدعم الفني</a>.</li>
+      </ul>
+    </section>
+  </article>
+</div>
+{% endblock %}

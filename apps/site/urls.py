@@ -305,6 +305,8 @@ urlpatterns = [
     # Legal & Support Pages
     path("privacy-policy/", views.privacy_policy, name="privacy_policy"),
     path("terms-of-service/", views.terms_of_service, name="terms_of_service"),
+    path("payment-security/", views.payment_security_policy, name="payment_security_policy"),
+    path("delivery-policy/", views.delivery_policy, name="delivery_policy"),
     path("refund-policy/", views.refund_policy, name="refund_policy"),
     path("contact/", views.contact_page, name="contact"),
     path("sw.js", views.service_worker, name="service_worker"),

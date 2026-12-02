@@ -9735,9 +9735,24 @@ def api_app_syriatel_resend_otp(request):
 def api_app_create_order(request):
     """
     Native Android App direct purchase endpoint.
-    Supports instant wallet purchase as well as direct gateway checkout (ShamCash / MTN Cash Mobile / Paymera),
+    Supports instant wallet purchase as well as direct gateway checkout (ShamCash / MTN Cash Mobile / Syriatel Cash / Paymera),
     dynamic customer_inputs (form_schema), and multi-item native cart checkout.
+    Hardened against unhandled 500 errors: always returns structured JSON.
     """
+    try:
+        return _api_app_create_order_impl(request)
+    except Exception as exc:
+        logger.exception("Unhandled error in api_app_create_order: %s", exc)
+        return JsonResponse(
+            {
+                "status": "error",
+                "message": "حدث خطأ غير متوقع أثناء تنفيذ الطلب، يرجى التحقق من بيانات المنتج والرصيد والمحاولة مجدداً.",
+            },
+            status=400,
+        )
+
+
+def _api_app_create_order_impl(request):
     if request.method != "POST":
         return JsonResponse({"status": "error", "message": "Method not allowed"}, status=405)
 
@@ -9914,15 +9929,19 @@ def api_app_create_order(request):
 
     variant = None
     if variant_id and variant_id != "default":
-        variant = ProductVariant.all_objects.filter(id=variant_id, product=product).first()
+        try:
+            variant = ProductVariant.all_objects.filter(id=variant_id, product=product).first()
+        except Exception:
+            variant = None
     if not variant:
         variant = product.variants.filter(is_active=True).first() or product.variants.first()
     if not variant:
         p_price = getattr(product, "base_price", None) or Decimal("0.00")
+        unique_auto_sku = f"AUTO-{str(product.id)[:8]}-{_uuid.uuid4().hex[:6].upper()}"
         variant = ProductVariant.objects.create(
             product=product,
             name=product.name,
-            sku=f"AUTO-{str(product.id)[:8]}",
+            sku=unique_auto_sku,
             price=p_price,
             wholesale_price=p_price,
             cost=product.cost_price or Decimal("0.00"),
@@ -9933,7 +9952,11 @@ def api_app_create_order(request):
     if not variant.is_active or variant.is_temporarily_disabled:
         return JsonResponse({"status": "error", "message": "هذه الباقة غير متوفرة حالياً لدى المزود"}, status=400)
 
-    prov_prod, _ = resolve_variant_provider_and_product(variant)
+    try:
+        prov_prod, _ = resolve_variant_provider_and_product(variant)
+    except Exception as _prov_exc:
+        logger.warning("resolve_variant_provider_and_product warning: %s", _prov_exc)
+        prov_prod = None
     if prov_prod and (not prov_prod.is_active or not prov_prod.local_is_active):
         mark_variant_unavailable(variant, reason="Provider product is inactive", provider_product=prov_prod)
         return JsonResponse({"status": "error", "message": "هذا المنتج غير متوفر حالياً في المخزون"}, status=400)
@@ -12966,6 +12989,8 @@ def terms_of_service(request): return render(request, "site/terms_of_service.htm
 def refund_policy(request): return render(request, "site/refund_policy.html")
 def contact_page(request): return render(request, "site/contact.html")
 def privacy_policy(request): return render(request, "site/privacy_policy.html")
+def payment_security_policy(request): return render(request, "site/payment_security.html")
+def delivery_policy(request): return render(request, "site/delivery_policy.html")
 def service_worker(request): return HttpResponse(open("apps/site/static/site/js/sw.js").read() if os.path.exists("apps/site/static/site/js/sw.js") else "", content_type="application/javascript")
 def set_currency(request):
     val = request.GET.get("currency") or request.POST.get("currency")

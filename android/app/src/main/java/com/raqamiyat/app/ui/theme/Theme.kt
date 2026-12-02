@@ -13,14 +13,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 
-// Official Raqamiyat Luxury Fintech & Digital Store Palette
-val RaqObsidian = Color(0xFF050811)
-val RaqDeepNavy = Color(0xFF0B1120)
-val RaqCardSurface = Color(0xFF11192C)
-val RaqCardElevated = Color(0xFF17223B)
-val RaqBorderSubtle = Color(0xFF233252)
+// Official Raqamiyat 1.0.0 Luxury Fintech & Digital Store Palette
+val RaqObsidian = Color(0xFF060A14)
+val RaqDeepNavy = Color(0xFF0C1324)
+val RaqCardSurface = Color(0xFF121C32)
+val RaqCardElevated = Color(0xFF192642)
+val RaqBorderSubtle = Color(0xFF243556)
 
-val RaqGold = Color(0xFFF59E0B)
+val RaqGold = Color(0xFFF5B027)
 val RaqGoldBright = Color(0xFFFDE047)
 val RaqGoldDeep = Color(0xFFD97706)
 
@@ -30,8 +30,8 @@ val RaqEmerald = Color(0xFF10B981)
 val RaqCoralRed = Color(0xFFEF4444)
 
 val RaqTextPrimary = Color(0xFFF8FAFC)
-val RaqTextSecondary = Color(0xFF94A3B8)
-val RaqTextMuted = Color(0xFF64748B)
+val RaqTextSecondary = Color(0xFFB4C2D8)
+val RaqTextMuted = Color(0xFF7B8CA8)
 
 private val RaqamiyatDarkScheme = darkColorScheme(
     primary = RaqGold,

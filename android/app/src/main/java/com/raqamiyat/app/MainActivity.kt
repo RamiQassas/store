@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        viewModel.checkPendingGoogleSsoOnResume()
         viewModel.verifyPendingShamCashOnResume()
         viewModel.refreshWallet()
     }
@@ -160,8 +161,15 @@ class MainActivity : ComponentActivity() {
 
     private fun openGoogleSsoCustomTab(url: String) {
         try {
+            val darkParams = androidx.browser.customtabs.CustomTabColorSchemeParams.Builder()
+                .setToolbarColor(android.graphics.Color.parseColor("#0C1324"))
+                .setNavigationBarColor(android.graphics.Color.parseColor("#060A14"))
+                .build()
             val customTabsIntent = CustomTabsIntent.Builder()
+                .setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK)
+                .setDefaultColorSchemeParams(darkParams)
                 .setShowTitle(true)
+                .setUrlBarHidingEnabled(true)
                 .build()
             customTabsIntent.launchUrl(this, Uri.parse(url))
         } catch (_: Exception) {

@@ -1,70 +1,42 @@
 {% extends "site/base.html" %}
-{% block title %}سياسة الاسترجاع والضمان | {% if is_tenant %}{{ STORE_NAME }}{% else %}Raqamiyat - رقميات{% endif %}{% endblock %}
+{% block title %}سياسة الاستبدال والاسترجاع والضمان | {% if is_tenant %}{{ STORE_NAME }}{% else %}رقميات - Raqamiyat{% endif %}{% endblock %}
 {% block content %}
 <div class="rq-container" style="max-width: 960px; padding: 3rem 1rem 6rem;">
-  
   <div style="margin-bottom: 2rem; border-bottom: 1px solid var(--rq-border); padding-bottom: 1.5rem;">
-    <span style="font-size: 0.75rem; font-weight: 800; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.08em; display: block; margin-bottom: 0.35rem;">
-      الضمان وحقوق المستهلك
-    </span>
-    <h1 style="font-size: clamp(1.5rem, 3vw, 2.2rem); font-weight: 900; color: #fff; margin: 0 0 0.5rem;">
-      سياسة الفحص، الضمان والاسترجاع
-    </h1>
-    <p style="font-size: 0.88rem; color: var(--rq-text-muted); margin: 0;">
-      نلتزم بتقديم أجهزة أصلية معتمدة مع ضمان حقيقي وسياسة استبدال عادلة تضمن حقك بالكامل.
-    </p>
+    <span style="font-size: 0.75rem; font-weight: 800; color: #38bdf8; letter-spacing: 0.06em; display: block; margin-bottom: 0.35rem;">الضمان وحقوق المشتري</span>
+    <h1 style="font-size: clamp(1.6rem, 3vw, 2.3rem); font-weight: 900; color: #fff; margin: 0 0 0.5rem;">سياسة الاستبدال والاسترجاع والضمان</h1>
+    <p style="font-size: 0.9rem; color: var(--rq-text-muted); margin: 0;">نضمن لك في منصة رقميات تجربة شراء آمنة وعادلة تحفظ حقك بالكامل في المنتجات الرقمية والبطاقات والمنتجات التقنية.</p>
   </div>
 
-  <div style="display: flex; flex-direction: column; gap: 1.5rem;">
-    
-    <!-- Section 1 -->
-    <div style="background: var(--rq-surface-card); border: 1px solid var(--rq-border); border-radius: var(--rq-radius-lg); padding: 1.5rem;">
-      <h3 style="font-size: 1.05rem; font-weight: 800; color: #38bdf8; margin: 0 0 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
-        <i class="fas fa-shield-check"></i>
-        <span>1. كفالة وضمان الأجهزة والقطع الإلكترونية</span>
-      </h3>
-      <p style="font-size: 0.85rem; color: var(--rq-text-secondary); line-height: 1.8; margin: 0;">
-        تخضع جميع الأجهزة التقنية (الهواتف، اللابتوبات، كاميرات المراقبة، راوترات الشبكات والإكسسوارات الأصلية) للضمان التشغيلي والفحص الفني المعتمد ضد أي عيوب مصنعية.
-      </p>
-    </div>
+  <article class="panel p-8 md:p-10 stack gap-7 text-slate-300" style="line-height: 1.95; font-size: 0.94rem;">
+    <section>
+      <h2 class="text-cyan font-bold text-lg mb-2">1. ضمان البطاقات الرقمية وعمليات الشحن المباشر</h2>
+      <p>جميع البطاقات الرقمية والأكواد وعمليات الشحن المعروضة في رقميات أصلية ومصدرها مزودون معتمدون. ونظراً لطبيعة المنتجات الرقمية التي تُستخدم لمرة واحدة فور استلام الكود أو إتمام الشحن، فإن الكود المسلّم والصالح للاستخدام لا يُسترجع بعد ظهوره للعميل، بينما نلتزم <strong>بالاستبدال الفوري أو رد كامل المبلغ</strong> في الحالات التالية:</p>
+      <ul class="list-disc pr-6 space-y-1.5 mt-2">
+        <li>ثبوت أن الكود المسلّم غير صالح أو مستخدم مسبقاً قبل لحظة التسليم (بعد التحقق التقني مع المزود).</li>
+        <li>فشل تنفيذ طلب الشحن المباشر أو إلغاؤه من جهة المزود أو نفاد المخزون بعد الدفع.</li>
+        <li>تسليم منتج أو فئة مختلفة عمّا طلبه العميل في فاتورة الطلب.</li>
+      </ul>
+    </section>
 
-    <!-- Section 2 -->
-    <div style="background: var(--rq-surface-card); border: 1px solid var(--rq-border); border-radius: var(--rq-radius-lg); padding: 1.5rem;">
-      <h3 style="font-size: 1.05rem; font-weight: 800; color: #38bdf8; margin: 0 0 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
-        <i class="fas fa-truck"></i>
-        <span>2. حالات الاسترجاع والاستبدال عند الاستلام</span>
-      </h3>
-      <p style="font-size: 0.85rem; color: var(--rq-text-secondary); line-height: 1.8; margin: 0;">
-        يحق للعميل استبدال الجهاز أو استرجاع كامل قيمته إلى محفظته أو وسيلة دفعه في حال:
-        <br>• وصول جهاز غير مطابق للمواصفات المعروضة في الطلب.
-        <br>• وجود أي ضرر ناتج عن الشحن والتوصيل شرط الإبلاغ فور استلام الشحنة.
-        <br>• تعذر توفير المنتج أو تأكيد شحنه لأي أسباب فنية.
-      </p>
-    </div>
+    <section>
+      <h2 class="text-cyan font-bold text-lg mb-2">2. ضمان واستبدال الأجهزة والمنتجات الملموسة</h2>
+      <p>تخضع المنتجات والأجهزة التقنية الملموسة (إن وُجدت) للفحص الفني والضمان التشغيلي ضد العيوب المصنعية. يحق لك طلب الاستبدال أو استرداد كامل القيمة عند وصول منتج غير مطابق للمواصفات المعلنة أو متضرر أثناء النقل شرط الإبلاغ خلال 24 ساعة من الاستلام مع الاحتفاظ بالعبوة الأصلية وملحقاتها.</p>
+    </section>
 
-    <!-- Section 3 -->
-    <div style="background: var(--rq-surface-card); border: 1px solid var(--rq-border); border-radius: var(--rq-radius-lg); padding: 1.5rem;">
-      <h3 style="font-size: 1.05rem; font-weight: 800; color: #38bdf8; margin: 0 0 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
-        <i class="fas fa-ban"></i>
-        <span>3. الحالات المستثناة من الضمان</span>
-      </h3>
-      <p style="font-size: 0.85rem; color: var(--rq-text-secondary); line-height: 1.8; margin: 0;">
-        لا يغطي الضمان الأعطال الناتجة عن سوء الاستخدام، الكسور، السقوط، تعرض الأجهزة للسوائل خارج معايير مقاومة الماء الرسمية، أو فتح الجهاز وصيانته لدى مراكز غير معتمدة.
-      </p>
-    </div>
+    <section>
+      <h2 class="text-cyan font-bold text-lg mb-2">3. الحالات التي لا يشملها الاسترجاع</h2>
+      <ul class="list-disc pr-6 space-y-1.5 mt-2">
+        <li>إدخال معرّف حساب أو رقم أو منطقة (Region) خاطئة من قبل العميل عند تنفيذ الشحن المباشر، متى ما تم التنفيذ بنجاح على البيانات المدخلة.</li>
+        <li>البطاقات الرقمية التي تم استلام أكوادها الصحيحة واستخدامها أو مشاركتها مع طرف آخر.</li>
+        <li>الأعطال الناتجة عن سوء الاستخدام أو الكسر أو الصيانة خارج المراكز المعتمدة بالنسبة للمنتجات الملموسة.</li>
+      </ul>
+    </section>
 
-    <!-- Section 4 -->
-    <div style="background: var(--rq-surface-card); border: 1px solid var(--rq-border); border-radius: var(--rq-radius-lg); padding: 1.5rem;">
-      <h3 style="font-size: 1.05rem; font-weight: 800; color: #38bdf8; margin: 0 0 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
-        <i class="fas fa-wallet"></i>
-        <span>4. استرجاع المبالغ والمحفظة</span>
-      </h3>
-      <p style="font-size: 0.85rem; color: var(--rq-text-secondary); line-height: 1.8; margin: 0;">
-        تُرد المبالغ المستحقة إما لحساب المحفظة لاستخدامها في طلبات أخرى فوراً، أو لحساب العميل المصرفي ووسائل الدفع الأصلية وفقاً للأنظمة المتبعة.
-      </p>
-    </div>
-
-  </div>
-
+    <section>
+      <h2 class="text-cyan font-bold text-lg mb-2">4. آلية تقديم طلب الاسترداد والمدة الزمنية</h2>
+      <p>يمكنك تقديم طلب استرداد مباشرة من صفحة تفاصيل الطلب داخل حسابك أو عبر التواصل مع الدعم الفني على <code>support@raqamiyatapp.com</code> مع ذكر رقم الطلب. تتم مراجعة الطلبات خلال <strong>24 ساعة عمل</strong> كحد أقصى، وتُعاد المبالغ المستحقة فوراً إلى محفظتك داخل رقميات لتتمكن من استخدامها مباشرة، أو إلى وسيلة الدفع الأصلية وفق ضوابط بوابة الدفع المعتمدة.</p>
+    </section>
+  </article>
 </div>
 {% endblock %}
