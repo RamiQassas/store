@@ -124,7 +124,7 @@ fun HomeScreen(
                 ) {
                     Icon(Icons.Filled.Search, contentDescription = null, tint = RaqGold)
                     Text(
-                        text = "ابحث عن بطاقات، شحن ألعاب، اشتراكات أو كود منتج...",
+                        text = "ابحث عن الأجهزة التقنية، الإكسسوارات، أو رقم المنتج...",
                         color = RaqTextSecondary,
                         fontSize = 13.sp,
                         modifier = Modifier.weight(1f),
@@ -260,7 +260,7 @@ fun HomeScreen(
                     )
                     QuickServicePill(
                         icon = Icons.Filled.ReceiptLong,
-                        label = "أكواد طلباتي",
+                        label = "طلباتي",
                         accent = RaqCyan,
                         onClick = { viewModel.selectTab(BottomNavTab.ORDERS) },
                         modifier = Modifier.weight(1f)
@@ -366,8 +366,8 @@ fun HomeScreen(
             if (feed.digitalProducts.isNotEmpty()) {
                 item {
                     HorizontalProductShowcase(
-                        title = "المنتجات الرقمية الفورية ⚡",
-                        subtitle = "أكواد وبطاقات تسلم آلياً فور الشراء",
+                        title = "أحدث المنتجات التقنية ⚡",
+                        subtitle = "تشكيلة مختارة من الأجهزة والمنتجات الموثوقة",
                         products = feed.digitalProducts,
                         uiState = uiState,
                         viewModel = viewModel,
@@ -568,7 +568,7 @@ private fun HomeLiveWalletHeroCard(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "متجر رقميات للبطاقات والخدمات الفورية ⚡",
+                                text = "متجر رقميات للأجهزة والمنتجات التقنية ⚡",
                                 color = RaqTextPrimary,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 14.sp
@@ -915,7 +915,7 @@ fun CategoriesScreen(
     ) {
         SectionHeaderRow(
             title = "الأقسام والتصنيفات",
-            subtitle = "اختر القسم لاستعراض جميع بطاقاته وخدماته"
+            subtitle = "اختر القسم لاستعراض أحدث الأجهزة والمنتجات التقنية"
         )
 
         LazyRow(

@@ -53,8 +53,8 @@ fun OrdersListScreen(
     if (!uiState.isAuthenticated) {
         EmptyStateBox(
             icon = Icons.Filled.Lock,
-            title = "سجّل دخولك لعرض طلباتك وأكوادك",
-            subtitle = "جميع الأكواد الرقمية والفواتير وحالات الطلبات محفوظة بأمان في حسابك.",
+            title = "سجّل دخولك لعرض طلباتك وفواتيرك",
+            subtitle = "جميع طلباتك وفواتيرك وتحديثات الشحن والضمان محفوظة بأمان في حسابك.",
             actionText = "تسجيل الدخول / إنشاء حساب",
             onAction = { viewModel.openAuthScreen("login") }
         )
@@ -555,7 +555,7 @@ fun AccountHubScreen(
                     ) {
                         RaqamiyatBrandLogo()
                         Text(
-                            text = "سجّل دخولك للوصول إلى محفظتك، أكواد طلباتك، المفضلة، وكوبونات الخصم الحصرية.",
+                            text = "سجّل دخولك للوصول إلى محفظتك، متابعة طلباتك، المفضلة، وكوبونات الخصم الحصرية.",
                             color = RaqTextSecondary,
                             fontSize = 13.sp
                         )
