@@ -53,6 +53,7 @@ class NAITSComplianceAndSecurityHeadersMiddleware:
         "/control/merchant/meta-pixel",
         "/dashboard/verification",
         "/control/kyc",
+        "/control/features",
     )
 
     NO_STORE_PATH_PREFIXES = (

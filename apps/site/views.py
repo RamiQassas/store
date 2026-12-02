@@ -10603,12 +10603,12 @@ def download_android_apk(request):
 
     direct = request.GET.get("direct") == "1" or request.headers.get("accept", "").startswith("application/vnd.android.package-archive")
     apk_dir = os.path.join(settings.MEDIA_ROOT, "apk")
-    local_apk_path = os.path.join(apk_dir, "Raqamiyat-Release.apk")
+    local_apk_path = os.path.join(apk_dir, "Raqamiyat-1.0.0.apk")
 
     candidate_paths = [
         local_apk_path,
-        os.path.join(settings.BASE_DIR, "media", "apk", "Raqamiyat-Release.apk"),
-        os.path.join(settings.BASE_DIR, "release_apk", "Raqamiyat-Release.apk"),
+        os.path.join(settings.BASE_DIR, "media", "apk", "Raqamiyat-1.0.0.apk"),
+        os.path.join(settings.BASE_DIR, "release_apk", "Raqamiyat-v1.0.0.apk"),
         os.path.join(settings.BASE_DIR, "android", "app", "build", "outputs", "apk", "release", "app-release.apk"),
     ]
     found_path = next((p for p in candidate_paths if os.path.exists(p) and os.path.getsize(p) > 100000), None)
@@ -10632,7 +10632,7 @@ def download_android_apk(request):
             upstream_url = getattr(
                 settings,
                 "ANDROID_APK_UPSTREAM_URL",
-                "https://github.com/RamiQassas/store/releases/download/v2.0.0-apk/Raqamiyat-Release.apk"
+                "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-v1.0.0.apk"
             )
             resp = http_requests.get(upstream_url, stream=True, timeout=30)
             if resp.status_code == 200:
@@ -10653,7 +10653,7 @@ def download_android_apk(request):
                 open(found_path, "rb"),
                 content_type="application/vnd.android.package-archive",
                 as_attachment=True,
-                filename="Raqamiyat-v4.0.0.apk"
+                filename="Raqamiyat-1.0.0.apk"
             )
             response["Content-Length"] = os.path.getsize(found_path)
             response["Cache-Control"] = "no-store"
