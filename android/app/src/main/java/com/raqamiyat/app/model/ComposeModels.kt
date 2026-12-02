@@ -146,6 +146,7 @@ data class WalletState(
     val sypRate: Double = 15000.0,
     val gateways: List<GatewayModel> = emptyList(),
     val savedMtnPhones: List<String> = emptyList(),
+    val savedSyriatelPhones: List<String> = emptyList(),
     val recentTransactions: List<WalletTransactionModel> = emptyList()
 )
 
@@ -250,6 +251,18 @@ data class PendingMtnPaymentState(
     val operationNumber: String = "",
     val isBusy: Boolean = false,
     val errorMessage: String = ""
+)
+
+data class PendingSyriatelPaymentState(
+    val transactionId: String,
+    val depositId: String = "",
+    val orderId: String = "",
+    val amountDisplay: String = "",
+    val step: Int = 1, // 1 = enter Syriatel MSISDN, 2 = enter OTP / resendOTP
+    val phone: String = "",
+    val isBusy: Boolean = false,
+    val errorMessage: String = "",
+    val infoMessage: String = ""
 )
 
 data class PendingOtpVerificationState(

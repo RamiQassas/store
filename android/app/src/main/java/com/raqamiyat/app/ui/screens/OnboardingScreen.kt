@@ -63,10 +63,10 @@ fun OnboardingScreen(
             OnboardingSlide(
                 badge = "بوابات دفع رسمية معتمدة 💳",
                 title = "اشحن وادفع بلمسة واحدة بأعلى درجات الأمان",
-                description = "ربط مباشر مع تطبيق شام كاش (ShamCash)، كاش موبايل (MTN)، بيميرا (Paymera)، ومحفظة رقميات الذكية.",
+                description = "ربط مباشر مع تطبيق شام كاش (ShamCash)، سيرتيل كاش (Syriatel Cash)، كاش موبايل (MTN)، بيميرا (Paymera)، ومحفظة رقميات الذكية.",
                 icon = Icons.Filled.AccountBalanceWallet,
                 accentColor = RaqCyan,
-                highlights = listOf("فتح تطبيق شام كاش تلقائياً وتأكيد فوري", "دفع كاش موبايل عبر رمز SMS من داخل التطبيق", "حماية كاملة من العمليات المكررة")
+                highlights = listOf("فتح تطبيق شام كاش تلقائياً وتأكيد فوري", "دفع سيرتيل كاش وMTN عبر رمز SMS من داخل التطبيق", "مزامنة فورية مع قاعدة بيانات raqamiyatapp.com")
             ),
             OnboardingSlide(
                 badge = "خزنة الطلبات والأكواد 🔐",

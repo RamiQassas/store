@@ -44,7 +44,7 @@ fun CartScreen(
 
     val apiGateways = remember(uiState.walletState.gateways, uiState.homeFeed?.gateways) {
         val list = uiState.walletState.gateways.ifEmpty { uiState.homeFeed?.gateways.orEmpty() }
-        list.filter { it.type == "api_gateway" }
+        list.filter { it.type == "api_gateway" || it.type == "gateway" }
     }
 
     Column(
@@ -436,14 +436,22 @@ fun WalletAndGatewaysScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("رصيد محفظة رقميات المتاح", color = RaqTextSecondary, fontSize = 13.sp)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    PulsingLiveDot(color = RaqEmerald, size = 7.dp)
+                                    Text("رصيد محفظة رقميات المتاح (مباشر)", color = RaqTextSecondary, fontSize = 13.sp)
+                                }
                                 StatusChipBadge("سعر الصرف: ${uiState.sypRate.toLong()} ل.س/$", RaqCyan)
                             }
-                            Text(
-                                text = CurrencyFormatter.formatPrimary(uiState.walletState.balanceUsd, uiState.preferredCurrency, uiState.sypRate),
+                            AnimatedBalanceText(
+                                amountUsd = uiState.walletState.balanceUsd,
+                                preferredCurrency = uiState.preferredCurrency,
+                                sypRate = uiState.sypRate,
                                 color = RaqGoldBright,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 32.sp
+                                fontSize = 32.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
                             Text(
                                 text = CurrencyFormatter.formatSecondary(uiState.walletState.balanceUsd, uiState.preferredCurrency, uiState.sypRate),
@@ -769,6 +777,119 @@ fun MtnCashOtpBottomSheet(
                     modifier = Modifier.fillMaxWidth().height(52.dp)
                 ) {
                     Text(if (mtnState.isBusy) "جاري تأكيد الدفع..." else "تأكيد وإتمام الدفع الآن ✅", fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 4. INLINE NATIVE SYRIATEL CASH SMS OTP SHEET (paymentRequest / paymentConfirmation / resendOTP)
+// ═══════════════════════════════════════════════════════════════════════════
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SyriatelCashOtpBottomSheet(
+    syrState: PendingSyriatelPaymentState,
+    savedPhones: List<String>,
+    viewModel: RaqamiyatViewModel
+) {
+    var phoneInput by remember(syrState.transactionId) { mutableStateOf(syrState.phone) }
+    var otpInput by remember(syrState.transactionId) { mutableStateOf("") }
+
+    ModalBottomSheet(
+        onDismissRequest = { viewModel.dismissSyriatelSheet() },
+        containerColor = RaqDeepNavy
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+                .padding(bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(RaqCoralRed.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.PhonelinkLock, contentDescription = null, tint = RaqCoralRed, modifier = Modifier.size(24.dp))
+                }
+                Column {
+                    Text("الدفع المباشر عبر سيريتل كاش", style = MaterialTheme.typography.titleLarge, color = RaqTextPrimary)
+                    Text("العملية #${syrState.transactionId} • المبلغ: ${syrState.amountDisplay}", color = RaqGoldBright, fontSize = 13.sp)
+                }
+            }
+
+            if (syrState.infoMessage.isNotBlank()) {
+                Text(syrState.infoMessage, color = RaqEmerald, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+            if (syrState.errorMessage.isNotBlank()) {
+                Text(syrState.errorMessage, color = RaqCoralRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+
+            if (syrState.step == 1) {
+                Text("أدخل رقم سيريتل كاش الخاص بك (093 / 098 / 099) لإرسال رمز التحقق OTP:", color = RaqTextSecondary, fontSize = 13.sp)
+                if (savedPhones.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(savedPhones) { ph ->
+                            AssistChip(
+                                onClick = { phoneInput = ph },
+                                label = { Text(ph, color = RaqCyan) }
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = phoneInput,
+                    onValueChange = { phoneInput = it.filter { c -> c.isDigit() || c == '+' } },
+                    label = { Text("رقم سيريتل كاش (مثال: 093xxxxxxx)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = { viewModel.submitSyriatelPhone(phoneInput) },
+                    enabled = !syrState.isBusy,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = RaqCoralRed, contentColor = Color.White),
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                ) {
+                    Text(if (syrState.isBusy) "جاري إرسال رمز OTP..." else "إرسال رمز التحقق (OTP)", fontWeight = FontWeight.ExtraBold)
+                }
+            } else {
+                Text("أدخل رمز التحقق (OTP) الذي وصلك من سيريتل إلى ${syrState.phone} (صالح لمدة 10 دقائق):", color = RaqTextSecondary, fontSize = 13.sp)
+                OutlinedTextField(
+                    value = otpInput,
+                    onValueChange = { otpInput = it.filter { c -> c.isDigit() } },
+                    label = { Text("رمز التحقق سيريتل (OTP)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = { viewModel.confirmSyriatelOtp(otpInput) },
+                    enabled = !syrState.isBusy,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = RaqEmerald, contentColor = RaqObsidian),
+                    modifier = Modifier.fillMaxWidth().height(52.dp)
+                ) {
+                    Text(if (syrState.isBusy) "جاري تأكيد الدفع..." else "تأكيد وإتمام الدفع الآن ✅", fontWeight = FontWeight.ExtraBold)
+                }
+                OutlinedButton(
+                    onClick = { viewModel.resendSyriatelOtp() },
+                    enabled = !syrState.isBusy,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth().height(44.dp)
+                ) {
+                    Icon(Icons.Filled.Refresh, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("إعادة إرسال رمز التحقق (Resend OTP)", color = RaqCyan, fontWeight = FontWeight.Bold)
                 }
             }
         }

@@ -1,10 +1,14 @@
 package com.raqamiyat.app.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,24 +18,120 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.raqamiyat.app.model.CurrencyFormatter
 import com.raqamiyat.app.model.GatewayModel
 import com.raqamiyat.app.model.ProductModel
 import com.raqamiyat.app.ui.theme.*
+
+fun Modifier.bounceClick(
+    enabled: Boolean = true,
+    scaleDown: Float = 0.96f,
+    onClick: () -> Unit
+): Modifier = composed {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed && enabled) scaleDown else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "bounceScale"
+    )
+    this
+        .scale(scale)
+        .clickable(
+            interactionSource = interactionSource,
+            indication = LocalIndication.current,
+            enabled = enabled,
+            onClick = onClick
+        )
+}
+
+@Composable
+fun PulsingLiveDot(
+    color: Color = RaqEmerald,
+    size: Dp = 8.dp
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "liveDot")
+    val pulseScale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pulseScale"
+    )
+    val pulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.65f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "pulseAlpha"
+    )
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size * 2)) {
+        Box(
+            modifier = Modifier
+                .size(size)
+                .scale(pulseScale)
+                .clip(CircleShape)
+                .background(color.copy(alpha = pulseAlpha))
+        )
+        Box(
+            modifier = Modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(color)
+        )
+    }
+}
+
+@Composable
+fun AnimatedBalanceText(
+    amountUsd: Double,
+    preferredCurrency: String,
+    sypRate: Double,
+    color: Color = RaqGoldBright,
+    fontSize: TextUnit = 32.sp,
+    fontWeight: FontWeight = FontWeight.ExtraBold
+) {
+    val animatedUsd by animateFloatAsState(
+        targetValue = amountUsd.toFloat(),
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        label = "animatedBalance"
+    )
+    Text(
+        text = CurrencyFormatter.formatPrimary(animatedUsd.toDouble(), preferredCurrency, sypRate),
+        color = color,
+        fontWeight = fontWeight,
+        fontSize = fontSize,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis
+    )
+}
 
 @Composable
 fun RaqamiyatBrandLogo(modifier: Modifier = Modifier, compact: Boolean = false) {
@@ -48,7 +148,8 @@ fun RaqamiyatBrandLogo(modifier: Modifier = Modifier, compact: Boolean = false) 
                     Brush.linearGradient(
                         colors = listOf(RaqGoldBright, RaqGold, RaqGoldDeep)
                     )
-                ),
+                )
+                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(13.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -59,19 +160,40 @@ fun RaqamiyatBrandLogo(modifier: Modifier = Modifier, compact: Boolean = false) 
             )
         }
         Column {
-            Text(
-                text = "رقميات",
-                color = RaqTextPrimary,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = if (compact) 17.sp else 20.sp
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "رقميات",
+                    color = RaqTextPrimary,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = if (compact) 17.sp else 20.sp
+                )
+                if (compact) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(RaqGold.copy(alpha = 0.14f))
+                            .border(0.7.dp, RaqGold.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = "1.0.0",
+                            color = RaqGoldBright,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 9.sp
+                        )
+                    }
+                }
+            }
             if (!compact) {
                 Text(
-                    text = "RAQAMIYAT STORE",
+                    text = "RAQAMIYAT STORE · v1.0.0",
                     color = RaqGold,
                     fontWeight = FontWeight.Bold,
                     fontSize = 10.sp,
-                    letterSpacing = 1.2.sp
+                    letterSpacing = 1.1.sp
                 )
             }
         }
@@ -180,15 +302,30 @@ fun RaqamiyatProductCard(
     onQuickAddCart: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val favScale by animateFloatAsState(
+        targetValue = if (isFavorite) 1.22f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "favHeartScale"
+    )
+    val favColor by animateColorAsState(
+        targetValue = if (isFavorite) RaqCoralRed else RaqTextPrimary,
+        animationSpec = tween(220),
+        label = "favHeartColor"
+    )
+
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onCardClick),
+            .bounceClick(onClick = onCardClick),
         shape = RoundedCornerShape(20.dp),
         color = RaqCardSurface,
         border = BorderStroke(
-            width = 1.dp,
-            color = if (product.isFeatured) RaqGold.copy(alpha = 0.38f) else RaqBorderSubtle
+            width = if (product.isFeatured) 1.2.dp else 1.dp,
+            color = if (product.isFeatured) RaqGold.copy(alpha = 0.48f) else RaqBorderSubtle
         )
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -201,7 +338,10 @@ fun RaqamiyatProductCard(
             ) {
                 if (product.imageUrl.isNotBlank()) {
                     AsyncImage(
-                        model = product.imageUrl,
+                        model = ImageRequest.Builder(context)
+                            .data(product.imageUrl)
+                            .crossfade(true)
+                            .build(),
                         contentDescription = product.name,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
@@ -230,11 +370,11 @@ fun RaqamiyatProductCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(52.dp)
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, RaqCardSurface.copy(alpha = 0.92f))
+                                listOf(Color.Transparent, RaqCardSurface.copy(alpha = 0.94f))
                             )
                         )
                 )
@@ -257,7 +397,7 @@ fun RaqamiyatProductCard(
                     }
                 }
 
-                // Top-end Favorite Heart
+                // Top-end Favorite Heart with spring pop
                 IconButton(
                     onClick = onToggleFavorite,
                     modifier = Modifier
@@ -265,13 +405,15 @@ fun RaqamiyatProductCard(
                         .padding(6.dp)
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(RaqObsidian.copy(alpha = 0.68f))
+                        .background(RaqObsidian.copy(alpha = 0.72f))
                 ) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                         contentDescription = "المفضلة",
-                        tint = if (isFavorite) RaqCoralRed else RaqTextPrimary,
-                        modifier = Modifier.size(17.dp)
+                        tint = favColor,
+                        modifier = Modifier
+                            .size(17.dp)
+                            .scale(favScale)
                     )
                 }
             }
@@ -375,22 +517,39 @@ fun GatewaySelectorCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val borderColor = when {
-        gateway.isBlocked -> RaqBorderSubtle.copy(alpha = 0.5f)
-        isSelected -> RaqGold
-        else -> RaqBorderSubtle
+    val context = LocalContext.current
+    val providerKey = gateway.provider.lowercase()
+    val providerAccent = when {
+        providerKey.contains("syriatel") -> RaqCoralRed
+        providerKey.contains("mtn") -> RaqGoldBright
+        providerKey.contains("sham") -> RaqEmerald
+        providerKey.contains("paymera") -> RaqCyan
+        else -> RaqGold
     }
-    val bgColor = when {
-        gateway.isBlocked -> RaqCardSurface.copy(alpha = 0.5f)
-        isSelected -> Color(0xFF1F2418)
-        else -> RaqCardSurface
-    }
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            gateway.isBlocked -> RaqBorderSubtle.copy(alpha = 0.5f)
+            isSelected -> providerAccent
+            else -> RaqBorderSubtle
+        },
+        animationSpec = tween(220),
+        label = "gwBorderColor"
+    )
+    val bgColor by animateColorAsState(
+        targetValue = when {
+            gateway.isBlocked -> RaqCardSurface.copy(alpha = 0.5f)
+            isSelected -> providerAccent.copy(alpha = 0.13f)
+            else -> RaqCardSurface
+        },
+        animationSpec = tween(220),
+        label = "gwBgColor"
+    )
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
+            .bounceClick(enabled = !gateway.isBlocked, onClick = onClick),
         shape = RoundedCornerShape(18.dp),
         color = bgColor,
         border = BorderStroke(if (isSelected) 1.8.dp else 1.dp, borderColor)
@@ -406,13 +565,17 @@ fun GatewaySelectorCard(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color.White.copy(alpha = 0.95f))
+                    .background(Color.White.copy(alpha = 0.96f))
+                    .border(1.dp, providerAccent.copy(alpha = if (isSelected) 0.7f else 0.2f), RoundedCornerShape(14.dp))
                     .padding(5.dp),
                 contentAlignment = Alignment.Center
             ) {
                 if (gateway.logoUrl.isNotBlank()) {
                     AsyncImage(
-                        model = gateway.logoUrl,
+                        model = ImageRequest.Builder(context)
+                            .data(gateway.logoUrl)
+                            .crossfade(true)
+                            .build(),
                         contentDescription = gateway.name,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize()
@@ -470,7 +633,7 @@ fun GatewaySelectorCard(
                 onClick = onClick,
                 enabled = !gateway.isBlocked,
                 colors = RadioButtonDefaults.colors(
-                    selectedColor = RaqGold,
+                    selectedColor = providerAccent,
                     unselectedColor = RaqTextMuted
                 )
             )

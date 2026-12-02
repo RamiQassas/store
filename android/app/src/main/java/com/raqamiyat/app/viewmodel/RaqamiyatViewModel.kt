@@ -41,6 +41,7 @@ data class RaqamiyatUiState(
     val walletState: WalletState = WalletState(),
     val isWalletBusy: Boolean = false,
     val pendingMtnState: PendingMtnPaymentState? = null,
+    val pendingSyriatelState: PendingSyriatelPaymentState? = null,
     val pendingShamCashDepositId: String = "",
     val pendingShamCashOrderId: String = "",
     val orders: List<OrderSummaryModel> = emptyList(),
@@ -218,6 +219,10 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update { it.copy(pendingMtnState = null) }
                 true
             }
+            s.pendingSyriatelState != null -> {
+                _uiState.update { it.copy(pendingSyriatelState = null) }
+                true
+            }
             s.fallbackWebUrl != null -> {
                 _uiState.update { it.copy(fallbackWebUrl = null, fallbackWebTitle = "") }
                 true
@@ -327,12 +332,27 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             val res = api.requestJson("/api/app/profile/")
             if (res.isOk && res.json.optBoolean("is_authenticated", false)) {
                 val prof = api.parseProfileJson(res.json)
-                val balUsd = res.json.optDouble("balance_usd", _uiState.value.walletState.balanceUsd)
+                val balUsd = when {
+                    res.json.has("available_balance_usd") -> res.json.optDouble("available_balance_usd", _uiState.value.walletState.balanceUsd)
+                    res.json.has("balance_usd") -> res.json.optDouble("balance_usd", _uiState.value.walletState.balanceUsd)
+                    res.json.has("balance") -> res.json.optDouble("balance", _uiState.value.walletState.balanceUsd)
+                    else -> _uiState.value.walletState.balanceUsd
+                }
+                val balSyp = when {
+                    res.json.has("available_balance_syp") -> res.json.optDouble("available_balance_syp", balUsd * _uiState.value.sypRate)
+                    res.json.has("balance_syp") -> res.json.optDouble("balance_syp", balUsd * _uiState.value.sypRate)
+                    else -> balUsd * _uiState.value.sypRate
+                }
                 storage.saveQuickUserSnapshot(prof.fullName, prof.email, balUsd)
                 _uiState.update {
                     it.copy(
                         isAuthenticated = true,
-                        userProfile = prof
+                        userProfile = prof,
+                        walletState = it.walletState.copy(
+                            isAuthenticated = true,
+                            balanceUsd = balUsd,
+                            balanceSyp = balSyp
+                        )
                     )
                 }
             } else if (res.httpCode == 401) {
@@ -797,9 +817,10 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             }
 
             val mode = res.json.optString("payment_mode", "wallet")
+            val providerName = res.json.optString("provider", "")
             val orderId = res.json.optString("order_id")
-            when (mode) {
-                "wallet" -> {
+            when {
+                mode == "wallet" -> {
                     showToast(res.json.optString("message", "تم تنفيذ طلبك بنجاح! 🎉"))
                     _uiState.update {
                         it.copy(
@@ -812,7 +833,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                     refreshOrders()
                     if (orderId.isNotBlank()) openOrderDetail(orderId)
                 }
-                "shamcash_app" -> {
+                mode == "shamcash_app" || providerName.contains("sham", ignoreCase = true) -> {
                     val payUri = res.json.optString("payment_url")
                     val depId = res.json.optString("deposit_id")
                     _uiState.update {
@@ -827,9 +848,9 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                         _effects.tryEmit(UiEffect.LaunchShamCashUri(payUri))
                     }
                 }
-                "mtn_native_otp" -> {
+                mode == "mtn_native_otp" || mode == "mtn_native" || providerName.contains("mtn", ignoreCase = true) -> {
                     val invNo = res.json.optLong("mtn_invoice_number", 0L)
-                    val sypAmt = res.json.optDouble("amount_syp", 0.0)
+                    val sypAmt = if (res.json.has("syp_amount")) res.json.optDouble("syp_amount", 0.0) else res.json.optDouble("amount_syp", 0.0)
                     _uiState.update {
                         it.copy(
                             pendingMtnState = PendingMtnPaymentState(
@@ -838,6 +859,23 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                                 orderId = orderId,
                                 amountDisplay = CurrencyFormatter.formatSypDirect(sypAmt),
                                 phone = it.walletState.savedMtnPhones.firstOrNull().orEmpty()
+                            ),
+                            selectedProduct = null,
+                            showCartScreen = false
+                        )
+                    }
+                }
+                mode == "syriatel_native" || providerName.contains("syriatel", ignoreCase = true) -> {
+                    val txId = res.json.optString("transaction_id")
+                    val sypAmt = res.json.optDouble("syp_amount", 0.0)
+                    _uiState.update {
+                        it.copy(
+                            pendingSyriatelState = PendingSyriatelPaymentState(
+                                transactionId = txId,
+                                depositId = res.json.optString("deposit_id"),
+                                orderId = orderId,
+                                amountDisplay = CurrencyFormatter.formatSypDirect(sypAmt),
+                                phone = it.walletState.savedSyriatelPhones.firstOrNull().orEmpty()
                             ),
                             selectedProduct = null,
                             showCartScreen = false
@@ -896,6 +934,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             put("provider", gateway.provider)
             put("amount", amount)
             put("currency", currency)
+            put("currency_code", currency)
             put("idempotency_key", idem)
             if (manualTxRef.isNotBlank()) {
                 put("transaction_id", manualTxRef.trim())
@@ -917,7 +956,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                 return@launch
             }
 
-            val mode = res.json.optString("mode")
+            val mode = res.json.optString("payment_mode").ifBlank { res.json.optString("mode") }
             val depId = res.json.optString("deposit_id")
             when {
                 mode == "shamcash_app" || gateway.provider.contains("sham", ignoreCase = true) -> {
@@ -927,7 +966,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                         _effects.tryEmit(UiEffect.LaunchShamCashUri(uri))
                     }
                 }
-                mode == "mtn_native_otp" || gateway.provider.contains("mtn", ignoreCase = true) -> {
+                mode == "mtn_native_otp" || mode == "mtn_native" || gateway.provider.contains("mtn", ignoreCase = true) -> {
                     val invNo = res.json.optLong("mtn_invoice_number", 0L)
                     val disp = if (currency == "SYP") CurrencyFormatter.formatSypDirect(amount) else String.format("$%.2f", amount)
                     _uiState.update {
@@ -937,6 +976,21 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                                 depositId = depId,
                                 amountDisplay = disp,
                                 phone = it.walletState.savedMtnPhones.firstOrNull().orEmpty()
+                            )
+                        )
+                    }
+                }
+                mode == "syriatel_native" || gateway.provider.contains("syriatel", ignoreCase = true) -> {
+                    val txId = res.json.optString("transaction_id").ifBlank { res.json.optString("bill_no") }
+                    val sypAmt = res.json.optDouble("syp_amount", amount)
+                    val disp = CurrencyFormatter.formatSypDirect(sypAmt)
+                    _uiState.update {
+                        it.copy(
+                            pendingSyriatelState = PendingSyriatelPaymentState(
+                                transactionId = txId,
+                                depositId = depId,
+                                amountDisplay = disp,
+                                phone = it.walletState.savedSyriatelPhones.firstOrNull().orEmpty()
                             )
                         )
                     }
@@ -1026,6 +1080,104 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun dismissMtnSheet() {
         _uiState.update { it.copy(pendingMtnState = null) }
+    }
+
+    fun submitSyriatelPhone(phone: String) {
+        val syr = _uiState.value.pendingSyriatelState ?: return
+        val cleanPhone = phone.trim()
+        if (cleanPhone.length < 10) {
+            _uiState.update {
+                it.copy(pendingSyriatelState = syr.copy(errorMessage = "يرجى إدخال رقم سيريتل كاش صحيح مكون من 10 أرقام (093 / 098 / 099)."))
+            }
+            return
+        }
+        _uiState.update { it.copy(pendingSyriatelState = syr.copy(phone = cleanPhone, isBusy = true, errorMessage = "", infoMessage = "")) }
+        viewModelScope.launch {
+            val body = JSONObject()
+                .put("transaction_id", syr.transactionId)
+                .put("phone", cleanPhone)
+            val res = api.requestJson("/api/app/payments/syriatel/request/", method = "POST", bodyJson = body)
+            if (res.isOk) {
+                val updatedTxId = res.json.optString("transaction_id").ifBlank { syr.transactionId }
+                _uiState.update {
+                    it.copy(
+                        pendingSyriatelState = syr.copy(
+                            transactionId = updatedTxId,
+                            phone = cleanPhone,
+                            step = 2,
+                            isBusy = false,
+                            errorMessage = "",
+                            infoMessage = res.json.optString("message", "تم إرسال رمز التحقق (OTP) إلى رقم هاتفك.")
+                        )
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(pendingSyriatelState = syr.copy(isBusy = false, errorMessage = res.errorMessage))
+                }
+            }
+        }
+    }
+
+    fun confirmSyriatelOtp(otpCode: String) {
+        val syr = _uiState.value.pendingSyriatelState ?: return
+        val cleanCode = otpCode.trim()
+        if (cleanCode.length < 4) {
+            _uiState.update {
+                it.copy(pendingSyriatelState = syr.copy(errorMessage = "يرجى إدخال رمز التحقق (OTP) المرسل من سيريتل."))
+            }
+            return
+        }
+        _uiState.update { it.copy(pendingSyriatelState = syr.copy(isBusy = true, errorMessage = "")) }
+        viewModelScope.launch {
+            val body = JSONObject()
+                .put("transaction_id", syr.transactionId)
+                .put("OTP", cleanCode)
+            val res = api.requestJson("/api/app/payments/syriatel/confirm/", method = "POST", bodyJson = body)
+            if (res.isOk) {
+                val targetOrderId = syr.orderId.ifBlank { res.json.optString("order_id") }
+                _uiState.update { it.copy(pendingSyriatelState = null) }
+                showToast(res.json.optString("message", "تم تأكيد الدفع عبر سيريتل كاش بنجاح! 🎉"))
+                refreshWallet()
+                refreshOrders()
+                if (targetOrderId.isNotBlank()) {
+                    _uiState.update { it.copy(showWalletScreen = false, activeTab = BottomNavTab.ORDERS) }
+                    openOrderDetail(targetOrderId)
+                }
+            } else {
+                _uiState.update {
+                    it.copy(pendingSyriatelState = syr.copy(isBusy = false, errorMessage = res.errorMessage))
+                }
+            }
+        }
+    }
+
+    fun resendSyriatelOtp() {
+        val syr = _uiState.value.pendingSyriatelState ?: return
+        _uiState.update { it.copy(pendingSyriatelState = syr.copy(isBusy = true, errorMessage = "")) }
+        viewModelScope.launch {
+            val body = JSONObject().put("transaction_id", syr.transactionId)
+            val res = api.requestJson("/api/app/payments/syriatel/resend-otp/", method = "POST", bodyJson = body)
+            if (res.isOk) {
+                _uiState.update {
+                    it.copy(
+                        pendingSyriatelState = syr.copy(
+                            isBusy = false,
+                            errorMessage = "",
+                            infoMessage = res.json.optString("message", "تمت إعادة إرسال رمز التحقق بنجاح.")
+                        )
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(pendingSyriatelState = syr.copy(isBusy = false, errorMessage = res.errorMessage))
+                }
+            }
+        }
+    }
+
+    fun dismissSyriatelSheet() {
+        _uiState.update { it.copy(pendingSyriatelState = null) }
     }
 
     fun redeemRechargeCard(pinCode: String) {

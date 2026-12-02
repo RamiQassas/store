@@ -696,6 +696,32 @@ fun AccountHubScreen(
                         Text("تسجيل الخروج من الحساب", color = RaqCoralRed, fontWeight = FontWeight.ExtraBold)
                     }
                 }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = RaqCardSurface.copy(alpha = 0.85f),
+                    border = BorderStroke(1.dp, RaqBorderSubtle),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PulsingLiveDot(color = if (uiState.isOnline) RaqEmerald else RaqCoralRed, size = 7.dp)
+                            Column {
+                                Text("تطبيق رقميات الرسمي", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("متصل مباشرة بـ raqamiyatapp.com", color = RaqTextSecondary, fontSize = 11.sp)
+                            }
+                        }
+                        StatusChipBadge("الإصدار 1.0.0", RaqGoldBright)
+                    }
+                }
             }
         }
     }

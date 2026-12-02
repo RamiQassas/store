@@ -8335,15 +8335,15 @@ def api_app_version_info(request):
     platform_url = (getattr(settings, "SITE_URL", "https://raqamiyatapp.com") or "https://raqamiyatapp.com").rstrip("/")
     return JsonResponse({
         "status": "ok",
-        "version_code": 400,
-        "version_name": "4.0.0",
+        "version_code": 100,
+        "version_name": "1.0.0",
         "live_sync": True,
         "commit": get_local_commit_sha(),
         "apk_url": "https://github.com/RamiQassas/store/releases/download/v2.0.0-apk/Raqamiyat-Release.apk",
         "aab_url": "https://github.com/RamiQassas/store/releases/download/v2.0.0-apk/Raqamiyat-Release.aab",
         "local_apk_url": f"{platform_url}/download/app/?direct=1",
         "force_update": False,
-        "release_notes": "إصدار أندرويد أصلي متكامل (Raqamiyat Native v4.0.0 - Jetpack Compose): شاشة ترحيب تفاعلية للتثبيت الأول، سلة وكوبونات خصم، مفضلة، إدارة حساب وتوثيق، تفاصيل طلبات وأكواد فورية، وتكامل بوابات الدفع الرسمية.",
+        "release_notes": "إصدار رقميات الرسمي 1.0.0: ربط حي ومباشر بقاعدة بيانات الموقع للرصيد وبوابات الدفع (شام كاش، كاش موبايل، سيريتل كاش، بيميرا)، تصميم احترافي وتأثيرات حركة سلسة، ومنع تحويل تصفح المنتجات من المتصفح إلى التطبيق.",
     })
 
 
@@ -8935,6 +8935,8 @@ def _wallet_balances_dict(wallet, syp_curr, syp_buy_rate):
 
     return {
         "balance": round(avail_usd, 2),
+        "balance_usd": round(avail_usd, 2),
+        "balance_syp": round(avail_syp, 0),
         "available_balance_usd": round(avail_usd, 2),
         "available_balance_syp": round(avail_syp, 0),
         "pending_balance_usd": round(pending_usd, 2),
@@ -9093,7 +9095,7 @@ def api_app_payment_deposit(request):
     if amount <= 0:
         return JsonResponse({"status": "error", "message": "يجب أن يكون المبلغ أكبر من صفر"}, status=400)
 
-    curr_code = str(payload.get("currency_code", "USD")).strip().upper()
+    curr_code = str(payload.get("currency_code") or payload.get("currency") or "USD").strip().upper()
     store = getattr(request, "store", None)
     pm_store_filter = {"store": store} if store else {"store__isnull": True}
 

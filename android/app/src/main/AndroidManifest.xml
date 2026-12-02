@@ -55,22 +55,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Verified Android App Links (Strictly scoped to ShamCash & Payment status return so normal browser logins stay in the browser) -->
+            <!-- Verified Android App Links (Strictly scoped to ShamCash & Payment status return so normal browser browsing & catalog stay in the browser) -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="raqamiyatapp.com" android:pathPrefix="/payments/shamcash/redirect" />
                 <data android:scheme="https" android:host="raqamiyatapp.com" android:pathPrefix="/payments/status" />
-            </intent-filter>
-
-            <!-- Optional Product & Order Deep Links (Opens chooser without hijacking browser logins) -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="raqamiyatapp.com" android:pathPrefix="/catalog/" />
-                <data android:scheme="https" android:host="raqamiyatapp.com" android:pathPrefix="/dashboard/orders/" />
             </intent-filter>
 
             <!-- Custom Scheme Deep Links for SSO, Products, Orders & Wallet -->

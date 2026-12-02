@@ -21,7 +21,7 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
 
     companion object {
         const val BASE_URL = "https://raqamiyatapp.com"
-        private const val USER_AGENT = "RaqamiyatNativeAndroid/4.0.0 (Kotlin; JetpackCompose)"
+        private const val USER_AGENT = "RaqamiyatNativeAndroid/1.0.0 (Kotlin; JetpackCompose)"
     }
 
     data class ApiResult(
@@ -263,22 +263,31 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                     hasUsd = g.optBoolean("supports_usd", true)
                     hasSyp = g.optBoolean("supports_syp", true)
                 }
+                val rawType = g.optString("type", "gateway").lowercase()
+                val normalizedType = if (rawType == "gateway" || rawType == "api_gateway") "api_gateway" else rawType
+                var acctId = g.optString("account_number", g.optString("wallet_address", ""))
+                if (acctId.isBlank()) {
+                    val staticRows = g.optJSONArray("static_rows")
+                    if (staticRows != null && staticRows.length() > 0) {
+                        acctId = staticRows.optJSONObject(0)?.optString("value", "").orEmpty()
+                    }
+                }
                 add(
                     GatewayModel(
-                        provider = g.optString("provider"),
+                        provider = g.optString("provider", g.optString("code", "")),
                         name = g.optString("name"),
                         subtitle = g.optString("subtitle", g.optString("description", "")),
                         logoUrl = g.optString("logo_url", g.optString("icon_url", "")),
-                        type = g.optString("type", "api_gateway"),
+                        type = normalizedType,
                         supportsUsd = hasUsd,
                         supportsSyp = hasSyp,
                         isComingSoon = g.optBoolean("is_coming_soon", false),
                         isMaintenanceMode = g.optBoolean("is_maintenance_mode", false),
-                        minDepositUsd = g.optDouble("min_deposit_usd", 0.0),
-                        maxDepositUsd = g.optDouble("max_deposit_usd", 0.0),
-                        depositFeePercent = g.optDouble("deposit_fee_percent", 0.0),
+                        minDepositUsd = if (g.has("min_usd")) g.optDouble("min_usd", 0.0) else g.optDouble("min_deposit_usd", 0.0),
+                        maxDepositUsd = if (g.has("max_usd")) g.optDouble("max_usd", 0.0) else g.optDouble("max_deposit_usd", 0.0),
+                        depositFeePercent = if (g.has("fee_percent")) g.optDouble("fee_percent", 0.0) else g.optDouble("deposit_fee_percent", 0.0),
                         manualInstructions = g.optString("instructions", ""),
-                        accountIdentifier = g.optString("account_number", g.optString("wallet_address", ""))
+                        accountIdentifier = acctId
                     )
                 )
             }
@@ -295,6 +304,13 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                 if (ph.isNotEmpty()) add(ph)
             }
         }
+        val syriatelPhones = buildList {
+            val pArr = root.optJSONArray("saved_syriatel_phones") ?: JSONArray()
+            for (i in 0 until pArr.length()) {
+                val ph = pArr.optString(i).trim()
+                if (ph.isNotEmpty()) add(ph)
+            }
+        }
         val txs = buildList {
             val tArr = root.optJSONArray("recent_transactions") ?: JSONArray()
             for (i in 0 until tArr.length()) {
@@ -302,7 +318,7 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                 add(
                     WalletTransactionModel(
                         id = t.optString("id"),
-                        methodName = t.optString("method_name", "شحن رصيد"),
+                        methodName = t.optString("title").ifBlank { t.optString("method_name", "شحن رصيد") },
                         amount = t.optDouble("amount", 0.0),
                         currency = t.optString("currency", "USD"),
                         status = t.optString("status", "pending"),
@@ -312,14 +328,26 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                 )
             }
         }
+        val resolvedBalanceUsd = when {
+            root.has("available_balance_usd") -> root.optDouble("available_balance_usd", 0.0)
+            root.has("balance_usd") -> root.optDouble("balance_usd", 0.0)
+            root.has("balance") -> root.optDouble("balance", 0.0)
+            else -> 0.0
+        }
+        val resolvedBalanceSyp = when {
+            root.has("available_balance_syp") -> root.optDouble("available_balance_syp", 0.0)
+            root.has("balance_syp") -> root.optDouble("balance_syp", 0.0)
+            else -> resolvedBalanceUsd * rate
+        }
         return WalletState(
             isAuthenticated = root.optBoolean("is_authenticated", false),
-            balanceUsd = root.optDouble("balance_usd", 0.0),
-            balanceSyp = root.optDouble("balance_syp", 0.0),
+            balanceUsd = resolvedBalanceUsd,
+            balanceSyp = resolvedBalanceSyp,
             walletCurrency = root.optString("wallet_currency", "USD"),
             sypRate = rate,
             gateways = parseGatewaysArray(root.optJSONArray("gateways")),
             savedMtnPhones = phones,
+            savedSyriatelPhones = syriatelPhones,
             recentTransactions = txs
         )
     }

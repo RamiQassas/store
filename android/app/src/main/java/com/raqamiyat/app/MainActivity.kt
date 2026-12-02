@@ -13,6 +13,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,6 +27,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,7 +38,10 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import com.raqamiyat.app.model.BottomNavTab
 import com.raqamiyat.app.model.CurrencyFormatter
+import com.raqamiyat.app.ui.components.AnimatedBalanceText
+import com.raqamiyat.app.ui.components.PulsingLiveDot
 import com.raqamiyat.app.ui.components.RaqamiyatBrandLogo
+import com.raqamiyat.app.ui.components.bounceClick
 import com.raqamiyat.app.ui.screens.*
 import com.raqamiyat.app.ui.theme.*
 import com.raqamiyat.app.viewmodel.RaqamiyatUiState
@@ -216,7 +224,8 @@ private fun RaqamiyatMainShell(
             uiState.showNotificationsScreen ||
             uiState.activeLegalDoc != null ||
             uiState.fallbackWebUrl != null ||
-            uiState.pendingMtnState != null
+            uiState.pendingMtnState != null ||
+            uiState.pendingSyriatelState != null
     )
     BackHandler(enabled = canInterceptBack) {
         viewModel.handleSystemBack()
@@ -243,6 +252,18 @@ private fun RaqamiyatMainShell(
         uiState.showNotificationsScreen ||
         uiState.activeLegalDoc != null
 
+    val screenRouteKey = when {
+        uiState.fallbackWebUrl != null -> "fallback"
+        uiState.showAuthScreen -> "auth"
+        uiState.activeLegalDoc != null -> "legal_${uiState.activeLegalDoc}"
+        uiState.showNotificationsScreen -> "notifications"
+        uiState.selectedOrderDetail != null -> "order_${uiState.selectedOrderDetail.id}"
+        uiState.showCartScreen -> "cart"
+        uiState.showWalletScreen -> "wallet"
+        uiState.selectedProduct != null -> "product_${uiState.selectedProduct.id}"
+        else -> "tab_${uiState.activeTab.name}"
+    }
+
     Scaffold(
         containerColor = RaqObsidian,
         snackbarHost = {
@@ -256,12 +277,20 @@ private fun RaqamiyatMainShell(
             }
         },
         topBar = {
-            if (!hideChromeBars) {
+            AnimatedVisibility(
+                visible = !hideChromeBars,
+                enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                exit = fadeOut(tween(140)) + shrinkVertically(tween(160))
+            ) {
                 RaqamiyatTopAppBar(uiState = uiState, viewModel = viewModel)
             }
         },
         bottomBar = {
-            if (!hideChromeBars) {
+            AnimatedVisibility(
+                visible = !hideChromeBars,
+                enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+                exit = fadeOut(tween(140)) + shrinkVertically(tween(160))
+            ) {
                 RaqamiyatBottomNavBar(
                     activeTab = uiState.activeTab,
                     onSelectTab = { viewModel.selectTab(it) }
@@ -280,55 +309,65 @@ private fun RaqamiyatMainShell(
                     }
                 )
         ) {
-            when {
-                uiState.fallbackWebUrl != null -> {
-                    FallbackHostedWebScreen(
-                        url = uiState.fallbackWebUrl,
-                        title = uiState.fallbackWebTitle,
-                        onClose = { viewModel.closeFallbackWebPage() },
-                        onLaunchExternalScheme = onLaunchExternalScheme
-                    )
-                }
-                uiState.showAuthScreen -> {
-                    AuthFullScreen(uiState = uiState, viewModel = viewModel)
-                }
-                uiState.activeLegalDoc != null -> {
-                    LegalDocumentScreen(
-                        docType = uiState.activeLegalDoc,
-                        legal = uiState.legalPages,
-                        onClose = { viewModel.setLegalDoc(null) }
-                    )
-                }
-                uiState.showNotificationsScreen -> {
-                    NotificationsCenterScreen(uiState = uiState, viewModel = viewModel)
-                }
-                uiState.selectedOrderDetail != null -> {
-                    OrderDetailScreen(
-                        detail = uiState.selectedOrderDetail,
-                        uiState = uiState,
-                        viewModel = viewModel
-                    )
-                }
-                uiState.showCartScreen -> {
-                    CartScreen(uiState = uiState, viewModel = viewModel)
-                }
-                uiState.showWalletScreen -> {
-                    WalletAndGatewaysScreen(uiState = uiState, viewModel = viewModel)
-                }
-                uiState.selectedProduct != null -> {
-                    ProductDetailScreen(
-                        product = uiState.selectedProduct,
-                        uiState = uiState,
-                        viewModel = viewModel
-                    )
-                }
-                else -> {
-                    when (uiState.activeTab) {
-                        BottomNavTab.HOME -> HomeScreen(uiState = uiState, viewModel = viewModel)
-                        BottomNavTab.CATEGORIES -> CategoriesScreen(uiState = uiState, viewModel = viewModel)
-                        BottomNavTab.SEARCH -> SearchAndFilterScreen(uiState = uiState, viewModel = viewModel)
-                        BottomNavTab.ORDERS -> OrdersListScreen(uiState = uiState, viewModel = viewModel)
-                        BottomNavTab.ACCOUNT -> AccountHubScreen(uiState = uiState, viewModel = viewModel)
+            AnimatedContent(
+                targetState = screenRouteKey,
+                transitionSpec = {
+                    (fadeIn(animationSpec = tween(220)) +
+                        slideInVertically(animationSpec = tween(220)) { it / 28 })
+                        .togetherWith(fadeOut(animationSpec = tween(150)))
+                },
+                label = "mainScreenTransition"
+            ) { route ->
+                when {
+                    route == "fallback" && uiState.fallbackWebUrl != null -> {
+                        FallbackHostedWebScreen(
+                            url = uiState.fallbackWebUrl,
+                            title = uiState.fallbackWebTitle,
+                            onClose = { viewModel.closeFallbackWebPage() },
+                            onLaunchExternalScheme = onLaunchExternalScheme
+                        )
+                    }
+                    route == "auth" && uiState.showAuthScreen -> {
+                        AuthFullScreen(uiState = uiState, viewModel = viewModel)
+                    }
+                    route.startsWith("legal_") && uiState.activeLegalDoc != null -> {
+                        LegalDocumentScreen(
+                            docType = uiState.activeLegalDoc,
+                            legal = uiState.legalPages,
+                            onClose = { viewModel.setLegalDoc(null) }
+                        )
+                    }
+                    route == "notifications" && uiState.showNotificationsScreen -> {
+                        NotificationsCenterScreen(uiState = uiState, viewModel = viewModel)
+                    }
+                    route.startsWith("order_") && uiState.selectedOrderDetail != null -> {
+                        OrderDetailScreen(
+                            detail = uiState.selectedOrderDetail,
+                            uiState = uiState,
+                            viewModel = viewModel
+                        )
+                    }
+                    route == "cart" && uiState.showCartScreen -> {
+                        CartScreen(uiState = uiState, viewModel = viewModel)
+                    }
+                    route == "wallet" && uiState.showWalletScreen -> {
+                        WalletAndGatewaysScreen(uiState = uiState, viewModel = viewModel)
+                    }
+                    route.startsWith("product_") && uiState.selectedProduct != null -> {
+                        ProductDetailScreen(
+                            product = uiState.selectedProduct,
+                            uiState = uiState,
+                            viewModel = viewModel
+                        )
+                    }
+                    else -> {
+                        when (uiState.activeTab) {
+                            BottomNavTab.HOME -> HomeScreen(uiState = uiState, viewModel = viewModel)
+                            BottomNavTab.CATEGORIES -> CategoriesScreen(uiState = uiState, viewModel = viewModel)
+                            BottomNavTab.SEARCH -> SearchAndFilterScreen(uiState = uiState, viewModel = viewModel)
+                            BottomNavTab.ORDERS -> OrdersListScreen(uiState = uiState, viewModel = viewModel)
+                            BottomNavTab.ACCOUNT -> AccountHubScreen(uiState = uiState, viewModel = viewModel)
+                        }
                     }
                 }
             }
@@ -343,6 +382,15 @@ private fun RaqamiyatMainShell(
             viewModel = viewModel
         )
     }
+
+    // Inline Syriatel Cash SMS OTP Bottom Sheet (whenever active)
+    uiState.pendingSyriatelState?.let { syriatel ->
+        SyriatelCashOtpBottomSheet(
+            syriatelState = syriatel,
+            savedPhones = uiState.walletState.savedSyriatelPhones,
+            viewModel = viewModel
+        )
+    }
 }
 
 @Composable
@@ -351,116 +399,143 @@ private fun RaqamiyatTopAppBar(
     viewModel: RaqamiyatViewModel
 ) {
     Surface(
-        color = RaqObsidian.copy(alpha = 0.96f),
-        border = BorderStroke(0.5.dp, RaqBorderSubtle)
+        color = RaqObsidian.copy(alpha = 0.96f)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            RaqamiyatBrandLogo(compact = true)
-
+        Column {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Live Wallet Balance + Currency Switch Pill
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable {
-                            if (uiState.isAuthenticated) viewModel.openWalletScreen(true)
-                            else viewModel.toggleCurrency()
-                        },
-                    shape = RoundedCornerShape(50),
-                    color = RaqCardSurface,
-                    border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.5f))
+                RaqamiyatBrandLogo(compact = true)
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = RaqGold,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = if (uiState.isAuthenticated) {
-                                CurrencyFormatter.formatPrimary(uiState.walletState.balanceUsd, uiState.preferredCurrency, uiState.sypRate)
-                            } else {
-                                if (uiState.preferredCurrency == "SYP") "ل.س SYP" else "USD $"
+                    // Live Wallet Balance + Currency Switch Pill
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .bounceClick {
+                                if (uiState.isAuthenticated) viewModel.openWalletScreen(true)
+                                else viewModel.toggleCurrency()
                             },
-                            color = RaqGoldBright,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-
-                // Currency Quick Switch Icon
-                IconButton(
-                    onClick = { viewModel.toggleCurrency() },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.CurrencyExchange,
-                        contentDescription = "تبديل العملة",
-                        tint = RaqCyan,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-
-                // Notifications Bell
-                IconButton(
-                    onClick = { viewModel.setNotificationsScreen(true) },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    BadgedBox(
-                        badge = {
-                            if (uiState.notifications.isNotEmpty()) {
-                                Badge(containerColor = RaqCoralRed)
+                        shape = RoundedCornerShape(50),
+                        color = RaqCardSurface,
+                        border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.55f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            if (uiState.isAuthenticated) {
+                                PulsingLiveDot(color = RaqEmerald, size = 5.dp)
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Filled.AccountBalanceWallet,
+                                    contentDescription = null,
+                                    tint = RaqGold,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                            if (uiState.isAuthenticated) {
+                                AnimatedBalanceText(
+                                    amountUsd = uiState.walletState.balanceUsd,
+                                    preferredCurrency = uiState.preferredCurrency,
+                                    sypRate = uiState.sypRate,
+                                    color = RaqGoldBright,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            } else {
+                                Text(
+                                    text = if (uiState.preferredCurrency == "SYP") "ل.س SYP" else "USD $",
+                                    color = RaqGoldBright,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp
+                                )
                             }
                         }
+                    }
+
+                    // Currency Quick Switch Icon
+                    IconButton(
+                        onClick = { viewModel.toggleCurrency() },
+                        modifier = Modifier.size(36.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Notifications,
-                            contentDescription = "الإشعارات",
-                            tint = RaqTextPrimary,
-                            modifier = Modifier.size(21.dp)
+                            imageVector = Icons.Filled.CurrencyExchange,
+                            contentDescription = "تبديل العملة",
+                            tint = RaqCyan,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                }
 
-                // Shopping Cart with Dynamic Item Count Badge
-                IconButton(
-                    onClick = { viewModel.openCartScreen(true) },
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    BadgedBox(
-                        badge = {
-                            if (uiState.totalCartCount > 0) {
-                                Badge(containerColor = RaqGold, contentColor = RaqObsidian) {
-                                    Text(uiState.totalCartCount.toString(), fontWeight = FontWeight.ExtraBold)
+                    // Notifications Bell
+                    IconButton(
+                        onClick = { viewModel.setNotificationsScreen(true) },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        BadgedBox(
+                            badge = {
+                                if (uiState.notifications.isNotEmpty()) {
+                                    Badge(containerColor = RaqCoralRed)
                                 }
                             }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Notifications,
+                                contentDescription = "الإشعارات",
+                                tint = RaqTextPrimary,
+                                modifier = Modifier.size(21.dp)
+                            )
                         }
+                    }
+
+                    // Shopping Cart with Dynamic Item Count Badge
+                    IconButton(
+                        onClick = { viewModel.openCartScreen(true) },
+                        modifier = Modifier.size(36.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.ShoppingCart,
-                            contentDescription = "السلة",
-                            tint = RaqGoldBright,
-                            modifier = Modifier.size(21.dp)
-                        )
+                        BadgedBox(
+                            badge = {
+                                if (uiState.totalCartCount > 0) {
+                                    Badge(containerColor = RaqGold, contentColor = RaqObsidian) {
+                                        Text(uiState.totalCartCount.toString(), fontWeight = FontWeight.ExtraBold)
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.ShoppingCart,
+                                contentDescription = "السلة",
+                                tint = RaqGoldBright,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
                     }
                 }
             }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color.Transparent,
+                                RaqGold.copy(alpha = 0.45f),
+                                RaqCyan.copy(alpha = 0.35f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
         }
     }
 }
@@ -470,38 +545,69 @@ private fun RaqamiyatBottomNavBar(
     activeTab: BottomNavTab,
     onSelectTab: (BottomNavTab) -> Unit
 ) {
-    NavigationBar(
-        containerColor = RaqDeepNavy,
-        tonalElevation = 8.dp
-    ) {
-        BottomNavTab.entries.forEach { tab ->
-            val selected = activeTab == tab
-            val icon: ImageVector = when (tab) {
-                BottomNavTab.HOME -> Icons.Filled.Home
-                BottomNavTab.CATEGORIES -> Icons.Filled.GridView
-                BottomNavTab.SEARCH -> Icons.Filled.Search
-                BottomNavTab.ORDERS -> Icons.Filled.ReceiptLong
-                BottomNavTab.ACCOUNT -> Icons.Filled.Person
-            }
-            NavigationBarItem(
-                selected = selected,
-                onClick = { onSelectTab(tab) },
-                icon = { Icon(icon, contentDescription = tab.labelAr) },
-                label = {
-                    Text(
-                        text = tab.labelAr,
-                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                        fontSize = 11.sp
+    Column {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            RaqGold.copy(alpha = 0.40f),
+                            RaqCyan.copy(alpha = 0.30f),
+                            Color.Transparent
+                        )
                     )
-                },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = RaqObsidian,
-                    selectedTextColor = RaqGoldBright,
-                    indicatorColor = RaqGold,
-                    unselectedIconColor = RaqTextSecondary,
-                    unselectedTextColor = RaqTextSecondary
                 )
-            )
+        )
+        NavigationBar(
+            containerColor = RaqDeepNavy,
+            tonalElevation = 8.dp
+        ) {
+            BottomNavTab.entries.forEach { tab ->
+                val selected = activeTab == tab
+                val iconScale by animateFloatAsState(
+                    targetValue = if (selected) 1.16f else 1.0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMedium
+                    ),
+                    label = "navIconScale_${tab.name}"
+                )
+                val icon: ImageVector = when (tab) {
+                    BottomNavTab.HOME -> Icons.Filled.Home
+                    BottomNavTab.CATEGORIES -> Icons.Filled.GridView
+                    BottomNavTab.SEARCH -> Icons.Filled.Search
+                    BottomNavTab.ORDERS -> Icons.Filled.ReceiptLong
+                    BottomNavTab.ACCOUNT -> Icons.Filled.Person
+                }
+                NavigationBarItem(
+                    selected = selected,
+                    onClick = { onSelectTab(tab) },
+                    icon = {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = tab.labelAr,
+                            modifier = Modifier.scale(iconScale)
+                        )
+                    },
+                    label = {
+                        Text(
+                            text = tab.labelAr,
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                            fontSize = 11.sp
+                        )
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = RaqObsidian,
+                        selectedTextColor = RaqGoldBright,
+                        indicatorColor = RaqGold,
+                        unselectedIconColor = RaqTextSecondary,
+                        unselectedTextColor = RaqTextSecondary
+                    )
+                )
+            }
         }
     }
 }
