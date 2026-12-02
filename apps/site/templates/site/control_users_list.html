@@ -10,7 +10,12 @@
         <h1 class="text-3xl font-black text-white">قاعدة مستخدمي النظام</h1>
         <p class="text-slate-500 mt-2">التحكم المركزي في رتب الحسابات، الأرصدة، والحالات الأمنية.</p>
     </div>
-    <div class="flex gap-3 items-center">
+    <div class="flex gap-3 items-center flex-wrap">
+        {% if user.is_superuser or user.role == 'super_admin' %}
+        <a href="{% url 'control_user_create' %}" class="btn btn-primary h-12 px-6 rounded-2xl font-black text-xs shadow-lg shadow-cyan/20">
+            <i class="fas fa-user-plus ml-2"></i> إضافة حساب جديد
+        </a>
+        {% endif %}
         {% if not is_tenant %}
             {% if all_stores %}
             <a href="?all_stores=0" class="btn btn-outline h-12 px-5 rounded-2xl font-bold border-cyan/30 bg-cyan/10 text-cyan hover:bg-cyan/20 text-xs">

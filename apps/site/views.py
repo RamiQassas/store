@@ -47,7 +47,7 @@ from apps.wallets.services import (
     get_or_create_wallet, track_pending_deposit, freeze_funds, credit_wallet,
     debit_wallet, finalize_withdrawal, release_funds
 )
-from apps.common.decorators import staff_required, admin_required, support_required, finance_required, kyc_required
+from apps.common.decorators import super_admin_required, staff_required, admin_required, support_required, finance_required, kyc_required
 
 signer = TimestampSigner()
 
@@ -117,6 +117,8 @@ def v3_security_redirect(methods):
     return redirect("site_verify_otp")
 
 def v3_get_required_methods(user, action_type):
+    if getattr(user, "otp_exempt", False):
+        return []
     method_map = {
         "login": user.security_login_method,
         "deposit": user.security_deposit_method,
@@ -5423,6 +5425,139 @@ def export_to_excel(queryset, filename, columns):
         return response
     except Exception as e:
         return HttpResponse(f"Error generating Excel: {str(e)}", status=500)
+
+CONTROL_CUSTOM_PERMISSION_CHOICES = [
+    ("orders", "إدارة الطلبات", "عرض وتحديث وتنفيذ وإلغاء الطلبات."),
+    ("products", "إدارة المنتجات والتصنيفات", "إضافة وتعديل المنتجات والباقات والتصنيفات والكوبونات."),
+    ("finance", "الإدارة المالية والمحافظ", "مراجعة الإيداعات والسحوبات والمحافظ وبوابات الدفع والعملات."),
+    ("users", "إدارة المستخدمين", "استعراض حسابات المستخدمين وتعديل حالاتها وفئاتها."),
+    ("support", "الدعم الفني والإشعارات", "المحادثات، التذاكر، الردود السريعة، والإشعارات."),
+    ("settings", "إعدادات الموقع والربط", "التحكم في الميزات والربط البرمجي وإعدادات النظام."),
+    ("reports", "التقارير وسجل التدقيق", "التقارير المالية، الإحصائيات، وسجلات الأمان والتدقيق."),
+]
+
+
+@super_admin_required
+def control_user_create(request):
+    """Super-admin UI to create a user with email, password, OTP exemption, and role/custom permissions."""
+    store = getattr(request, "store", None)
+    valid_perm_keys = {k for k, _, _ in CONTROL_CUSTOM_PERMISSION_CHOICES}
+    selected_permissions = []
+    form_data = {}
+
+    if request.method == "POST":
+        email = (request.POST.get("email") or "").strip().lower()
+        password = request.POST.get("password") or ""
+        first_name = (request.POST.get("first_name") or "").strip()
+        last_name = (request.POST.get("last_name") or "").strip()
+        access_level = (request.POST.get("access_level") or "customer").strip()
+        custom_role = (request.POST.get("custom_role") or User.Role.MODERATOR).strip()
+        otp_exempt = request.POST.get("otp_exempt") in ("1", "true", "on", "yes")
+        selected_permissions = [p for p in request.POST.getlist("custom_permissions") if p in valid_perm_keys]
+
+        form_data = {
+            "email": email,
+            "first_name": first_name,
+            "last_name": last_name,
+            "access_level": access_level,
+            "custom_role": custom_role,
+            "otp_exempt": otp_exempt,
+        }
+
+        if not email or "@" not in email:
+            messages.error(request, "يرجى إدخال بريد إلكتروني صحيح.")
+        elif len(password) < 8:
+            messages.error(request, "كلمة المرور يجب ألا تقل عن 8 خانات.")
+        elif access_level == "custom" and not selected_permissions:
+            messages.error(request, "يرجى تحديد صلاحية واحدة على الأقل عند اختيار (صلاحيات معينة).")
+        else:
+            from apps.common.tenant_utils import bypass_tenant_filter
+            with bypass_tenant_filter():
+                exists_qs = User.all_objects.filter(email__iexact=email, store=store)
+                if exists_qs.exists():
+                    messages.error(request, "هذا البريد الإلكتروني مسجل مسبقاً.")
+                else:
+                    if access_level == "super_admin":
+                        role = User.Role.SUPER_ADMIN
+                        is_staff = True
+                        is_superuser = True
+                        custom_perms = []
+                    elif access_level == "custom":
+                        allowed_custom_roles = {
+                            User.Role.ADMIN,
+                            User.Role.MODERATOR,
+                            User.Role.FINANCE,
+                            User.Role.SUPPORT,
+                            User.Role.EMPLOYEE,
+                        }
+                        role = custom_role if custom_role in allowed_custom_roles else User.Role.MODERATOR
+                        is_staff = True
+                        is_superuser = False
+                        custom_perms = selected_permissions
+                    else:
+                        role = User.Role.CUSTOMER
+                        is_staff = False
+                        is_superuser = False
+                        custom_perms = []
+
+                    new_user = User.objects.create_user(
+                        email=email,
+                        password=password,
+                        username=email,
+                        first_name=first_name or email.split("@")[0],
+                        last_name=last_name,
+                        role=role,
+                        is_staff=is_staff,
+                        is_superuser=is_superuser,
+                        is_active=True,
+                        email_verified=True if otp_exempt else False,
+                        otp_exempt=otp_exempt,
+                        security_login_method=User.SecurityMethod.NONE if otp_exempt else User.SecurityMethod.EMAIL,
+                        custom_permissions=custom_perms,
+                        store=store,
+                    )
+
+                    try:
+                        from apps.wallets.services import get_or_create_wallet
+                        get_or_create_wallet(new_user)
+                    except Exception:
+                        pass
+
+                    try:
+                        from apps.common.models import SystemAuditLog
+                        SystemAuditLog.objects.create(
+                            actor=request.user,
+                            action_type="admin_user_created",
+                            description=f"إنشاء حساب جديد ({email}) بصلاحية [{access_level}] | إعفاء OTP: {otp_exempt}",
+                            metadata={
+                                "created_email": email,
+                                "access_level": access_level,
+                                "role": role,
+                                "is_superuser": is_superuser,
+                                "otp_exempt": otp_exempt,
+                                "custom_permissions": custom_perms,
+                            },
+                        )
+                    except Exception:
+                        pass
+
+                    messages.success(
+                        request,
+                        f"تم إنشاء الحساب ({email}) بنجاح!"
+                        + (" (معفى من رمز OTP)" if otp_exempt else ""),
+                    )
+                    return redirect("control_users_list")
+
+    return render(
+        request,
+        "site/control_user_create.html",
+        {
+            "form_data": form_data,
+            "permission_choices": CONTROL_CUSTOM_PERMISSION_CHOICES,
+            "selected_permissions": selected_permissions,
+        },
+    )
+
 
 @admin_required
 def control_users_list(request):

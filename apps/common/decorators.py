@@ -20,6 +20,31 @@ PLATFORM_ONLY_CONTROL_PREFIXES = (
     "/control/maintenance",
 )
 
+CUSTOM_PERMISSION_PREFIX_MAP = {
+    "orders": ("/control/orders",),
+    "products": ("/control/products", "/control/categories", "/control/coupons", "/control/suggestions", "/control/variants", "/control/camera-studio"),
+    "finance": ("/control/wallets", "/control/deposits", "/control/withdrawals", "/control/transfers", "/control/debts", "/control/recharge-cards", "/control/quick-amounts", "/control/currencies", "/control/payment-methods", "/control/payment-gateways", "/control/shamcash", "/control/mtn", "/control/syriatel"),
+    "users": ("/control/users",),
+    "support": ("/control/support", "/control/chat", "/control/notifications", "/control/testimonials", "/control/announcements", "/control/quick-replies"),
+    "settings": ("/control/features", "/control/social-media", "/control/apicontrol", "/control/api-integrations", "/control/backup", "/control/system", "/control/maintenance", "/control/db-maintenance"),
+    "reports": ("/control/reports", "/control/audit-logs", "/control/geo-stats", "/control/stats"),
+}
+
+
+def _has_custom_permission_for_path(user, path):
+    perms = getattr(user, "custom_permissions", None) or []
+    if not isinstance(perms, list) or not perms:
+        return None
+    norm_path = (path or "").lower()
+    if norm_path in ("/control", "/control/"):
+        return True
+    for perm_key in perms:
+        prefixes = CUSTOM_PERMISSION_PREFIX_MAP.get(perm_key, ())
+        if any(norm_path.startswith(p) for p in prefixes):
+            return True
+    return False
+
+
 def role_required(allowed_roles):
     """
     Decorator for views that checks whether the user has one of the allowed roles.
@@ -71,7 +96,13 @@ def role_required(allowed_roles):
 
             if is_super:
                 return view_func(request, *args, **kwargs)
-            
+
+            custom_perm_check = _has_custom_permission_for_path(request.user, request.path)
+            if custom_perm_check is not None:
+                if custom_perm_check:
+                    return view_func(request, *args, **kwargs)
+                raise PermissionDenied
+
             if request.user.role in allowed_roles:
                 return view_func(request, *args, **kwargs)
 

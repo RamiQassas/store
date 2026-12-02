@@ -82,6 +82,8 @@ class User(AbstractUser):
     two_factor_enabled = models.BooleanField(default=False)
 
     # OTP Security
+    otp_exempt = models.BooleanField(default=False, verbose_name="إعفاء من طلب رمز OTP")
+    custom_permissions = models.JSONField(default=list, blank=True, verbose_name="صلاحيات مخصصة")
     otp_failed_attempts = models.IntegerField(default=0)
     otp_lockout_until = models.DateTimeField(null=True, blank=True)
     otp_resend_count = models.IntegerField(default=0)

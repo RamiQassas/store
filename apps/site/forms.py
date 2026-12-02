@@ -356,7 +356,7 @@ class ModerateUserForm(forms.ModelForm):
     class Meta:
         model = User
         fields = [
-            "role", "status", "tier", "phone", "is_kyc_verified",
+            "role", "status", "tier", "phone", "is_kyc_verified", "otp_exempt",
             "daily_deposit_limit", "daily_withdrawal_limit",
             "restriction_withdrawals", "restriction_deposits", "restriction_purchases",
             "suspension_reason", "admin_notes", "suspension_expires_at", "is_permanently_suspended"

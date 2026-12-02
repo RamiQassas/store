@@ -1,0 +1,187 @@
+{% extends "site/control_base.html" %}
+{% load static %}
+
+{% block title %}إضافة حساب مستخدم جديد | لوحة التحكم{% endblock %}
+
+{% block control_content %}
+<div class="page-head reveal">
+    <div>
+        <span class="eyebrow"><i class="fas fa-user-shield text-cyan"></i> إدارة الحسابات والصلاحيات</span>
+        <h1>إضافة مستخدم جديد</h1>
+        <p class="text-slate-400 mt-1">إنشاء حساب جديد بالبريد الإلكتروني وكلمة المرور مع التحكم الكامل بالإعفاء من رمز OTP وتحديد الصلاحيات.</p>
+    </div>
+    <a href="{% url 'control_users_list' %}" class="btn btn-outline btn-sm">
+        <i class="fas fa-arrow-right ml-1"></i> العودة لقائمة المستخدمين
+    </a>
+</div>
+
+<form method="post" class="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6 reveal">
+    {% csrf_token %}
+
+    <div class="lg:col-span-8 glass-panel p-8 stack gap-6">
+        <h3 class="text-base font-black text-white flex items-center gap-2 border-b border-white/5 pb-4">
+            <i class="fas fa-id-card text-cyan"></i> بيانات الحساب الأساسية
+        </h3>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="field-group">
+                <label class="font-bold text-slate-300 block mb-1.5">الاسم الأول (اختياري)</label>
+                <input type="text" name="first_name" value="{{ form_data.first_name|default:'' }}" class="builder-input" placeholder="مثال: أحمد">
+            </div>
+            <div class="field-group">
+                <label class="font-bold text-slate-300 block mb-1.5">الاسم الأخير (اختياري)</label>
+                <input type="text" name="last_name" value="{{ form_data.last_name|default:'' }}" class="builder-input" placeholder="مثال: محمد">
+            </div>
+        </div>
+
+        <div class="field-group">
+            <label class="font-bold text-slate-300 block mb-1.5">البريد الإلكتروني <span class="text-rose-400">*</span></label>
+            <input type="email" name="email" value="{{ form_data.email|default:'' }}" required dir="ltr" class="builder-input" placeholder="user@raqamiyatapp.com">
+        </div>
+
+        <div class="field-group">
+            <label class="font-bold text-slate-300 block mb-1.5">كلمة المرور <span class="text-rose-400">*</span></label>
+            <div class="flex gap-2 items-center">
+                <div class="relative flex-grow">
+                    <input type="password" id="new-user-password" name="password" required minlength="8" dir="ltr" autocomplete="new-password" class="builder-input w-full" placeholder="8 خانات على الأقل">
+                    <button type="button" onclick="togglePassVisibility()" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-cyan" style="background:none;border:none;cursor:pointer;" title="إظهار / إخفاء">
+                        <i id="pass-eye-icon" class="fas fa-eye"></i>
+                    </button>
+                </div>
+                <button type="button" onclick="generateStrongPassword()" class="btn btn-outline btn-sm whitespace-nowrap" style="border-color: rgba(6,182,212,0.45); color: #22d3ee;">
+                    <i class="fas fa-wand-magic-sparkles ml-1"></i> توليد كلمة مرور قوية
+                </button>
+            </div>
+            <span class="text-[11px] text-slate-500 mt-1 block">يجب ألا تقل كلمة المرور عن 8 خانات (يفضل مزج أحرف كبيرة وصغيرة وأرقام ورموز).</span>
+        </div>
+
+        <!-- Permission Level Selection -->
+        <div class="pt-4 border-t border-white/5 stack gap-4">
+            <h3 class="text-base font-black text-white flex items-center gap-2">
+                <i class="fas fa-key text-amber-400"></i> مستوى الصلاحية
+            </h3>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <label class="perm-mode-card p-4 rounded-2xl border border-white/10 bg-white/[0.02] cursor-pointer hover:border-cyan/50 transition flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-black text-white"><i class="fas fa-user text-cyan ml-1.5"></i> مستخدم عادي</span>
+                        <input type="radio" name="access_level" value="customer" {% if form_data.access_level == 'customer' or not form_data.access_level %}checked{% endif %} onchange="updatePermUI()">
+                    </div>
+                    <span class="text-[11px] text-slate-400">حساب عميل عادي للشراء والمحفظة فقط بدون صلاحيات لوحة التحكم.</span>
+                </label>
+
+                <label class="perm-mode-card p-4 rounded-2xl border border-amber-500/30 bg-amber-500/5 cursor-pointer hover:border-amber-400 transition flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-black text-amber-300"><i class="fas fa-crown text-amber-400 ml-1.5"></i> مستخدم خارق</span>
+                        <input type="radio" name="access_level" value="super_admin" {% if form_data.access_level == 'super_admin' %}checked{% endif %} onchange="updatePermUI()">
+                    </div>
+                    <span class="text-[11px] text-slate-400">كامل الصلاحيات (Superuser) على لوحة التحكم وجميع أقسام النظام.</span>
+                </label>
+
+                <label class="perm-mode-card p-4 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 cursor-pointer hover:border-emerald-400 transition flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-black text-emerald-300"><i class="fas fa-sliders text-emerald-400 ml-1.5"></i> صلاحيات معينة</span>
+                        <input type="radio" name="access_level" value="custom" {% if form_data.access_level == 'custom' %}checked{% endif %} onchange="updatePermUI()">
+                    </div>
+                    <span class="text-[11px] text-slate-400">تحديد أقسام معينة فقط يُسمح للحساب بالدخول إليها وإدارتها.</span>
+                </label>
+            </div>
+
+            <!-- Custom Permissions Checkboxes -->
+            <div id="custom-permissions-box" class="p-5 rounded-2xl bg-slate-900/60 border border-emerald-500/25 stack gap-4" style="display: none;">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                    <span class="text-xs font-black text-emerald-300"><i class="fas fa-check-double ml-1"></i> اختر الصلاحيات المسموح بها لهذا الحساب:</span>
+                    <div class="flex items-center gap-2">
+                        <label class="text-[11px] text-slate-400">الدور الوظيفي:</label>
+                        <select name="custom_role" class="builder-input text-xs py-1 px-3" style="width: auto;">
+                            <option value="moderator" {% if form_data.custom_role == 'moderator' %}selected{% endif %}>مشرف (Moderator)</option>
+                            <option value="admin" {% if form_data.custom_role == 'admin' %}selected{% endif %}>مدير (Admin)</option>
+                            <option value="finance" {% if form_data.custom_role == 'finance' %}selected{% endif %}>مالية (Finance)</option>
+                            <option value="support" {% if form_data.custom_role == 'support' %}selected{% endif %}>دعم فني (Support)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {% for key, label, desc in permission_choices %}
+                    <label class="flex items-start gap-3 p-3.5 rounded-xl bg-white/[0.03] border border-white/5 hover:border-emerald-400/40 cursor-pointer transition">
+                        <input type="checkbox" name="custom_permissions" value="{{ key }}" {% if key in selected_permissions %}checked{% endif %} class="mt-1 rounded text-emerald-400">
+                        <div>
+                            <strong class="text-xs text-white block">{{ label }}</strong>
+                            <span class="text-[10px] text-slate-400">{{ desc }}</span>
+                        </div>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Column: Security & OTP Exemption -->
+    <div class="lg:col-span-4 stack gap-5 h-fit">
+        <div class="glass-panel p-6 stack gap-5">
+            <h3 class="text-sm font-black text-white flex items-center gap-2 border-b border-white/5 pb-3">
+                <i class="fas fa-shield-halved text-emerald-400"></i> إعدادات التحقق والأمان
+            </h3>
+
+            <label class="flex items-start justify-between gap-4 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 cursor-pointer">
+                <div>
+                    <strong class="text-sm text-emerald-300 block mb-1">إعفاء من طلب رمز OTP</strong>
+                    <span class="text-[11px] text-slate-300 leading-relaxed block">
+                        عند تفعيل هذا الخيار، سيتمكن الحساب من تسجيل الدخول مباشرة بالبريد وكلمة المرور دون طلب رمز تحقق عبر البريد الإلكتروني.
+                    </span>
+                </div>
+                <input type="checkbox" name="otp_exempt" value="1" {% if form_data.otp_exempt %}checked{% endif %} class="mt-1 rounded text-emerald-400">
+            </label>
+
+            <button type="submit" class="btn btn-primary w-full py-3.5 rounded-2xl font-black text-sm">
+                <i class="fas fa-user-plus ml-2"></i> إنشاء الحساب وحفظ الصلاحيات
+            </button>
+
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+                <i class="fas fa-lock text-amber-400 ml-1"></i>
+                ملاحظة: يتم تسجيل عملية إنشاء الحساب تلقائياً في سجل التدقيق الأمني، وتبقى جميع مفاتيح الـ API محمية ومخفية عن العرض.
+            </p>
+        </div>
+    </div>
+</form>
+
+<script>
+function updatePermUI() {
+    const selected = document.querySelector('input[name="access_level"]:checked')?.value;
+    const box = document.getElementById('custom-permissions-box');
+    if (box) {
+        box.style.display = selected === 'custom' ? 'flex' : 'none';
+    }
+}
+function togglePassVisibility() {
+    const inp = document.getElementById('new-user-password');
+    const icon = document.getElementById('pass-eye-icon');
+    if (!inp) return;
+    if (inp.type === 'password') {
+        inp.type = 'text';
+        if (icon) icon.className = 'fas fa-eye-slash';
+    } else {
+        inp.type = 'password';
+        if (icon) icon.className = 'fas fa-eye';
+    }
+}
+function generateStrongPassword() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*';
+    let pwd = '';
+    const arr = new Uint32Array(14);
+    window.crypto.getRandomValues(arr);
+    for (let i = 0; i < arr.length; i++) {
+        pwd += chars[arr[i] % chars.length];
+    }
+    const inp = document.getElementById('new-user-password');
+    if (inp) {
+        inp.value = pwd;
+        inp.type = 'text';
+        const icon = document.getElementById('pass-eye-icon');
+        if (icon) icon.className = 'fas fa-eye-slash';
+    }
+}
+document.addEventListener('DOMContentLoaded', updatePermUI);
+</script>
+{% endblock %}
