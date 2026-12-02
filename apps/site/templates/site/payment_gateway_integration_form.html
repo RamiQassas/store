@@ -18,6 +18,10 @@
         <a href="{% url 'shamcash_dashboard' %}" class="btn btn-outline btn-sm" style="border-color: rgba(0,201,167,0.4); color: #00C9A7; font-weight: 800;">
             <i class="fas fa-shield-alt ml-1"></i> لوحة إدارة شام كاش
         </a>
+        {% elif gateway and gateway.provider == 'syriatel_cash' %}
+        <a href="{% url 'syriatel_admin_dashboard' %}" class="btn btn-outline btn-sm" style="border-color: rgba(239,68,68,0.45); color: #f87171; font-weight: 800;">
+            <i class="fas fa-mobile-screen ml-1"></i> لوحة إدارة سيريتل كاش (Token & Logs)
+        </a>
         {% endif %}
         <a href="{% url 'payment_gateway_integrations_list' %}" class="btn btn-outline btn-sm">العودة</a>
     </div>
@@ -261,6 +265,23 @@ document.addEventListener('DOMContentLoaded', function() {
             if (lblSecret) lblSecret.textContent = 'كلمة مرور / سر بيميرا (Paymera API Secret)';
             if (hintSecret) hintSecret.textContent = '';
             if (inputSecret) inputSecret.placeholder = 'Paymera API Secret';
+            if (wrapWebhook) wrapWebhook.style.display = 'none';
+            if (wrapAssets) wrapAssets.style.display = 'none';
+            if (wrapSettings) wrapSettings.style.display = 'none';
+            if (wrapExtraRow) wrapExtraRow.style.display = 'none';
+        } else if (provider === 'syriatel_cash') {
+            if (lblTid) lblTid.textContent = 'رقم حساب التاجر لدى سيريتل كاش (merchantMSISDN)';
+            if (hintTid) hintTid.textContent = 'رقم سيريتل المرتبط بحساب التاجر المعرّف لدى سيريتل (مثال: 093XXXXXXX).';
+            if (inputTid) inputTid.placeholder = '093XXXXXXX';
+            if (lblBase) lblBase.textContent = 'رابط واجهة سيريتل كاش الرسمي (Syriatel Cash Base URL)';
+            if (hintBase) hintBase.textContent = 'الرابط الأساسي لواجهات POST JSON (getToken, paymentRequest, paymentConfirmation, resendOTP).';
+            if (inputBase) inputBase.placeholder = 'https://merchants.syriatel.sy/api';
+            if (lblKey) lblKey.textContent = 'اسم مستخدم التاجر (username)';
+            if (hintKey) hintKey.textContent = 'اسم المستخدم المعتمد في واجهة getToken.';
+            if (inputKey) inputKey.placeholder = 'أدخل username';
+            if (lblSecret) lblSecret.textContent = 'كلمة مرور التاجر (password)';
+            if (hintSecret) hintSecret.textContent = 'كلمة المرور المعتمدة في واجهة getToken. اتركها فارغة للإبقاء على كلمة المرور المحفوظة.';
+            if (inputSecret && !inputSecret.placeholder.includes('محفوظ')) inputSecret.placeholder = 'أدخل password';
             if (wrapWebhook) wrapWebhook.style.display = 'none';
             if (wrapAssets) wrapAssets.style.display = 'none';
             if (wrapSettings) wrapSettings.style.display = 'none';

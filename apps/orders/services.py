@@ -2150,7 +2150,11 @@ def process_order_refund_to_gateway(order, actor=None, reason=None, otp=None) ->
     if provider in ("mtn_pay", "mtn") or meta.get("mtn_invoice_number"):
         return process_order_refund_to_mtn_pay(order, actor=actor, reason=reason)
 
-    # 3. Paymera detection
+    # 3. Syriatel Cash detection (no remote refund API in Syriatel Cash External Party spec -> refund to internal wallet)
+    if provider in ("syriatel_cash", "syriatel") or meta.get("syriatel_transaction_id"):
+        return process_order_refund_to_wallet(order, actor=actor, old_status=order.status, source="admin_refund_approval", reason=reason)
+
+    # 4. Paymera detection
     if provider == "paymera" or meta.get("paymera_payment_id") or (gw_payment_id and not gw_payment_id.startswith("ORD-")):
         return process_order_refund_to_paymera(order, actor=actor, reason=reason, otp=otp)
 
@@ -2231,6 +2235,21 @@ def auto_cancel_expired_pending_orders(max_minutes: int = 5) -> dict:
                 except Exception as mtn_err:
                     logger.warning(f"MTNPay overdue check error for order #{order.number}: {mtn_err}")
 
+            # Syriatel Cash transactions have a 10-minute OTP validity window
+            elif provider in ("syriatel_cash", "syriatel", "direct_syriatel_cash"):
+                age_seconds = (timezone.now() - order.created_at).total_seconds()
+                if age_seconds < 660:
+                    continue
+                try:
+                    syr_gw = gateway_for("syriatel_cash")
+                    syr_gw.verify_order_payment(order)
+                    order.refresh_from_db()
+                    if order.status in (Order.Status.PROCESSING, Order.Status.COMPLETED):
+                        stats["finalized"] += 1
+                        continue
+                except Exception as syr_err:
+                    logger.warning(f"Syriatel Cash overdue check error for order #{order.number}: {syr_err}")
+
             # Paymera orders: query Paymera status first
             elif payment_id and provider in ("paymera", "direct_paymera", ""):
                 if not client:
@@ -2253,7 +2272,7 @@ def auto_cancel_expired_pending_orders(max_minutes: int = 5) -> dict:
                     except PaymeraError as p_err:
                         logger.warning(f"Paymera status check error for order #{order.number} ({payment_id}): {p_err}")
 
-            effective_timeout_mins = 10 if (provider in ("sham_cash", "shamcash", "mtn_pay", "mtn") or shamcash_bill) else max_minutes
+            effective_timeout_mins = 10 if (provider in ("sham_cash", "shamcash", "mtn_pay", "mtn", "syriatel_cash", "syriatel") or shamcash_bill) else max_minutes
             # Otherwise, cancel the expired pending order
             with transaction.atomic():
                 with bypass_tenant_filter():
@@ -2355,9 +2374,15 @@ def process_deposit_refund_to_gateway(deposit, actor=None, reason=None, otp=None
             or deposit.gateway_payment_id
         )
 
+    is_syriatel_cash = bool(
+        provider in ("syriatel_cash", "syriatel")
+        or meta.get("syriatel_transaction_id")
+        or (hasattr(deposit, "syriatel_cash_transactions") and deposit.syriatel_cash_transactions.exists())
+    )
+
     is_paymera = False
     paymera_payment_id = None
-    if not is_mtn_pay and (provider == "paymera" or meta.get("paymera_payment_id") or (deposit.gateway_payment_id and not str(deposit.gateway_payment_id).startswith("DEP-") and not is_shamcash)):
+    if not is_mtn_pay and not is_syriatel_cash and (provider == "paymera" or meta.get("paymera_payment_id") or (deposit.gateway_payment_id and not str(deposit.gateway_payment_id).startswith("DEP-") and not is_shamcash)):
         is_paymera = True
         paymera_payment_id = meta.get("paymera_payment_id") or deposit.gateway_payment_id
 

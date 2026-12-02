@@ -1,0 +1,870 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>إتمام الدفع • رقميات × سيريتل كاش</title>
+  <link rel="icon" href="{% static 'site/img/raqamiyat_logo_square.jpg' %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    :root {
+      --rq-navy: #0f172a;
+      --rq-blue: #2563eb;
+      --syr-red: #dc2626;
+      --syr-red-dark: #b91c1c;
+      --bg-card: #ffffff;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --text-muted: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Cairo', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 12% 15%, rgba(220, 38, 38, 0.11), transparent 38%),
+        radial-gradient(circle at 88% 85%, rgba(37, 99, 235, 0.11), transparent 40%),
+        linear-gradient(160deg, #f8fafc 0%, #eef2f7 100%);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem 0.95rem;
+    }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    @keyframes gwCardEnter {
+      from { opacity: 0; transform: translateY(14px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .gw-card {
+      width: 100%;
+      max-width: 456px;
+      background: var(--bg-card);
+      border-radius: 24px;
+      border: 1px solid rgba(226, 232, 240, 0.95);
+      box-shadow: 0 25px 55px -18px rgba(15, 23, 42, 0.16), 0 4px 14px -4px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+      animation: gwCardEnter 0.4s cubic-bezier(0.2, 0.9, 0.25, 1) both;
+      position: relative;
+    }
+    .gw-card::before {
+      content: '';
+      display: block;
+      height: 4px;
+      width: 100%;
+      background: linear-gradient(90deg, #dc2626 0%, #ef4444 50%, #2563eb 100%);
+    }
+    .gw-topbar {
+      padding: 1.05rem 1.35rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      border-bottom: 1px solid var(--border);
+      background: #ffffff;
+    }
+    .gw-brand-left {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+    .gw-brand-left img {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+    }
+    .gw-brand-name { font-size: 0.95rem; font-weight: 900; color: var(--rq-navy); line-height: 1.2; }
+    .gw-brand-sub { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); }
+    .gw-partner-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.3rem 0.65rem 0.3rem 0.4rem;
+      border-radius: 999px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: #991b1b;
+    }
+    .gw-partner-badge img {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      object-fit: contain;
+      background: #fff;
+    }
+    .gw-summary {
+      padding: 1.15rem 1.35rem;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+    }
+    .gw-summary-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      font-size: 0.83rem;
+      margin-bottom: 0.45rem;
+    }
+    .gw-summary-label { color: var(--text-muted); font-weight: 700; }
+    .gw-summary-val { color: var(--text-main); font-weight: 800; text-align: left; }
+    .gw-total-row {
+      margin-top: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px dashed #cbd5e1;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .gw-total-syp { font-size: 1.5rem; font-weight: 900; color: var(--rq-navy); }
+    .gw-total-syp small { font-size: 0.85rem; font-weight: 800; color: var(--text-sub); }
+    .gw-body { padding: 1.25rem 1.35rem 1.35rem; }
+    .gw-stepper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      margin-bottom: 1.1rem;
+    }
+    .gw-step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.32rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 800;
+      background: #f1f5f9;
+      color: #64748b;
+      border: 1px solid #e2e8f0;
+    }
+    .gw-step-pill.active {
+      background: #fef2f2;
+      color: #b91c1c;
+      border-color: #fca5a5;
+    }
+    .gw-step-pill.done {
+      background: #ecfdf5;
+      color: #047857;
+      border-color: #a7f3d0;
+    }
+    .gw-step-sep { width: 22px; height: 2px; background: #cbd5e1; border-radius: 2px; }
+    .gw-label { display: block; font-size: 0.83rem; font-weight: 800; color: var(--text-main); margin-bottom: 0.45rem; }
+    .gw-input-group {
+      display: flex;
+      align-items: center;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      background: #ffffff;
+      overflow: hidden;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+      margin-bottom: 0.5rem;
+    }
+    .gw-input-group:focus-within {
+      border-color: var(--syr-red);
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+    }
+    .gw-prefix {
+      padding: 0 0.8rem;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      background: #fef2f2;
+      color: #b91c1c;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 800;
+      border-right: 1px solid #fecaca;
+      direction: ltr;
+      flex-shrink: 0;
+    }
+    .gw-phone-field {
+      width: 100%;
+      height: 48px;
+      border: none;
+      background: transparent;
+      color: var(--text-main);
+      padding: 0 0.9rem;
+      font-size: 1.02rem;
+      font-weight: 800;
+      outline: none;
+      letter-spacing: 0.06em;
+    }
+    .gw-otp-field {
+      width: 100%;
+      height: 54px;
+      border-radius: 12px;
+      border: 1.5px solid #cbd5e1;
+      text-align: center;
+      font-size: 1.35rem;
+      font-weight: 900;
+      letter-spacing: 0.32em;
+      color: var(--rq-navy);
+      outline: none;
+      margin-bottom: 0.75rem;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .gw-otp-field:focus {
+      border-color: var(--syr-red);
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+    }
+    .gw-hint { font-size: 0.75rem; color: var(--text-muted); margin: 0 0 0.9rem; line-height: 1.55; }
+    .gw-btn {
+      width: 100%;
+      height: 48px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      box-shadow: 0 8px 20px -6px rgba(220, 38, 38, 0.4);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .gw-btn:hover:not(:disabled) { filter: brightness(1.05); transform: translateY(-1px); }
+    .gw-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .gw-btn-success {
+      background: linear-gradient(135deg, #059669 0%, #047857 100%);
+      box-shadow: 0 8px 20px -6px rgba(5, 150, 105, 0.4);
+    }
+    .gw-btn-secondary {
+      width: 100%;
+      height: 40px;
+      margin-top: 0.55rem;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: var(--text-sub);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+    .gw-btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .recent-phones-box {
+      margin-bottom: 0.95rem;
+      padding: 0.65rem 0.8rem;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+    }
+    .recent-phones-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.74rem;
+      font-weight: 800;
+      color: var(--text-sub);
+      margin-bottom: 0.45rem;
+    }
+    .recent-phones-grid { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .recent-phone-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.28rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text-main);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      direction: ltr;
+    }
+    .recent-phone-chip.selected { border-color: var(--syr-red); background: #fef2f2; color: #b91c1c; }
+    .gw-feedback {
+      display: none;
+      margin-top: 0.9rem;
+      padding: 0.72rem 0.9rem;
+      border-radius: 11px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      line-height: 1.55;
+    }
+    .gw-footer {
+      padding: 0.9rem 1.35rem;
+      border-top: 1px solid var(--border);
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+    .gw-cancel { color: var(--text-sub); text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; }
+    .gw-cancel:hover { color: var(--syr-red); }
+    .gw-trust { color: var(--text-muted); display: inline-flex; align-items: center; gap: 0.3rem; }
+  </style>
+</head>
+<body>
+
+  <div class="gw-card">
+    <div class="gw-topbar">
+      <div class="gw-brand-left">
+        {% if STORE_LOGO %}
+        <img src="{{ STORE_LOGO }}" alt="{{ STORE_NAME|default:'رقميات' }}">
+        {% else %}
+        <img src="{% static 'site/img/raqamiyat_logo_square.jpg' %}" alt="رقميات">
+        {% endif %}
+        <div>
+          <div class="gw-brand-name">{{ STORE_NAME|default:"متجر رقميات" }}</div>
+          <div class="gw-brand-sub">بوابة الدفع الإلكتروني الآمنة</div>
+        </div>
+      </div>
+      <div class="gw-partner-badge">
+        <img src="{% static 'site/img/brands/syriatel-cash.png' %}" alt="Syriatel Cash">
+        <span>سيريتل كاش</span>
+      </div>
+    </div>
+
+    <div class="gw-summary">
+      <div class="gw-summary-row">
+        <span class="gw-summary-label">المنتج / الخدمة</span>
+        <span class="gw-summary-val">{{ item_summary|default:"دفع فاتورة رقميات" }}</span>
+      </div>
+      <div class="gw-summary-row">
+        <span class="gw-summary-label">معرف العملية</span>
+        <span class="gw-summary-val font-mono" dir="ltr">#{{ tx.transaction_id }}</span>
+      </div>
+      {% if tx.order %}
+      <div class="gw-summary-row">
+        <span class="gw-summary-label">رقم الطلب</span>
+        <span class="gw-summary-val font-mono">#{{ tx.order.number }}</span>
+      </div>
+      {% elif tx.deposit %}
+      <div class="gw-summary-row">
+        <span class="gw-summary-label">رقم الإيداع</span>
+        <span class="gw-summary-val font-mono">#{{ tx.deposit.id|stringformat:"s"|slice:":8" }}</span>
+      </div>
+      {% endif %}
+      {% if usd_amount %}
+      <div class="gw-summary-row">
+        <span class="gw-summary-label">القيمة بالدولار</span>
+        <span class="gw-summary-val font-mono" dir="ltr">${{ usd_amount }} USD</span>
+      </div>
+      {% endif %}
+      <div class="gw-total-row">
+        <span style="font-size: 0.85rem; font-weight: 800; color: var(--text-main);">المبلغ المطلوب للدفع</span>
+        <span class="gw-total-syp font-mono">{{ tx.amount }} <small>ل.س</small></span>
+      </div>
+      <div style="margin-top: 0.55rem; padding: 0.55rem 0.8rem; border-radius: 10px; background: rgba(220, 38, 38, 0.06); border: 1px solid rgba(220, 38, 38, 0.22); font-size: 0.74rem; font-weight: 700; color: #991b1b;">
+        <i class="fas fa-comment-sms" style="margin-left: 0.3rem;"></i>
+        ستصلك رسالة SMS من سيريتل تتضمن رمز التحقق (OTP) والمبلغ ورسوم سيريتل المقتطعة.
+      </div>
+    </div>
+
+    <div class="gw-body">
+      {% if tx.is_paid %}
+      <div style="text-align: center; padding: 1.15rem 0.5rem;">
+        <div style="width: 64px; height: 64px; margin: 0 auto 0.85rem; border-radius: 50%; background: #ecfdf5; color: #059669; display: flex; align-items: center; justify-content: center; font-size: 1.95rem;">
+          <i class="fas fa-check"></i>
+        </div>
+        <h2 style="margin: 0 0 0.35rem; font-size: 1.15rem; font-weight: 900; color: #0f172a;">تم الدفع بنجاح</h2>
+        <p style="margin: 0 0 0.7rem; font-size: 0.84rem; color: var(--text-muted);">تم تأكيد عمليتك عبر سيريتل كاش بنجاح.</p>
+        <p style="margin: 0 0 1.1rem; font-size: 0.78rem; font-weight: 800; color: #059669;">
+          سيتم تحويلك تلقائياً خلال <span id="syr-auto-redirect-sec" class="font-mono">3</span> ثوانٍ...
+        </p>
+        <a href="{{ success_redirect_url|default:'/' }}" class="gw-btn gw-btn-success" style="text-decoration: none;">
+          <span>{% if tx.order %}العودة لمتابعة الطلب{% elif tx.deposit %}العودة للمحفظة{% else %}العودة إلى المتجر{% endif %}</span>
+          <i class="fas fa-arrow-left"></i>
+        </a>
+      </div>
+      <script>
+        (function() {
+          var target = '{{ success_redirect_url|default:"/"|escapejs }}';
+          var sec = 3;
+          var el = document.getElementById('syr-auto-redirect-sec');
+          var t = setInterval(function() {
+            sec -= 1;
+            if (el && sec >= 0) el.textContent = sec;
+            if (sec <= 0) { clearInterval(t); window.location.href = target; }
+          }, 1000);
+        })();
+      </script>
+      {% elif is_expired or tx.status == 'expired' or tx.status == 'cancelled' %}
+      <div style="text-align: center; padding: 1.15rem 0.5rem;">
+        <div style="width: 64px; height: 64px; margin: 0 auto 0.85rem; border-radius: 50%; background: #fef2f2; color: #dc2626; display: flex; align-items: center; justify-content: center; font-size: 1.85rem;">
+          <i class="fas fa-clock"></i>
+        </div>
+        <h2 style="margin: 0 0 0.35rem; font-size: 1.1rem; font-weight: 900; color: #991b1b;">انتهت مهلة الدفع وتم إغلاق العملية</h2>
+        <p style="margin: 0 0 1rem; font-size: 0.83rem; color: var(--text-muted);">صلاحية رمز التحقق في سيريتل كاش هي 10 دقائق فقط. يرجى بدء عملية جديدة.</p>
+        <a href="{{ cancel_redirect_url|default:'/' }}" class="gw-btn" style="text-decoration: none;">
+          <span>العودة إلى المتجر الآن</span>
+          <i class="fas fa-arrow-left"></i>
+        </a>
+      </div>
+      {% else %}
+
+      {% if remaining_seconds %}
+      <div id="syr-countdown-bar" style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.55rem 0.85rem; margin-bottom: 0.95rem; border-radius: 11px; background: #fef2f2; border: 1px solid #fecaca; font-size: 0.77rem; font-weight: 800; color: #991b1b;">
+        <span><i class="fas fa-hourglass-half" style="margin-left: 0.3rem; color: #dc2626;"></i>الوقت المتبقي لصلاحية الدفع (10 دقائق)</span>
+        <span id="syr-countdown-timer" class="font-mono" dir="ltr" style="background: #ffffff; color: #b91c1c; padding: 0.15rem 0.55rem; border-radius: 7px; border: 1px solid #fca5a5; font-weight: 900;">--:--</span>
+      </div>
+      {% endif %}
+
+      <div class="gw-stepper">
+        <span id="syr-stepper-1" class="gw-step-pill {% if tx.status == 'otp_sent' %}done{% else %}active{% endif %}">
+          <i class="fas {% if tx.status == 'otp_sent' %}fa-check{% else %}fa-mobile-screen{% endif %}"></i>
+          <span>1. رقم سيريتل كاش</span>
+        </span>
+        <span class="gw-step-sep"></span>
+        <span id="syr-stepper-2" class="gw-step-pill {% if tx.status == 'otp_sent' %}active{% endif %}">
+          <i class="fas fa-shield-halved"></i>
+          <span>2. تأكيد رمز OTP</span>
+        </span>
+      </div>
+
+      <!-- Step 1: Customer MSISDN (paymentRequest) -->
+      <div id="syr-step-phone" style="{% if tx.status == 'otp_sent' %}display: none;{% endif %}">
+        <label class="gw-label" for="syr-phone-input">رقم حساب سيريتل كاش للعميل (10 أرقام)</label>
+        <div class="gw-input-group" dir="ltr">
+          <span class="gw-prefix">SYRIATEL</span>
+          <input type="tel" id="syr-phone-input" class="gw-phone-field font-mono" placeholder="093XXXXXXX" maxlength="10" value="{{ display_phone }}" inputmode="numeric" oninput="enforceSyrPhoneInput(this); syncSelectedPhoneChip();" onkeydown="if(event.key==='Enter'){event.preventDefault();sendSyriatelPaymentRequest();}">
+        </div>
+        <p class="gw-hint">يجب إدخال رقم سيريتل مفعل عليه محفظة سيريتل كاش ويبدأ بـ <strong dir="ltr">093</strong> أو <strong dir="ltr">098</strong> أو <strong dir="ltr">099</strong>.</p>
+
+        <div id="syr-recent-phones-wrap" class="recent-phones-box" style="display: none;">
+          <div class="recent-phones-title">
+            <span><i class="fas fa-clock-rotate-left" style="color: #dc2626; margin-left: 0.3rem;"></i>أرقامك المستخدمة سابقاً</span>
+            <span style="font-size: 0.68rem; color: #94a3b8; font-weight: 700;">اضغط للاختيار السريع</span>
+          </div>
+          <div id="syr-recent-phones-list" class="recent-phones-grid"></div>
+        </div>
+
+        <button type="button" id="syr-btn-request" onclick="sendSyriatelPaymentRequest()" class="gw-btn">
+          <i class="fas fa-paper-plane"></i>
+          <span>إرسال رمز التحقق (OTP)</span>
+        </button>
+      </div>
+
+      <!-- Step 2: OTP Confirmation (paymentConfirmation + resendOTP) -->
+      <div id="syr-step-otp" style="{% if tx.status != 'otp_sent' %}display: none;{% endif %}">
+        <div style="padding: 0.78rem 0.95rem; border-radius: 12px; background: linear-gradient(135deg, #fef2f2 0%, #fff 100%); border: 1px solid #fecaca; margin-bottom: 0.9rem; font-size: 0.8rem; color: #991b1b; font-weight: 800; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+          <span><i class="fas fa-comment-sms" style="margin-left: 0.35rem;"></i>أدخل الرمز المرسل إلى</span>
+          <strong id="syr-phone-display" class="font-mono" dir="ltr" style="color: #0f172a; background: #ffffff; padding: 0.18rem 0.55rem; border-radius: 8px; border: 1px solid #fecaca;">{{ display_phone }}</strong>
+        </div>
+
+        <label class="gw-label" for="syr-otp-input">رمز التحقق المرسل من سيريتل (OTP)</label>
+        <input type="text" id="syr-otp-input" class="gw-otp-field font-mono" placeholder="••••••" maxlength="8" dir="ltr" inputmode="numeric" autocomplete="one-time-code" oninput="enforceSyrOtpInput(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSyriatelPayment();}">
+        <p class="gw-hint" style="text-align: center; margin-top: -0.35rem; margin-bottom: 0.85rem;">
+          صلاحية الرمز <strong>10 دقائق</strong> • المحاولات المتبقية: <strong id="syr-tries-left" class="font-mono">{{ tx.otp_tries_remaining }}</strong> من 3
+        </p>
+
+        <button type="button" id="syr-btn-confirm" onclick="confirmSyriatelPayment()" class="gw-btn gw-btn-success">
+          <i class="fas fa-check-circle"></i>
+          <span>تأكيد ودفع {{ tx.amount }} ل.س</span>
+        </button>
+
+        <button type="button" id="syr-btn-resend" onclick="resendSyriatelOtp()" class="gw-btn-secondary">
+          <i class="fas fa-rotate-right"></i>
+          <span id="syr-resend-label">إعادة إرسال رمز التحقق (Resend OTP)</span>
+        </button>
+
+        <div style="text-align: center; margin-top: 0.8rem;">
+          <button type="button" onclick="backToSyrPhoneStep()" style="background: none; border: none; color: var(--rq-blue); font-family: inherit; font-size: 0.79rem; font-weight: 800; cursor: pointer;">
+            <i class="fas fa-pen-to-square" style="margin-left: 0.25rem;"></i>تغيير رقم سيريتل كاش
+          </button>
+        </div>
+      </div>
+
+      <div id="syr-feedback-box" class="gw-feedback" {% if tx.delivery_uncertain %}style="display:block; background:#fffbeb; border:1px solid #fde68a; color:#92400e;"{% endif %}>
+        {% if tx.delivery_uncertain %}
+        جاري التحقق التلقائي من حالة العملية مع سيريتل كاش كل دقيقتين بنفس معرف العملية...
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="gw-footer">
+      {% if tx.order %}
+      <a href="{% url 'payment_status' %}?type=order&id={{ tx.order.id }}&action=cancel" class="gw-cancel">
+        <i class="fas fa-arrow-right"></i>
+        <span>إلغاء والعودة إلى المتجر</span>
+      </a>
+      {% elif tx.deposit %}
+      <a href="{% url 'payment_status' %}?type=deposit&id={{ tx.deposit.id }}&action=cancel" class="gw-cancel">
+        <i class="fas fa-arrow-right"></i>
+        <span>إلغاء والعودة إلى المتجر</span>
+      </a>
+      {% else %}
+      <a href="/" class="gw-cancel">
+        <i class="fas fa-arrow-right"></i>
+        <span>العودة إلى المتجر</span>
+      </a>
+      {% endif %}
+      <span class="gw-trust">
+        <i class="fas fa-lock" style="color: #059669;"></i>
+        <span>دفع مشفر وآمن</span>
+      </span>
+    </div>
+  </div>
+
+  <script>
+    var CURRENT_TX_ID = '{{ tx.transaction_id|escapejs }}';
+    var REQUEST_URL_TPL = '{% url "syriatel_payment_request_ajax" "__TX__" %}';
+    var CONFIRM_URL_TPL = '{% url "syriatel_payment_confirm_ajax" "__TX__" %}';
+    var RESEND_URL_TPL = '{% url "syriatel_resend_otp_ajax" "__TX__" %}';
+    var STATUS_URL_TPL = '{% url "syriatel_transaction_status_ajax" "__TX__" %}';
+
+    function txUrl(tpl) { return tpl.replace('__TX__', encodeURIComponent(CURRENT_TX_ID)); }
+    function getCsrfToken() { return '{{ csrf_token }}'; }
+
+    function showSyrFeedback(msg, type) {
+      var box = document.getElementById('syr-feedback-box');
+      if (!box) return;
+      box.style.display = 'block';
+      if (type === 'warn') {
+        box.style.background = '#fffbeb';
+        box.style.border = '1px solid #fde68a';
+        box.style.color = '#92400e';
+      } else if (type === 'error') {
+        box.style.background = '#fef2f2';
+        box.style.border = '1px solid #fecaca';
+        box.style.color = '#b91c1c';
+      } else {
+        box.style.background = '#ecfdf5';
+        box.style.border = '1px solid #a7f3d0';
+        box.style.color = '#047857';
+      }
+      box.textContent = msg;
+    }
+
+    function enforceSyrPhoneInput(el) {
+      if (!el) return '';
+      var map = {'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
+      var ascii = (el.value || '').replace(/[٠-٩]/g, function(d) { return map[d] || d; });
+      var digits = ascii.replace(/[^0-9]/g, '');
+      if (digits.startsWith('963') && digits.length >= 12) digits = '0' + digits.substring(3);
+      digits = digits.slice(0, 10);
+      if (el.value !== digits) el.value = digits;
+      return digits;
+    }
+
+    function enforceSyrOtpInput(el) {
+      if (!el) return '';
+      var map = {'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
+      var ascii = (el.value || '').replace(/[٠-٩]/g, function(d) { return map[d] || d; });
+      var clean = ascii.replace(/[^0-9A-Za-z]/g, '').slice(0, 8);
+      if (el.value !== clean) el.value = clean;
+      return clean;
+    }
+
+    function updateSyrStepper(step) {
+      var s1 = document.getElementById('syr-stepper-1');
+      var s2 = document.getElementById('syr-stepper-2');
+      if (!s1 || !s2) return;
+      if (step === 2) {
+        s1.className = 'gw-step-pill done';
+        s1.innerHTML = '<i class="fas fa-check"></i><span>1. رقم سيريتل كاش</span>';
+        s2.className = 'gw-step-pill active';
+      } else {
+        s1.className = 'gw-step-pill active';
+        s1.innerHTML = '<i class="fas fa-mobile-screen"></i><span>1. رقم سيريتل كاش</span>';
+        s2.className = 'gw-step-pill';
+      }
+    }
+
+    function backToSyrPhoneStep() {
+      document.getElementById('syr-step-otp').style.display = 'none';
+      document.getElementById('syr-step-phone').style.display = 'block';
+      updateSyrStepper(1);
+      var inp = document.getElementById('syr-phone-input');
+      if (inp) inp.focus();
+    }
+
+    var SYR_RECENT_KEY = 'raqamiyat_syriatel_recent_phones_v1';
+    var SYR_SERVER_PHONES = [{% for p in saved_syriatel_phones %}'{{ p|escapejs }}'{% if not forloop.last %},{% endif %}{% endfor %}];
+
+    function getRecentSyrPhones() {
+      var list = [];
+      try {
+        var raw = localStorage.getItem(SYR_RECENT_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) list = parsed;
+        }
+      } catch (e) {}
+      var merged = [];
+      list.concat(SYR_SERVER_PHONES).forEach(function(p) {
+        var clean = String(p || '').replace(/[^0-9]/g, '');
+        if (/^(093|098|099)\d{7}$/.test(clean) && merged.indexOf(clean) === -1) merged.push(clean);
+      });
+      return merged.slice(0, 5);
+    }
+
+    function saveRecentSyrPhone(p10) {
+      if (!/^(093|098|099)\d{7}$/.test(p10)) return;
+      var cur = getRecentSyrPhones().filter(function(x) { return x !== p10; });
+      cur.unshift(p10);
+      try { localStorage.setItem(SYR_RECENT_KEY, JSON.stringify(cur.slice(0, 5))); } catch (e) {}
+      renderRecentSyrPhones();
+    }
+
+    function syncSelectedPhoneChip() {
+      var inp = document.getElementById('syr-phone-input');
+      var val = inp ? inp.value : '';
+      document.querySelectorAll('.recent-phone-chip').forEach(function(c) {
+        if (c.getAttribute('data-phone') === val) c.classList.add('selected');
+        else c.classList.remove('selected');
+      });
+    }
+
+    function renderRecentSyrPhones() {
+      var wrap = document.getElementById('syr-recent-phones-wrap');
+      var listEl = document.getElementById('syr-recent-phones-list');
+      if (!wrap || !listEl) return;
+      var phones = getRecentSyrPhones();
+      if (!phones.length) { wrap.style.display = 'none'; return; }
+      wrap.style.display = 'block';
+      listEl.innerHTML = '';
+      phones.forEach(function(p) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'recent-phone-chip';
+        btn.setAttribute('data-phone', p);
+        btn.textContent = p;
+        btn.onclick = function() {
+          var inp = document.getElementById('syr-phone-input');
+          if (inp) { inp.value = p; inp.focus(); syncSelectedPhoneChip(); }
+        };
+        listEl.appendChild(btn);
+      });
+      syncSelectedPhoneChip();
+    }
+    document.addEventListener('DOMContentLoaded', renderRecentSyrPhones);
+
+    var retryPollInterval = null;
+    function startUncertainPoll() {
+      if (retryPollInterval) return;
+      retryPollInterval = setInterval(checkSyriatelStatus, 10000);
+    }
+
+    var syrSending = false;
+    function sendSyriatelPaymentRequest() {
+      if (syrSending) return;
+      var inp = document.getElementById('syr-phone-input');
+      var phone10 = enforceSyrPhoneInput(inp);
+      if (!phone10 || phone10.length !== 10) {
+        showSyrFeedback('يرجى إدخال رقم موبايل سيريتل مكون من 10 أرقام (مثال: 093XXXXXXX).', 'error');
+        return;
+      }
+      if (!/^(093|098|099)\d{7}$/.test(phone10)) {
+        showSyrFeedback('عذراً، يجب أن يبدأ رقم سيريتل بـ 093 أو 098 أو 099.', 'error');
+        return;
+      }
+
+      saveRecentSyrPhone(phone10);
+      syrSending = true;
+      var btn = document.getElementById('syr-btn-request');
+      if (btn) btn.disabled = true;
+      var fd = new FormData();
+      fd.append('phone', phone10);
+
+      fetch(txUrl(REQUEST_URL_TPL), {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCsrfToken() },
+        body: fd
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        syrSending = false;
+        if (btn) btn.disabled = false;
+        if (data.transaction_id) CURRENT_TX_ID = data.transaction_id;
+        if (data.status === 'ok') {
+          document.getElementById('syr-phone-display').textContent = phone10;
+          document.getElementById('syr-step-phone').style.display = 'none';
+          document.getElementById('syr-step-otp').style.display = 'block';
+          updateSyrStepper(2);
+          showSyrFeedback(data.message || 'تم إرسال رمز التحقق برسالة SMS إلى هاتفك.', 'ok');
+          var otpInp = document.getElementById('syr-otp-input');
+          if (otpInp) { otpInp.value = ''; otpInp.focus(); }
+          startResendCooldown(45);
+        } else if (data.delivery_uncertain) {
+          showSyrFeedback(data.message, 'warn');
+          startUncertainPoll();
+        } else {
+          showSyrFeedback(data.message || 'تعذر إرسال طلب الدفع.', 'error');
+        }
+      })
+      .catch(function() {
+        syrSending = false;
+        if (btn) btn.disabled = false;
+        showSyrFeedback('تعذر الاتصال بالشبكة، يرجى المحاولة مرة أخرى.', 'error');
+      });
+    }
+
+    function confirmSyriatelPayment() {
+      var otpInp = document.getElementById('syr-otp-input');
+      var code = enforceSyrOtpInput(otpInp);
+      if (!code || code.length < 4) {
+        showSyrFeedback('يرجى إدخال رمز التحقق (OTP) المرسل إلى هاتفك.', 'error');
+        if (otpInp) otpInp.focus();
+        return;
+      }
+      var btn = document.getElementById('syr-btn-confirm');
+      if (btn) btn.disabled = true;
+      var fd = new FormData();
+      fd.append('OTP', code);
+
+      fetch(txUrl(CONFIRM_URL_TPL), {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCsrfToken() },
+        body: fd
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (btn) btn.disabled = false;
+        if (data.status === 'ok' && data.is_paid) {
+          showSyrFeedback('تم تأكيد الدفع عبر سيريتل كاش بنجاح! جاري تحويلك...', 'ok');
+          setTimeout(function() {
+            window.location.href = data.redirect_url || '{{ success_redirect_url|default:"/"|escapejs }}';
+          }, 900);
+        } else if (data.delivery_uncertain) {
+          showSyrFeedback(data.message, 'warn');
+          startUncertainPoll();
+        } else if (data.expired || data.failed) {
+          if (typeof data.otp_tries_remaining === 'number') {
+            var trEl = document.getElementById('syr-tries-left');
+            if (trEl) trEl.textContent = data.otp_tries_remaining;
+          }
+          showSyrFeedback(data.message || 'تعذر إتمام العملية.', 'error');
+          if (data.redirect_url) {
+            setTimeout(function() { window.location.href = data.redirect_url; }, 2200);
+          }
+        } else {
+          if (typeof data.otp_tries_remaining === 'number') {
+            var tEl = document.getElementById('syr-tries-left');
+            if (tEl) tEl.textContent = data.otp_tries_remaining;
+          }
+          showSyrFeedback(data.message || 'رمز التحقق غير صحيح.', 'error');
+        }
+      })
+      .catch(function() {
+        if (btn) btn.disabled = false;
+        showSyrFeedback('انقطع الاتصال أثناء التأكيد، جاري التحقق من حالة العملية...', 'warn');
+        startUncertainPoll();
+        checkSyriatelStatus();
+      });
+    }
+
+    var resendCooldownTimer = null;
+    function startResendCooldown(seconds) {
+      var btn = document.getElementById('syr-btn-resend');
+      var lbl = document.getElementById('syr-resend-label');
+      if (!btn || !lbl) return;
+      if (resendCooldownTimer) clearInterval(resendCooldownTimer);
+      var left = seconds;
+      btn.disabled = true;
+      lbl.textContent = 'إعادة إرسال الرمز متاحة بعد ' + left + ' ثانية';
+      resendCooldownTimer = setInterval(function() {
+        left -= 1;
+        if (left <= 0) {
+          clearInterval(resendCooldownTimer);
+          btn.disabled = false;
+          lbl.textContent = 'إعادة إرسال رمز التحقق (Resend OTP)';
+        } else {
+          lbl.textContent = 'إعادة إرسال الرمز متاحة بعد ' + left + ' ثانية';
+        }
+      }, 1000);
+    }
+
+    function resendSyriatelOtp() {
+      var btn = document.getElementById('syr-btn-resend');
+      if (btn) btn.disabled = true;
+      fetch(txUrl(RESEND_URL_TPL), {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCsrfToken() }
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.status === 'ok') {
+          showSyrFeedback(data.message || 'تمت إعادة إرسال رمز التحقق بنجاح.', 'ok');
+          startResendCooldown(60);
+        } else {
+          if (btn) btn.disabled = false;
+          showSyrFeedback(data.message || 'تعذر إعادة إرسال الرمز.', 'error');
+        }
+      })
+      .catch(function() {
+        if (btn) btn.disabled = false;
+        showSyrFeedback('تعذر الاتصال لإعادة إرسال الرمز.', 'error');
+      });
+    }
+
+    function checkSyriatelStatus() {
+      fetch(txUrl(STATUS_URL_TPL))
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.status === 'ok' && data.is_paid) {
+          if (retryPollInterval) clearInterval(retryPollInterval);
+          showSyrFeedback('تم تأكيد الدفع بنجاح! جاري تحويلك...', 'ok');
+          setTimeout(function() {
+            window.location.href = data.redirect_url || '{{ success_redirect_url|default:"/"|escapejs }}';
+          }, 900);
+        } else if (data.expired || data.status === 'expired') {
+          if (retryPollInterval) clearInterval(retryPollInterval);
+          showSyrFeedback(data.message || 'انتهت مهلة الدفع.', 'error');
+          setTimeout(function() {
+            window.location.href = data.redirect_url || '{{ cancel_redirect_url|default:"/"|escapejs }}';
+          }, 1500);
+        } else if (data.tx_status === 'otp_sent' && document.getElementById('syr-step-otp').style.display === 'none') {
+          document.getElementById('syr-step-phone').style.display = 'none';
+          document.getElementById('syr-step-otp').style.display = 'block';
+          updateSyrStepper(2);
+        }
+      })
+      .catch(function() {});
+    }
+
+    {% if tx.delivery_uncertain %}
+    startUncertainPoll();
+    {% endif %}
+
+    (function() {
+      var remaining = parseInt('{{ remaining_seconds|default:0 }}', 10) || 0;
+      var timerEl = document.getElementById('syr-countdown-timer');
+      if (!timerEl || remaining <= 0) return;
+
+      function fmt(s) {
+        var m = Math.floor(s / 60);
+        var r = s % 60;
+        return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+      }
+      timerEl.textContent = fmt(remaining);
+
+      var cd = setInterval(function() {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearInterval(cd);
+          timerEl.textContent = '00:00';
+          checkSyriatelStatus();
+          return;
+        }
+        timerEl.textContent = fmt(remaining);
+      }, 1000);
+    })();
+  </script>
+</body>
+</html>

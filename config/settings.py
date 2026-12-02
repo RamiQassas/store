@@ -484,6 +484,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.accounts.tasks.auto_cancel_expired_pending_orders_task",
         "schedule": 60.0,  # Every minute (enforces 5-minute maximum pending lifetime)
     },
+    "sweep_syriatel_cash_pending_retries_every_minute": {
+        "task": "apps.accounts.tasks.sweep_syriatel_cash_pending_retries_task",
+        "schedule": 60.0,  # Enforces 2-minute connection-drop retry within 10-minute OTP window
+    },
 }
 
 # Paymera Gateway Configuration
@@ -496,6 +500,14 @@ SHAM_CASH_AGENT_KEY = env("SHAM_CASH_AGENT_KEY", "")
 SHAM_CASH_SECRET_KEY = env("SHAM_CASH_SECRET_KEY", "")
 SHAM_CASH_BASE_URL = env("SHAM_CASH_BASE_URL", "https://payment.shamcash.sy/v4")
 SHAM_CASH_MODE = env("SHAM_CASH_MODE", "live")
+
+# Syriatel Cash E-Payment Gateway Configuration
+SYRIATEL_CASH_USERNAME = env("SYRIATEL_CASH_USERNAME", "")
+SYRIATEL_CASH_PASSWORD = env("SYRIATEL_CASH_PASSWORD", "")
+SYRIATEL_CASH_MERCHANT_MSISDN = env("SYRIATEL_CASH_MERCHANT_MSISDN", "")
+SYRIATEL_CASH_BASE_URL = env("SYRIATEL_CASH_BASE_URL", "https://merchants.syriatel.sy/api")
+SYRIATEL_CASH_MODE = env("SYRIATEL_CASH_MODE", "live")
+SYRIATEL_CASH_PROXY_URL = env("SYRIATEL_CASH_PROXY_URL", "")
 
 # Deployment endpoints and background worker
 AUTO_DEPLOY_ENABLED = env_bool("AUTO_DEPLOY_ENABLED", True)

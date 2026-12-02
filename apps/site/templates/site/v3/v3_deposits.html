@@ -248,6 +248,8 @@
             <img src="{{ m.logo_url }}" alt="{{ m.name }}" class="rq-method-logo" style="height: 38px; width: 38px; object-fit: contain; flex-shrink: 0; border-radius: 8px;">
             {% elif m.gateway and m.gateway.provider == 'mtn_pay' %}
             <img src="/static/site/img/brands/cash-mobile.jpg" alt="Cash Mobile" class="rq-method-logo" style="height: 40px; width: 40px; object-fit: contain; flex-shrink: 0; border-radius: 10px; background: #fff; padding: 2px;">
+            {% elif m.gateway and m.gateway.provider == 'syriatel_cash' %}
+            <img src="/static/site/img/brands/syriatel-cash.png" alt="Syriatel Cash" class="rq-method-logo" style="height: 40px; width: 40px; object-fit: contain; flex-shrink: 0; border-radius: 10px; background: #fff; padding: 2px;">
             {% else %}
             <div style="width: 38px; height: 38px; border-radius: 10px; background: var(--rq-primary-soft); color: var(--rq-primary-light); display: flex; align-items: center; justify-content: center; font-size: 1.15rem; flex-shrink: 0;">
               <i class="fas fa-money-bill-wave"></i>
@@ -257,7 +259,7 @@
             <div style="flex: 1; min-width: 0;">
               <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; margin-bottom: 0.2rem; flex-wrap: wrap;">
                 <div class="method-title">
-                  {% if m.gateway and m.gateway.provider == 'sham_cash' %}شام كاش (ShamCash){% elif m.gateway and m.gateway.provider == 'paymera' %}بيميرا (Paymera){% elif m.gateway and m.gateway.provider == 'mtn_pay' %}Cash Mobile{% else %}{{ m.name }}{% endif %}
+                  {% if m.gateway and m.gateway.provider == 'sham_cash' %}شام كاش (ShamCash){% elif m.gateway and m.gateway.provider == 'paymera' %}بيميرا (Paymera){% elif m.gateway and m.gateway.provider == 'mtn_pay' %}Cash Mobile{% elif m.gateway and m.gateway.provider == 'syriatel_cash' %}سيريتل كاش (Syriatel Cash){% else %}{{ m.name }}{% endif %}
                 </div>
                 {% if m.gateway and m.gateway.is_active %}
                 <span style="font-size: 0.65rem; font-weight: 800; color: #10b981; background: var(--rq-accent-soft); border: 1px solid rgba(16, 185, 129, 0.3); padding: 0.12rem 0.45rem; border-radius: 9999px; white-space: nowrap; flex-shrink: 0;">
@@ -727,6 +729,7 @@ function updateMethodDetailsView() {
     const isSham = (activeMethodData.gatewayProvider === 'sham_cash');
     const isPaymera = (activeMethodData.gatewayProvider === 'paymera');
     const isMtnPay = (activeMethodData.gatewayProvider === 'mtn_pay');
+    const isSyriatel = (activeMethodData.gatewayProvider === 'syriatel_cash');
     const methodName = activeMethodData.name || 'بوابة الدفع';
 
     if (isSham) {
@@ -752,6 +755,14 @@ function updateMethodDetailsView() {
       if (gwBtn) {
         gwBtn.style.background = 'linear-gradient(135deg, #f59e0b, #d97706)';
         gwBtn.style.borderColor = '#f59e0b';
+      }
+    } else if (isSyriatel) {
+      if (gwTitle) gwTitle.innerText = `شحن فوري مباشر عبر سيريتل كاش (Syriatel Cash)`;
+      if (gwDesc) gwDesc.innerText = `يتم توجيهك فورياً إلى بوابة سيريتل كاش لإدخال رقمك وتأكيد رمز التحقق SMS (OTP)، ويُضاف الرصيد لمحفظتك تلقائياً بمجرد التأكيد.`;
+      if (gwBtnText) gwBtnText.innerText = `متابعة الشحن الفوري عبر سيريتل كاش 📱`;
+      if (gwBtn) {
+        gwBtn.style.background = 'linear-gradient(135deg, #dc2626, #b91c1c)';
+        gwBtn.style.borderColor = '#dc2626';
       }
     } else {
       if (gwTitle) gwTitle.innerText = `شحن فوري مباشر عبر ${methodName}`;

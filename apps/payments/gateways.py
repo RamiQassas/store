@@ -1065,6 +1065,229 @@ class MTNPayGateway(BasePaymentGateway):
             raise PaymentGatewayError(str(err)) from err
 
 
+class SyriatelCashGateway(BasePaymentGateway):
+    """
+    Syriatel Cash E-Payment Gateway implementation.
+    Complies strictly with Syriatel 'E_Payment APIs Documentation For External Parties':
+    - Step 1: `getToken` (15-minute reusable token, never regenerated unnecessarily)
+    - Step 2: `paymentRequest` (10-minute SMS OTP)
+    - Step 3: `paymentConfirmation` (OTP verification, instant wallet deposit / order fulfillment)
+    - Step 4: `resendOTP`
+    - 2-minute connection-drop retry within the 10-minute OTP validity window.
+    """
+    code = "syriatel_cash"
+
+    def __init__(self, integration=None):
+        self.integration = integration
+
+    def get_client(self, store=None):
+        from apps.payments.syriatel_cash import SyriatelCashClient
+        return SyriatelCashClient.from_integration(integration=self.integration, store=store)
+
+    def check_health(self) -> Dict[str, Any]:
+        from apps.payments.syriatel_cash import SyriatelCashError
+        client = self.get_client()
+        try:
+            token = client.get_token(force_refresh=False)
+            rem = client.config.token_remaining_seconds
+            return {
+                "ok": bool(token),
+                "message": f"اتصال ومصادقة ناجحة مع سيريتل كاش ({client.config.base_url}) — الرمز صالح لمدة {rem} ثانية متبقية.",
+            }
+        except SyriatelCashError as exc:
+            return {
+                "ok": False,
+                "message": str(exc),
+                "code": exc.error_code,
+            }
+        except Exception as exc:
+            return {"ok": False, "message": f"تعذر الاتصال بخادم سيريتل كاش: {exc}"}
+
+    def create_payment(self, deposit, request=None):
+        """Creates a Syriatel Cash checkout transaction for a wallet deposit."""
+        from django.urls import reverse
+        from apps.common.models import Currency
+        from apps.payments.syriatel_cash import SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP, SyriatelCashError
+
+        store = getattr(deposit, "store", None)
+        client = self.get_client(store=store)
+
+        currency_code = deposit.currency.code if deposit.currency else "USD"
+        if currency_code == "SYP":
+            syp_amount = Decimal(str(deposit.amount))
+        else:
+            syp_currency = (
+                Currency.objects.filter(code="SYP", is_active=True).first()
+                or Currency.all_objects.filter(code="SYP", is_active=True).first()
+            )
+            if syp_currency and hasattr(deposit.currency, "to_base"):
+                usd_val = deposit.currency.to_base(deposit.amount, "deposit")
+                syp_amount = syp_currency.from_base(usd_val, "deposit")
+            else:
+                syp_amount = Decimal(str(deposit.amount)) * Decimal("15000")
+
+        clean_syp = max(1, int(round(float(syp_amount))))
+        pm = getattr(deposit, "payment_method", None)
+        if clean_syp > SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP and not getattr(pm, "is_unlimited", False):
+            raise PaymentGatewayError(
+                f"الحد اليومي الأقصى للإنفاق عبر محفظة سيريتل كاش هو {SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP:,} ليرة سورية."
+            )
+
+        try:
+            tx_record = client.create_checkout_transaction(
+                amount_syp=clean_syp,
+                user=deposit.user,
+                deposit=deposit,
+                ttl_minutes=10,
+            )
+            checkout_url = reverse("syriatel_checkout", args=[tx_record.transaction_id])
+            deposit.gateway_payment_id = str(tx_record.transaction_id)
+            if not isinstance(deposit.metadata, dict):
+                deposit.metadata = {}
+            deposit.metadata["syriatel_transaction_id"] = tx_record.transaction_id
+            deposit.metadata["syriatel_url"] = checkout_url
+            deposit.metadata["syp_amount"] = clean_syp
+            deposit.metadata["payment_provider"] = self.code
+            deposit.save(update_fields=["gateway_payment_id", "metadata"])
+            return {
+                "url": checkout_url,
+                "paymentUrl": checkout_url,
+                "payment_id": str(tx_record.transaction_id),
+                "transaction_id": str(tx_record.transaction_id),
+                "provider": self.code,
+                "status": "pending",
+            }
+        except SyriatelCashError as err:
+            raise PaymentGatewayError(str(err)) from err
+
+    def verify_payment(self, deposit):
+        from apps.payments.models import SyriatelCashTransaction
+
+        tx_id = deposit.gateway_payment_id or (
+            deposit.metadata.get("syriatel_transaction_id") if isinstance(deposit.metadata, dict) else None
+        )
+        rec = None
+        if tx_id:
+            rec = SyriatelCashTransaction.objects.filter(transaction_id=str(tx_id)).first()
+        if not rec:
+            rec = SyriatelCashTransaction.objects.filter(deposit=deposit).order_by("-created_at").first()
+        if not rec:
+            raise PaymentGatewayError("لا يوجد معرف عملية سيريتل كاش مسجل لهذا الإيداع.")
+
+        client = self.get_client(store=getattr(deposit, "store", None))
+        if rec.delivery_uncertain:
+            client.execute_scheduled_retry(rec)
+            rec.refresh_from_db()
+        if rec.is_paid:
+            client._fulfill_paid_transaction(rec)
+
+        return {
+            "status": "A" if rec.is_paid else "P",
+            "is_paid": rec.is_paid,
+            "transaction_id": rec.transaction_id,
+            "transaction": rec.transaction_id,
+        }
+
+    def create_order_payment(self, order, request=None):
+        """Creates a Syriatel Cash checkout transaction for a direct product or cart order."""
+        from django.urls import reverse
+        from apps.common.models import Currency
+        from apps.payments.syriatel_cash import SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP, SyriatelCashError
+
+        store = getattr(order, "store", None)
+        client = self.get_client(store=store)
+
+        syp_currency = None
+        if store:
+            syp_currency = Currency.all_objects.filter(store=store, code="SYP", is_active=True).first()
+        if not syp_currency:
+            syp_currency = Currency.all_objects.filter(code="SYP", is_active=True).first()
+
+        exact_amount = (
+            Decimal(str(order.total_amount))
+            if (order.total_amount and order.total_amount > Decimal("0.00"))
+            else Decimal("0.00")
+        )
+        if exact_amount <= Decimal("0.00"):
+            for item in order.items.all():
+                exact_amount += Decimal(str(item.unit_price)) * item.quantity
+        if exact_amount <= Decimal("0.00"):
+            exact_amount = Decimal("1.00")
+
+        syp_rate = Decimal(str(getattr(syp_currency, "buy_rate", 15000) or 15000))
+        if syp_rate <= Decimal("1.0"):
+            syp_rate = Decimal("15000")
+
+        if syp_currency and float(getattr(syp_currency, "buy_rate", 1) or 1) > 1.0:
+            syp_val = syp_currency.from_base(exact_amount, "deposit")
+            charge_amount = max(1, int(round(float(syp_val))))
+        else:
+            charge_amount = max(1, int(round(float(exact_amount * syp_rate))))
+
+        if charge_amount > SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP:
+            raise PaymentGatewayError(
+                f"الحد الأقصى للشراء عبر سيريتل كاش هو {SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP:,} ليرة سورية."
+            )
+
+        try:
+            tx_record = client.create_checkout_transaction(
+                amount_syp=charge_amount,
+                user=order.customer,
+                order=order,
+                ttl_minutes=10,
+            )
+            checkout_url = reverse("syriatel_checkout", args=[tx_record.transaction_id])
+            if not isinstance(order.metadata, dict):
+                order.metadata = {}
+            order.metadata["gateway_payment_id"] = str(tx_record.transaction_id)
+            order.metadata["syriatel_transaction_id"] = str(tx_record.transaction_id)
+            order.metadata["syriatel_url"] = checkout_url
+            order.metadata["syp_amount"] = int(charge_amount)
+            order.metadata["gateway_charge_amount"] = int(charge_amount)
+            order.metadata["gateway_charge_currency"] = "SYP"
+            order.metadata["base_usd_amount"] = str(exact_amount)
+            order.metadata["exchange_rate"] = str(syp_rate)
+            order.metadata["payment_provider"] = self.code
+            order.save(update_fields=["metadata"])
+            return {
+                "url": checkout_url,
+                "paymentUrl": checkout_url,
+                "payment_id": str(tx_record.transaction_id),
+                "transaction_id": str(tx_record.transaction_id),
+                "provider": self.code,
+                "status": "pending",
+            }
+        except SyriatelCashError as err:
+            raise PaymentGatewayError(str(err)) from err
+
+    def verify_order_payment(self, order):
+        from apps.payments.models import SyriatelCashTransaction
+
+        meta = order.metadata if isinstance(order.metadata, dict) else {}
+        tx_id = meta.get("syriatel_transaction_id") or meta.get("gateway_payment_id")
+        rec = None
+        if tx_id:
+            rec = SyriatelCashTransaction.objects.filter(transaction_id=str(tx_id)).first()
+        if not rec:
+            rec = SyriatelCashTransaction.objects.filter(order=order).order_by("-created_at").first()
+        if not rec:
+            raise PaymentGatewayError("لا يوجد معرف عملية سيريتل كاش مسجل لهذا الطلب.")
+
+        client = self.get_client(store=getattr(order, "store", None))
+        if rec.delivery_uncertain:
+            client.execute_scheduled_retry(rec)
+            rec.refresh_from_db()
+        if rec.is_paid:
+            client._fulfill_paid_transaction(rec)
+
+        return {
+            "status": "A" if rec.is_paid else "P",
+            "is_paid": rec.is_paid,
+            "transaction_id": rec.transaction_id,
+            "transaction": rec.transaction_id,
+        }
+
+
 def gateway_for(provider_or_obj):
     if hasattr(provider_or_obj, "provider"):
         code = provider_or_obj.provider
@@ -1074,6 +1297,8 @@ def gateway_for(provider_or_obj):
             return ShamCashGateway(integration=provider_or_obj)
         if code in ("mtn_pay", "mtn"):
             return MTNPayGateway(integration=provider_or_obj)
+        if code in ("syriatel_cash", "syriatel"):
+            return SyriatelCashGateway(integration=provider_or_obj)
     elif hasattr(provider_or_obj, "gateway") and provider_or_obj.gateway:
         return gateway_for(provider_or_obj.gateway)
     elif hasattr(provider_or_obj, "provider_type"):
@@ -1085,6 +1310,8 @@ def gateway_for(provider_or_obj):
         return PaymeraGateway()
     if code in ("mtn_pay", "mtn", "direct_mtn_pay"):
         return MTNPayGateway()
+    if code in ("syriatel_cash", "syriatel", "direct_syriatel_cash"):
+        return SyriatelCashGateway()
     if code in ("sham_cash", "shamcash", "direct_sham_cash"):
         return ShamCashGateway()
     return ShamCashGateway()

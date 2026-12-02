@@ -1,0 +1,289 @@
+{% extends "site/control_base.html" %}
+{% load static %}
+
+{% block title %}إدارة بوابة سيريتل كاش (Syriatel Cash) | Raqamiyat Control{% endblock %}
+
+{% block control_content %}
+<style>
+  .syr-dash-card {
+    background: linear-gradient(145deg, #0f172a 0%, #0b1120 100%) !important;
+    border: 1px solid rgba(148, 163, 184, 0.18) !important;
+    border-radius: 22px !important;
+    box-shadow: 0 16px 38px -12px rgba(0, 0, 0, 0.5) !important;
+    color: #f8fafc !important;
+  }
+  .syr-dash-input {
+    width: 100% !important;
+    height: 46px !important;
+    padding: 0 0.95rem !important;
+    border-radius: 12px !important;
+    background: #020617 !important;
+    border: 1.5px solid #334155 !important;
+    color: #f8fafc !important;
+    font-size: 0.9rem !important;
+    font-weight: 800 !important;
+    outline: none !important;
+  }
+  .syr-dash-input:focus { border-color: #ef4444 !important; }
+  .syr-btn-red {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.5rem !important;
+    height: 46px !important;
+    padding: 0 1.4rem !important;
+    border-radius: 12px !important;
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    font-size: 0.88rem !important;
+    font-weight: 900 !important;
+    cursor: pointer !important;
+  }
+  .syr-action-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.35rem !important;
+    padding: 0.4rem 0.72rem !important;
+    border-radius: 10px !important;
+    font-size: 0.73rem !important;
+    font-weight: 800 !important;
+    text-decoration: none !important;
+    cursor: pointer !important;
+    border: 1px solid transparent !important;
+  }
+</style>
+
+<div class="page-head">
+  <div>
+    <span class="eyebrow" style="color: #f87171;">SYRIATEL CASH • E-PAYMENT API</span>
+    <h1>إدارة بوابة سيريتل كاش (Syriatel Cash)</h1>
+    <p class="text-slate-400 text-xs mt-1">ربط مباشر بواجهات سيريتل كاش الرسمية (getToken • paymentRequest • paymentConfirmation • resendOTP).</p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    {% if config.has_valid_token %}
+    <span class="px-3 py-1.5 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">
+      <i class="fas fa-key ml-1"></i> Token نشط (متبقي {{ config.token_remaining_seconds }} ثانية من 15 دقيقة)
+    </span>
+    {% else %}
+    <span class="px-3 py-1.5 rounded-full text-xs font-black bg-slate-800 text-slate-300 border border-white/10">
+      <i class="fas fa-clock ml-1"></i> سيتم توليد Token تلقائياً عند أول طلب (صلاحية 15 دقيقة)
+    </span>
+    {% endif %}
+    <form method="post" action="{% url 'syriatel_admin_test_token' %}" style="display:inline;">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 font-bold">
+        <i class="fas fa-plug-circle-check ml-1"></i> فحص الاتصال (getToken)
+      </button>
+    </form>
+    <a href="?detect_ip=1" class="btn btn-outline btn-sm">
+      <i class="fas fa-network-wired ml-1"></i> كشف IP الخادم لتزويده لسيريتل
+    </a>
+    <a href="{% url 'payment_gateway_integrations_list' %}" class="btn btn-outline btn-sm">
+      <i class="fas fa-arrow-right ml-1"></i> بوابات الدفع
+    </a>
+  </div>
+</div>
+
+{% if outbound_ip %}
+<div class="p-4 mb-6 rounded-2xl bg-cyan/10 border border-cyan/30 text-cyan-200 text-xs font-bold flex flex-wrap items-center justify-between gap-2">
+  <span><i class="fas fa-server ml-1"></i> عنوان IP الصادر الحالي للخادم (لتثبيته لدى قسم الربط التقني في سيريتل):</span>
+  <code class="font-mono text-sm bg-slate-950 px-3 py-1 rounded-lg border border-cyan/40 text-white" dir="ltr">{{ outbound_ip }}</code>
+</div>
+{% endif %}
+
+{% if refund_alerts %}
+<div class="p-5 mb-6 rounded-2xl bg-rose-950/70 border border-rose-500/50 text-rose-200 space-y-2">
+  <div class="font-black text-sm"><i class="fas fa-triangle-exclamation ml-1"></i> تنبيه عمليات برمز (-103) تستحق استرداداً للعميل من طرف سيريتل:</div>
+  <ul class="list-disc pr-5 text-xs space-y-1">
+    {% for al in refund_alerts %}
+    <li class="font-mono">transactionID: {{ al.transaction_id }} — العميل: {{ al.customer_msisdn }} — المبلغ: {{ al.amount }} SYP ({{ al.created_at|date:"Y-m-d H:i" }})</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<!-- Merchant Credentials & Endpoint Configuration -->
+<div class="syr-dash-card p-6 mb-8">
+  <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-white/10">
+    <h3 class="text-sm font-black text-white flex items-center gap-2 m-0">
+      <i class="fas fa-sliders text-rose-400"></i>
+      <span>إعدادات حساب التاجر (Merchant Credentials & Prerequisites)</span>
+    </h3>
+    <span class="text-[11px] text-slate-400">يُحفظ الـ Token ويعاد استخدامه لمدة 15 دقيقة دون استدعاء متكرر</span>
+  </div>
+
+  <form method="post" action="{% url 'syriatel_admin_save_config' %}" class="space-y-4">
+    {% csrf_token %}
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
+      <div>
+        <label class="text-[11px] font-bold text-slate-300 block mb-1">رقم التاجر (merchantMSISDN)</label>
+        <input type="text" name="merchant_msisdn" value="{{ config.merchant_msisdn }}" placeholder="093XXXXXXX" dir="ltr" class="syr-dash-input font-mono" required>
+      </div>
+      <div>
+        <label class="text-[11px] font-bold text-slate-300 block mb-1">اسم المستخدم (username)</label>
+        <input type="text" name="username" value="{{ config.username }}" placeholder="merchant_user" dir="ltr" class="syr-dash-input font-mono" required>
+      </div>
+      <div>
+        <label class="text-[11px] font-bold text-slate-300 block mb-1">كلمة المرور (password)</label>
+        <input type="password" name="password" placeholder="{% if config.password %}محفوظة — اتركها فارغة للإبقاء عليها{% else %}أدخل كلمة المرور{% endif %}" dir="ltr" class="syr-dash-input font-mono">
+      </div>
+      <div>
+        <label class="text-[11px] font-bold text-slate-300 block mb-1">رابط API الأساسي (Base URL)</label>
+        <input type="url" name="base_url" value="{{ config.base_url }}" placeholder="https://merchants.syriatel.sy/api" dir="ltr" class="syr-dash-input font-mono" required>
+      </div>
+      <div>
+        <button type="submit" class="syr-btn-red w-full">
+          <i class="fas fa-save"></i>
+          <span>حفظ الإعدادات</span>
+        </button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Create Direct Syriatel Cash Payment Link -->
+<div class="syr-dash-card p-6 mb-8">
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-white/10">
+    <div>
+      <h3 class="text-base font-black text-white m-0">إنشاء رابط دفع سيريتل كاش مباشر</h3>
+      <p class="text-xs text-slate-400 mt-0.5 m-0">أنشئ عملية دفع بالليرة السورية وشارك الرابط مع العميل لإدخال رقمه وتأكيد رمز الـ OTP.</p>
+    </div>
+    <span class="px-3 py-1 rounded-xl text-xs font-mono font-bold bg-slate-900 text-rose-300 border border-white/10">
+      الحد اليومي للعميل: 550,000 SYP
+    </span>
+  </div>
+
+  <form method="post" action="{% url 'syriatel_admin_create_link' %}">
+    {% csrf_token %}
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+      <div class="md:col-span-5">
+        <label class="text-xs font-extrabold text-slate-200 block mb-1.5">المبلغ المطلوب (ليرة سورية — أرقام صحيحة بدون فواصل)</label>
+        <input type="number" name="amount" step="1" min="1" max="550000" placeholder="مثال: 25000" class="syr-dash-input font-mono" required>
+      </div>
+      <div class="md:col-span-4">
+        <label class="text-xs font-extrabold text-slate-200 block mb-1.5">مدة صلاحية الرابط قبل بدء الدفع (دقيقة)</label>
+        <input type="number" name="ttl_minutes" min="1" max="1440" value="15" class="syr-dash-input font-mono" required>
+      </div>
+      <div class="md:col-span-3">
+        <button type="submit" class="syr-btn-red w-full">
+          <i class="fas fa-plus-circle"></i>
+          <span>إنشاء رابط الدفع</span>
+        </button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<!-- Transactions Table -->
+<div class="syr-dash-card overflow-hidden mb-8">
+  <div class="p-5 border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+    <h3 class="text-sm font-black text-white flex items-center gap-2 m-0">
+      <i class="fas fa-receipt text-rose-400"></i>
+      <span>سجل عمليات سيريتل كاش (آخر 30 عملية)</span>
+    </h3>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>transactionID</th>
+          <th>المبلغ</th>
+          <th>رقم العميل</th>
+          <th>الحالة</th>
+          <th>errorCode</th>
+          <th>التاريخ</th>
+          <th>الرابط</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in transactions %}
+        <tr>
+          <td class="font-mono font-bold text-white">#{{ t.transaction_id }}</td>
+          <td class="font-mono font-black text-rose-300">{{ t.amount }} SYP</td>
+          <td class="font-mono text-xs text-slate-300" dir="ltr">{{ t.customer_msisdn|default:"—" }}</td>
+          <td>
+            {% if t.status == 'paid' %}
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-500/20 text-emerald-300">مدفوعة بنجاح</span>
+            {% elif t.delivery_uncertain %}
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-black bg-amber-500/20 text-amber-300">إعادة محاولة كل دقيقتين ({{ t.retry_count }})</span>
+            {% elif t.status == 'failed' or t.status == 'expired' %}
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-black bg-rose-500/20 text-rose-300">{{ t.get_status_display }}</span>
+            {% else %}
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-black bg-cyan/15 text-cyan">{{ t.get_status_display }}</span>
+            {% endif %}
+          </td>
+          <td class="font-mono text-xs text-slate-300" dir="ltr">{{ t.last_error_code|default_if_none:"—" }}</td>
+          <td class="font-mono text-[11px] text-slate-400 whitespace-nowrap">{{ t.created_at|date:"Y-m-d H:i" }}</td>
+          <td>
+            <div class="flex items-center gap-1.5">
+              <button type="button" class="syr-action-btn" style="background: rgba(6,182,212,0.14); border-color: rgba(6,182,212,0.35); color: #67e8f9;" onclick="copySyrPayLink('{% url 'syriatel_checkout' t.transaction_id %}', this)">
+                <i class="fas fa-copy"></i><span>نسخ</span>
+              </button>
+              <a href="{% url 'syriatel_checkout' t.transaction_id %}" target="_blank" class="syr-action-btn" style="background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.35); color: #fca5a5;">
+                <i class="fas fa-external-link-alt"></i><span>فتح</span>
+              </a>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-slate-400 py-8">لا توجد عمليات مسجلة بعد.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Technical API Audit Logs -->
+<details class="syr-dash-card overflow-hidden">
+  <summary class="p-4 cursor-pointer flex items-center justify-between text-xs font-black text-slate-300 hover:text-white select-none">
+    <span><i class="fas fa-terminal text-rose-400 ml-2"></i>سجل استدعاءات Syriatel Cash API (getToken / paymentRequest / paymentConfirmation / resendOTP)</span>
+    <span class="text-[11px] text-slate-400">اضغط للعرض / الإخفاء</span>
+  </summary>
+  <div class="overflow-x-auto border-t border-white/10">
+    <table class="admin-table">
+      <thead>
+        <tr>
+          <th>الوقت</th>
+          <th>Method</th>
+          <th>transactionID</th>
+          <th>HTTP</th>
+          <th>errorCode</th>
+          <th>errorDesc</th>
+          <th>إعادة محاولة</th>
+          <th>الزمن</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for lg in logs %}
+        <tr>
+          <td class="font-mono text-[11px] text-slate-400 whitespace-nowrap">{{ lg.created_at|date:"H:i:s Y-m-d" }}</td>
+          <td class="font-mono font-bold text-white">{{ lg.method_name }}</td>
+          <td class="font-mono text-xs text-slate-300">{{ lg.transaction_id|default:"—" }}</td>
+          <td class="font-mono text-xs">{{ lg.response_status_code }}</td>
+          <td class="font-mono text-xs {% if lg.is_success %}text-emerald-400{% else %}text-rose-400{% endif %}" dir="ltr">{{ lg.response_error_code|default_if_none:"DROPPED" }}</td>
+          <td class="text-xs text-slate-300">{{ lg.response_error_desc|default:"—" }}</td>
+          <td class="text-xs">{% if lg.is_retry %}<span class="text-amber-300 font-bold">نعم (2m)</span>{% else %}—{% endif %}</td>
+          <td class="font-mono text-xs text-slate-400">{{ lg.duration_ms }}ms</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-slate-400 py-6">لا توجد سجلات API بعد.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+
+<script>
+  function copySyrPayLink(relUrl, btn) {
+    var full = window.location.origin + relUrl;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(full).then(function() {
+        var old = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-check"></i><span>تم النسخ</span>';
+        setTimeout(function() { btn.innerHTML = old; }, 1600);
+      });
+    }
+  }
+</script>
+{% endblock %}

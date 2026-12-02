@@ -738,6 +738,7 @@ def api_app_order_detail(request, pk):
         "sham_cash": "شام كاش (ShamCash)",
         "shamcash": "شام كاش (ShamCash)",
         "mtn_pay": "كاش موبايل (MTN)",
+        "syriatel_cash": "سيريتل كاش (Syriatel Cash)",
         "paymera": "بيميرا (Paymera)",
     }
 

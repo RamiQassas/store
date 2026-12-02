@@ -318,3 +318,51 @@ def sync_alkasr_catalog_periodic_task():
             cache.delete(lock_key)
         except Exception:
             pass
+
+
+
+@shared_task
+def retry_syriatel_cash_transaction_task(tx_pk):
+    """
+    Retries a Syriatel Cash API request whose HTTP response was not delivered,
+    using the exact same `transactionID` and same parameters once every 2 minutes
+    within the 10-minute OTP validity window starting from `first_request_sent_at`
+    (Syriatel E_Payment APIs Documentation, Page 5 Note).
+    """
+    from apps.payments.models import SyriatelCashTransaction
+    from apps.payments.syriatel_cash import SyriatelCashClient
+
+    tx = SyriatelCashTransaction.objects.select_related("config").filter(pk=tx_pk).first()
+    if not tx or not tx.delivery_uncertain:
+        return "No pending retry needed."
+    client = SyriatelCashClient(tx.config)
+    res = client.execute_scheduled_retry(tx)
+    return f"Syriatel tx {tx.transaction_id} retry result: {res.get('status')}"
+
+
+@shared_task
+def sweep_syriatel_cash_pending_retries_task():
+    """
+    Periodic sweep that processes any due 2-minute Syriatel Cash connection-drop retries
+    within their 10-minute OTP validity period.
+    """
+    from apps.payments.models import SyriatelCashTransaction
+    from apps.payments.syriatel_cash import SyriatelCashClient
+
+    now = timezone.now()
+    due_txs = list(
+        SyriatelCashTransaction.objects.select_related("config")
+        .filter(delivery_uncertain=True)
+        .order_by("next_retry_at")[:50]
+    )
+    processed = 0
+    for tx in due_txs:
+        if tx.next_retry_at and now < tx.next_retry_at:
+            continue
+        try:
+            client = SyriatelCashClient(tx.config)
+            client.execute_scheduled_retry(tx)
+            processed += 1
+        except Exception:
+            pass
+    return f"Swept {processed} due Syriatel Cash retries."

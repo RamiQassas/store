@@ -1,6 +1,6 @@
 from django.urls import path
 from apps.site import views, api_views, views_app_api
-from apps.payments import views_mtn, views_paymera, views_shamcash, views_shamcash_admin
+from apps.payments import views_mtn, views_paymera, views_shamcash, views_shamcash_admin, views_syriatel
 from apps.stores import views_admin, views_saas
 
 urlpatterns = [
@@ -120,6 +120,17 @@ urlpatterns = [
     path("control/mtn-pay/invoices/create/", views_mtn.mtn_admin_create_invoice_view, name="mtn_admin_create_invoice"),
     path("control/mtn-pay/refund/", views_mtn.mtn_admin_refund_action_view, name="mtn_admin_refund_action"),
 
+    # Syriatel Cash E-Payment API Endpoints
+    path("payments/syriatel/<str:transaction_id>/", views_syriatel.syriatel_checkout_view, name="syriatel_checkout"),
+    path("payments/syriatel/<str:transaction_id>/request/", views_syriatel.syriatel_payment_request_ajax, name="syriatel_payment_request_ajax"),
+    path("payments/syriatel/<str:transaction_id>/confirm/", views_syriatel.syriatel_payment_confirm_ajax, name="syriatel_payment_confirm_ajax"),
+    path("payments/syriatel/<str:transaction_id>/resend-otp/", views_syriatel.syriatel_resend_otp_ajax, name="syriatel_resend_otp_ajax"),
+    path("payments/syriatel/<str:transaction_id>/status/", views_syriatel.syriatel_transaction_status_ajax, name="syriatel_transaction_status_ajax"),
+    path("control/syriatel-cash/", views_syriatel.syriatel_admin_dashboard_view, name="syriatel_admin_dashboard"),
+    path("control/syriatel-cash/save/", views_syriatel.syriatel_admin_save_config_view, name="syriatel_admin_save_config"),
+    path("control/syriatel-cash/test-token/", views_syriatel.syriatel_admin_test_token_view, name="syriatel_admin_test_token"),
+    path("control/syriatel-cash/links/create/", views_syriatel.syriatel_admin_create_link_view, name="syriatel_admin_create_link"),
+
     # AUTHENTICATION (STANDARDIZED NAMES)
     path("auth/login/", views.v3_login_view, name="site_login"),
     path("auth/register/", views.v3_register_view, name="site_register"),
@@ -214,6 +225,9 @@ urlpatterns = [
     path("api/app/payments/deposit/<uuid:pk>/status/", views.api_app_payment_status, name="api_app_payment_status"),
     path("api/app/payments/mtn/initiate/", views.api_app_mtn_initiate, name="api_app_mtn_initiate"),
     path("api/app/payments/mtn/confirm/", views.api_app_mtn_confirm, name="api_app_mtn_confirm"),
+    path("api/app/payments/syriatel/request/", views.api_app_syriatel_request, name="api_app_syriatel_request"),
+    path("api/app/payments/syriatel/confirm/", views.api_app_syriatel_confirm, name="api_app_syriatel_confirm"),
+    path("api/app/payments/syriatel/resend-otp/", views.api_app_syriatel_resend_otp, name="api_app_syriatel_resend_otp"),
     path("api/offline-catalog/", views.api_offline_catalog, name="api_offline_catalog"),
     path("download/app/", views.download_android_apk, name="download_android_apk"),
     path("download/apk/", views.download_android_apk, name="download_app"),

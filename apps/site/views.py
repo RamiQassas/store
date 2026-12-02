@@ -1508,6 +1508,12 @@ def deposits(request):
                         pm = PaymentMethod.all_objects.filter(gateway=gw_obj, is_active=True, **gw_store_filter).first()
                         if pm:
                             method_id = str(pm.id)
+                elif str(method_id) in ("syriatel_cash", "syriatel", "direct_syriatel_cash"):
+                    gw_obj = PaymentGatewayIntegration.all_objects.filter(provider=PaymentGatewayIntegration.Provider.SYRIATEL_CASH, is_active=True, **gw_store_filter).first()
+                    if gw_obj:
+                        pm = PaymentMethod.all_objects.filter(gateway=gw_obj, is_active=True, **gw_store_filter).first()
+                        if pm:
+                            method_id = str(pm.id)
                 elif str(method_id) in ("paymera", "direct_paymera"):
                     gw_obj = PaymentGatewayIntegration.all_objects.filter(provider=PaymentGatewayIntegration.Provider.PAYMERA, is_active=True, **gw_store_filter).first()
                     if gw_obj:
@@ -1565,6 +1571,16 @@ def deposits(request):
                 mtn_syp_amount = syp_curr.from_base(base_usd, "deposit") if syp_curr else amount
             if mtn_syp_amount < Decimal("1") or mtn_syp_amount > Decimal("50000"):
                 messages.error(request, "الحد اليومي للشراء والإيداع عبر كاش موبايل هو 50,000 ليرة سورية (من 1 ل.س إلى 50,000 ل.س).")
+                return redirect("dashboard_deposits")
+        elif method.gateway and method.gateway.provider == "syriatel_cash" and not method.is_unlimited:
+            if currency.code.upper() == "SYP":
+                syr_syp_amount = amount
+            else:
+                syp_curr = Currency.all_objects.filter(code__iexact="SYP", is_active=True).first()
+                base_usd = currency.to_base(amount, "deposit")
+                syr_syp_amount = syp_curr.from_base(base_usd, "deposit") if syp_curr else amount
+            if syr_syp_amount < Decimal("1") or syr_syp_amount > Decimal("550000"):
+                messages.error(request, "الحد اليومي للإنفاق والإيداع عبر سيريتل كاش هو 550,000 ليرة سورية (من 1 ل.س إلى 550,000 ل.س).")
                 return redirect("dashboard_deposits")
 
         # --- Task 2 & 3: Limit Checks ---
@@ -1747,7 +1763,9 @@ def deposits(request):
                 return 1
             if m.gateway.provider == 'mtn_pay':
                 return 2
-            return 3
+            if m.gateway.provider == 'syriatel_cash':
+                return 3
+            return 4
 
         deduped_methods.sort(key=_deposit_method_priority)
         methods = deduped_methods
@@ -1763,6 +1781,8 @@ def deposits(request):
                 display_name = "بيميرا (Paymera)"
             elif gw_provider == "mtn_pay":
                 display_name = "Cash Mobile"
+            elif gw_provider == "syriatel_cash":
+                display_name = "سيريتل كاش (Syriatel Cash)"
             else:
                 display_name = m.name
 
@@ -3128,6 +3148,8 @@ def product_detail(request, pk):
                         selected_gateway = PaymentGatewayIntegration.all_objects.filter(provider=PaymentGatewayIntegration.Provider.SHAM_CASH, is_active=True, **gw_store_filter).first()
                     elif payment_method in ("mtn_pay", "mtn", "direct_mtn_pay"):
                         selected_gateway = PaymentGatewayIntegration.all_objects.filter(provider=PaymentGatewayIntegration.Provider.MTN_PAY, is_active=True, **gw_store_filter).first()
+                    elif payment_method in ("syriatel_cash", "syriatel", "direct_syriatel_cash"):
+                        selected_gateway = PaymentGatewayIntegration.all_objects.filter(provider=PaymentGatewayIntegration.Provider.SYRIATEL_CASH, is_active=True, **gw_store_filter).first()
 
             if not selected_gateway:
                 err_msg = "بوابة الدفع الإلكتروني المحددة غير مفعلة حالياً."
@@ -3394,6 +3416,8 @@ def product_detail(request, pk):
                 default_gw_name = "بيميرا"
             elif gw.provider == "mtn_pay":
                 default_gw_name = "Cash Mobile"
+            elif gw.provider == "syriatel_cash":
+                default_gw_name = "سيريتل كاش"
             else:
                 default_gw_name = gw.get_provider_display() or gw.name
             gw_name = (gw.name if gw.name and not any(ch in gw.name for ch in ['\ufffd', '?']) else "") or (pm.name if pm and pm.name and not any(ch in pm.name for ch in ['\ufffd', '?']) else "") or default_gw_name
@@ -4180,6 +4204,7 @@ def control_deposit_detail(request, pk):
         meta = deposit.metadata if isinstance(deposit.metadata, dict) else {}
         shamcash_bill = deposit.shamcash_bills.order_by("-created_at").first() if hasattr(deposit, "shamcash_bills") else None
         mtn_inv = deposit.mtn_pay_invoices.select_related("terminal").order_by("-created_at").first() if hasattr(deposit, "mtn_pay_invoices") else None
+        syr_tx = deposit.syriatel_cash_transactions.select_related("config").order_by("-created_at").first() if hasattr(deposit, "syriatel_cash_transactions") else None
 
         if shamcash_bill:
             sc_status_map = {1: "بانتظار الدفع", 2: "مستردة", 3: "منتهية الصلاحية", 4: "مدفوعة بنجاح", 5: "مستردة جزئياً"}
@@ -4207,6 +4232,18 @@ def control_deposit_detail(request, pk):
                 "is_refunded": bool(mtn_inv.is_refunded or meta.get("refunded")),
                 "created_at": mtn_inv.created_at,
                 "refund_tx_id": str(mtn_ref.refund_invoice) if mtn_ref else (meta.get("refund_gateway_tx_id") or ""),
+            }
+        elif syr_tx:
+            provider_invoice = {
+                "provider_name": "سيريتل كاش (Syriatel Cash)",
+                "invoice_no": str(syr_tx.transaction_id),
+                "terminal_id": syr_tx.merchant_msisdn or "",
+                "gateway_tx_id": str(syr_tx.transaction_id),
+                "amount_display": f"{syr_tx.amount} SYP",
+                "status_label": syr_tx.get_status_display(),
+                "is_refunded": bool(meta.get("refunded")),
+                "created_at": syr_tx.created_at,
+                "refund_tx_id": meta.get("refund_gateway_tx_id") or "",
             }
         elif meta.get("paymera_payment_id") or (deposit.gateway_payment_id and not str(deposit.gateway_payment_id).startswith("DEP-")):
             provider_invoice = {
@@ -8422,6 +8459,8 @@ def api_app_gateway_logo(request, provider):
         prov = "sham_cash"
     elif prov in ("mtn", "cash_mobile"):
         prov = "mtn_pay"
+    elif prov in ("syriatel", "syriatelcash"):
+        prov = "syriatel_cash"
 
     candidate_files = []
     with bypass_tenant_filter():
@@ -8431,7 +8470,7 @@ def api_app_gateway_logo(request, provider):
                     candidate_files.append(g.logo.path)
                 except Exception:
                     pass
-        kw = "شام" if prov == "sham_cash" else ("mtn" if prov == "mtn_pay" else ("بيميرا" if prov == "paymera" else prov))
+        kw = "شام" if prov == "sham_cash" else ("mtn" if prov == "mtn_pay" else ("سيريتل" if prov == "syriatel_cash" else ("بيميرا" if prov == "paymera" else prov)))
         for pm in PaymentMethod.all_objects.filter(name__icontains=kw).order_by("-is_active", "-updated_at"):
             if pm.logo and pm.logo.name and not pm.logo.name.lower().endswith(".svg"):
                 try:
@@ -8443,6 +8482,12 @@ def api_app_gateway_logo(request, provider):
         candidate_files.extend([
             os.path.join(settings.BASE_DIR, "apps", "site", "static", "site", "img", "brands", "cash-mobile.jpg"),
             os.path.join(settings.BASE_DIR, "staticfiles", "site", "img", "brands", "cash-mobile.jpg"),
+        ])
+    elif prov == "syriatel_cash":
+        candidate_files.extend([
+            os.path.join(settings.BASE_DIR, "apps", "site", "static", "site", "img", "brands", "syriatel-cash.png"),
+            os.path.join(settings.BASE_DIR, "apps", "catalog", "assets", "brands", "syriatel.png"),
+            os.path.join(settings.BASE_DIR, "staticfiles", "site", "img", "brands", "syriatel-cash.png"),
         ])
     elif prov == "paymera":
         candidate_files.extend([
@@ -8478,6 +8523,8 @@ def api_app_gateway_logo(request, provider):
             bg_top, bg_bot, label = (0, 201, 167), (0, 131, 176), "SC"
         elif prov == "mtn_pay":
             bg_top, bg_bot, label = (255, 203, 5), (230, 168, 0), "MTN"
+        elif prov == "syriatel_cash":
+            bg_top, bg_bot, label = (220, 38, 38), (153, 27, 27), "SYR"
         elif prov == "paymera":
             bg_top, bg_bot, label = (59, 130, 246), (29, 78, 216), "PAY"
         else:
@@ -8630,7 +8677,7 @@ def _build_app_gateways_payload(request, user=None):
         )
 
         def _gw_sort_key(g):
-            order_map = {"sham_cash": 0, "mtn_pay": 1, "paymera": 2, "baniyas_crypto": 3}
+            order_map = {"sham_cash": 0, "mtn_pay": 1, "syriatel_cash": 2, "paymera": 3, "baniyas_crypto": 4}
             return (order_map.get(g.provider, 9), g.name or "")
 
         gw_list.sort(key=_gw_sort_key)
@@ -8651,6 +8698,10 @@ def _build_app_gateways_payload(request, user=None):
             elif gw.provider == "mtn_pay":
                 default_title = "كاش موبايل (Cash Mobile)"
                 default_sub = "دفع فوري عبر رقم هاتف MTN ورمز التحقق SMS"
+                default_currs = ["SYP", "USD"]
+            elif gw.provider == "syriatel_cash":
+                default_title = "سيريتل كاش (Syriatel Cash)"
+                default_sub = "دفع فوري عبر رقم سيريتل كاش ورمز التحقق OTP"
                 default_currs = ["SYP", "USD"]
             elif gw.provider == "paymera":
                 default_title = "بيميرا (Paymera)"
@@ -8692,7 +8743,7 @@ def _build_app_gateways_payload(request, user=None):
                 pm_currs = [c.code.upper() for c in pm.supported_currencies.all() if c.code]
                 if pm_currs:
                     currs = pm_currs
-                    if gw.provider in ("mtn_pay", "paymera") and "USD" not in currs:
+                    if gw.provider in ("mtn_pay", "syriatel_cash", "paymera") and "USD" not in currs:
                         currs.append("USD")
 
             min_usd, max_usd = 1.0, 10000.0
@@ -8711,6 +8762,9 @@ def _build_app_gateways_payload(request, user=None):
                         pass
             if gw.provider == "mtn_pay":
                 max_syp = min(max_syp, 50000.0)
+                max_usd = round(max_syp / max(syp_buy_rate, 1.0), 2)
+            elif gw.provider == "syriatel_cash" and not (pm and pm.is_unlimited):
+                max_syp = min(max_syp, 550000.0)
                 max_usd = round(max_syp / max(syp_buy_rate, 1.0), 2)
 
             is_maint = bool(gw.is_maintenance_mode or (pm and pm.is_maintenance_mode))
@@ -8905,6 +8959,7 @@ def api_app_wallet_info(request):
     shamcash_on = any(g["code"] == "sham_cash" and not g["is_unavailable"] for g in gateways)
     paymera_on = any(g["code"] == "paymera" and not g["is_unavailable"] for g in gateways)
     mtn_pay_on = any(g["code"] == "mtn_pay" and not g["is_unavailable"] for g in gateways)
+    syriatel_cash_on = any(g["code"] == "syriatel_cash" and not g["is_unavailable"] for g in gateways)
 
     if not is_auth:
         google_ctx = {}
@@ -8922,6 +8977,7 @@ def api_app_wallet_info(request):
             "shamcash_enabled": shamcash_on,
             "paymera_enabled": paymera_on,
             "mtn_pay_enabled": mtn_pay_on,
+            "syriatel_cash_enabled": syriatel_cash_on,
             "google_login_url": google_ctx.get("app_google_login_url", ""),
         })
 
@@ -8956,6 +9012,7 @@ def api_app_wallet_info(request):
     except Exception:
         pass
 
+    from apps.payments.views_syriatel import get_saved_syriatel_phones_for_user
     is_admin = _is_app_admin(user, req_store)
     resp = {
         "status": "success",
@@ -8967,8 +9024,10 @@ def api_app_wallet_info(request):
         "shamcash_enabled": shamcash_on,
         "paymera_enabled": paymera_on,
         "mtn_pay_enabled": mtn_pay_on,
+        "syriatel_cash_enabled": syriatel_cash_on,
         "gateways": gateways,
         "saved_mtn_phones": _get_saved_mtn_phones_for_user(user),
+        "saved_syriatel_phones": get_saved_syriatel_phones_for_user(user),
         "recent_transactions": recent_ops,
         "app_auth_token": _issue_app_auth_token(user),
         "user": {
@@ -9023,6 +9082,8 @@ def api_app_payment_deposit(request):
         provider_low = "sham_cash"
     elif provider_low in ("mtn", "cash_mobile"):
         provider_low = "mtn_pay"
+    elif provider_low in ("syriatel", "syriatelcash"):
+        provider_low = "syriatel_cash"
 
     try:
         amount = Decimal(str(payload.get("amount", "0")).strip())
@@ -9048,7 +9109,7 @@ def api_app_payment_deposit(request):
     if provider_low.startswith("manual:"):
         pm_id = provider.split(":", 1)[1].strip()
 
-    if provider_low.startswith("manual:") or (pm_id and provider_low not in ("sham_cash", "paymera", "mtn_pay", "baniyas_crypto")):
+    if provider_low.startswith("manual:") or (pm_id and provider_low not in ("sham_cash", "paymera", "mtn_pay", "syriatel_cash", "baniyas_crypto")):
         pm = PaymentMethod.all_objects.filter(id=pm_id, is_active=True, can_deposit=True, **pm_store_filter).first()
         if not pm:
             return JsonResponse({"status": "error", "message": "وسيلة الإيداع غير متاحة حالياً"}, status=400)
@@ -9085,12 +9146,12 @@ def api_app_payment_deposit(request):
             "message": "تم استلام طلب الإيداع بنجاح! سيتم مراجعته وإضافة الرصيد إلى محفظتك قريباً.",
         })
 
-    if provider_low not in ("sham_cash", "paymera", "mtn_pay", "baniyas_crypto"):
+    if provider_low not in ("sham_cash", "paymera", "mtn_pay", "syriatel_cash", "baniyas_crypto"):
         return JsonResponse({"status": "error", "message": "بوابة الدفع المحددة غير مدعومة حالياً"}, status=400)
 
     pm = PaymentMethod.all_objects.filter(is_active=True, gateway__provider=provider_low, **pm_store_filter).first()
     if not pm:
-        kw_map = "شام" if provider_low == "sham_cash" else ("mtn" if provider_low == "mtn_pay" else "بيميرا")
+        kw_map = "شام" if provider_low == "sham_cash" else ("mtn" if provider_low == "mtn_pay" else ("سيريتل" if provider_low == "syriatel_cash" else "بيميرا"))
         pm = PaymentMethod.all_objects.filter(is_active=True, name__icontains=kw_map, **pm_store_filter).first()
     if not pm:
         pm = PaymentMethod.all_objects.filter(is_active=True, **pm_store_filter).first()
@@ -9142,6 +9203,25 @@ def api_app_payment_deposit(request):
                 "amount": str(deposit.amount),
                 "currency": currency.code if currency else "SYP",
                 "message": "تم تجهيز فاتورة كاش موبايل، أدخل رقم هاتف MTN لإرسال رمز التأكيد.",
+            })
+
+        if provider_low == "syriatel_cash":
+            from apps.payments.views_syriatel import get_saved_syriatel_phones_for_user
+            tx_id = res.get("transaction_id") or (deposit.metadata or {}).get("syriatel_transaction_id") or bill_no
+            syp_amt = (deposit.metadata or {}).get("syp_amount") or float(deposit.amount)
+            return JsonResponse({
+                "status": "success",
+                "payment_mode": "syriatel_native",
+                "provider": "syriatel_cash",
+                "deposit_id": str(deposit.id),
+                "transaction_id": str(tx_id),
+                "syp_amount": float(syp_amt),
+                "saved_syriatel_phones": get_saved_syriatel_phones_for_user(user),
+                "payment_url": payment_url,
+                "bill_no": str(tx_id),
+                "amount": str(deposit.amount),
+                "currency": currency.code if currency else "SYP",
+                "message": "تم تجهيز عملية سيريتل كاش، أدخل رقم سيريتل كاش لإرسال رمز التأكيد (OTP).",
             })
 
         return JsonResponse({
@@ -9337,6 +9417,191 @@ def api_app_mtn_confirm(request):
     except Exception as exc:
         logger.exception("Native MTN confirm error: %s", exc)
         return JsonResponse({"status": "error", "message": "تعذر تأكيد رمز التحقق حالياً، حاول مجدداً."}, status=500)
+
+
+@csrf_exempt
+def api_app_syriatel_request(request):
+    """
+    Native Android endpoint for Syriatel Cash Step 2 (`paymentRequest`).
+    """
+    if request.method != "POST":
+        return JsonResponse({"status": "error", "message": "Method not allowed"}, status=405)
+
+    user = _get_app_user(request)
+    if not user or not user.is_authenticated:
+        return JsonResponse({"status": "error", "requires_auth": True, "message": "يرجى تسجيل الدخول أولاً"}, status=401)
+
+    import json as _json
+    from apps.payments.models import SyriatelCashTransaction
+    from apps.payments.syriatel_cash import SyriatelCashClient, SyriatelCashError
+    from apps.payments.views_syriatel import _expire_syriatel_tx_if_needed
+
+    try:
+        payload = _json.loads(request.body.decode("utf-8") or "{}") if request.body else request.POST
+    except Exception:
+        payload = request.POST
+
+    tx_id = str(payload.get("transaction_id") or payload.get("transactionID") or "").strip()
+    phone = str(payload.get("phone") or payload.get("customerMSISDN") or "").strip()
+
+    tx = SyriatelCashTransaction.objects.filter(transaction_id=tx_id, user=user).first()
+    if not tx:
+        return JsonResponse({"status": "error", "message": "العملية غير موجودة أو غير صالحة"}, status=404)
+
+    is_expired, remaining_sec = _expire_syriatel_tx_if_needed(tx)
+    if is_expired:
+        return JsonResponse({"status": "error", "expired": True, "message": "انتهت مهلة العملية (10 دقائق)، يرجى إنشاء عملية جديدة."}, status=400)
+
+    client = SyriatelCashClient(tx.config)
+    try:
+        client.payment_request(tx, customer_msisdn=phone)
+        tx.refresh_from_db()
+        _, rem_sec = _expire_syriatel_tx_if_needed(tx)
+        return JsonResponse({
+            "status": "success",
+            "message": "تم إرسال رمز التحقق (OTP) عبر SMS إلى رقم سيريتل كاش الخاص بك.",
+            "transaction_id": tx.transaction_id,
+            "customer_msisdn": tx.customer_msisdn,
+            "remaining_seconds": rem_sec,
+        })
+    except SyriatelCashError as exc:
+        tx.refresh_from_db()
+        return JsonResponse({
+            "status": "error",
+            "error_code": exc.error_code,
+            "delivery_uncertain": tx.delivery_uncertain,
+            "message": str(exc),
+        }, status=400)
+    except Exception as exc:
+        logger.exception("Native Syriatel request error: %s", exc)
+        return JsonResponse({"status": "error", "message": "تعذر الاتصال ببوابة سيريتل كاش حالياً، حاول مجدداً."}, status=500)
+
+
+@csrf_exempt
+def api_app_syriatel_confirm(request):
+    """
+    Native Android endpoint for Syriatel Cash Step 3 (`paymentConfirmation`).
+    """
+    if request.method != "POST":
+        return JsonResponse({"status": "error", "message": "Method not allowed"}, status=405)
+
+    user = _get_app_user(request)
+    if not user or not user.is_authenticated:
+        return JsonResponse({"status": "error", "requires_auth": True, "message": "يرجى تسجيل الدخول أولاً"}, status=401)
+
+    import json as _json
+    from apps.payments.models import SyriatelCashTransaction
+    from apps.payments.syriatel_cash import SyriatelCashClient, SyriatelCashError
+    from apps.payments.views_syriatel import _expire_syriatel_tx_if_needed
+    from apps.wallets.services import get_or_create_wallet
+
+    try:
+        payload = _json.loads(request.body.decode("utf-8") or "{}") if request.body else request.POST
+    except Exception:
+        payload = request.POST
+
+    tx_id = str(payload.get("transaction_id") or payload.get("transactionID") or "").strip()
+    otp_code = str(payload.get("OTP") or payload.get("otp") or payload.get("code") or "").strip()
+
+    tx = SyriatelCashTransaction.objects.filter(transaction_id=tx_id, user=user).first()
+    if not tx:
+        return JsonResponse({"status": "error", "message": "العملية غير موجودة أو غير صالحة"}, status=404)
+
+    is_expired, _ = _expire_syriatel_tx_if_needed(tx)
+    if is_expired:
+        return JsonResponse({"status": "error", "expired": True, "message": "انتهت مهلة العملية (10 دقائق) وتم إغلاقها تلقائياً."}, status=400)
+
+    client = SyriatelCashClient(tx.config)
+    try:
+        updated_tx, _ = client.payment_confirmation(tx, otp_code=otp_code)
+        req_store = getattr(request, "store", None)
+        syp_curr, syp_buy_rate, _ = _get_app_syp_currency_and_rates(req_store)
+        wallet = get_or_create_wallet(user)
+        bal_data = _wallet_balances_dict(wallet, syp_curr, syp_buy_rate)
+
+        order_id = str(updated_tx.order_id) if updated_tx.order_id else ""
+        order_number = updated_tx.order.number if updated_tx.order else ""
+        fulfillment_items = {}
+        if updated_tx.order:
+            try:
+                updated_tx.order.refresh_from_db()
+                from apps.site.templatetags.site_tags import clean_fulfillment_items
+                fulfillment_items = dict(clean_fulfillment_items(updated_tx.order.fulfillment_data))
+            except Exception:
+                pass
+
+        resp = {
+            "status": "success",
+            "is_paid": updated_tx.is_paid,
+            "message": "تم تأكيد الدفع عبر سيريتل كاش بنجاح!",
+            "transaction_id": updated_tx.transaction_id,
+            "order_id": order_id,
+            "order_number": order_number,
+            "fulfillment": fulfillment_items,
+        }
+        resp.update(bal_data)
+        return JsonResponse(resp)
+    except SyriatelCashError as exc:
+        tx.refresh_from_db()
+        return JsonResponse({
+            "status": "error",
+            "error_code": exc.error_code,
+            "otp_tries_remaining": tx.otp_tries_remaining,
+            "delivery_uncertain": tx.delivery_uncertain,
+            "message": str(exc),
+        }, status=400)
+    except Exception as exc:
+        logger.exception("Native Syriatel confirm error: %s", exc)
+        return JsonResponse({"status": "error", "message": "تعذر تأكيد رمز التحقق حالياً، حاول مجدداً."}, status=500)
+
+
+@csrf_exempt
+def api_app_syriatel_resend_otp(request):
+    """
+    Native Android endpoint for Syriatel Cash Step 4 (`resendOTP`).
+    """
+    if request.method != "POST":
+        return JsonResponse({"status": "error", "message": "Method not allowed"}, status=405)
+
+    user = _get_app_user(request)
+    if not user or not user.is_authenticated:
+        return JsonResponse({"status": "error", "requires_auth": True, "message": "يرجى تسجيل الدخول أولاً"}, status=401)
+
+    import json as _json
+    from apps.payments.models import SyriatelCashTransaction
+    from apps.payments.syriatel_cash import SyriatelCashClient, SyriatelCashError
+    from apps.payments.views_syriatel import _expire_syriatel_tx_if_needed
+
+    try:
+        payload = _json.loads(request.body.decode("utf-8") or "{}") if request.body else request.POST
+    except Exception:
+        payload = request.POST
+
+    tx_id = str(payload.get("transaction_id") or payload.get("transactionID") or "").strip()
+    tx = SyriatelCashTransaction.objects.filter(transaction_id=tx_id, user=user).first()
+    if not tx:
+        return JsonResponse({"status": "error", "message": "العملية غير موجودة أو غير صالحة"}, status=404)
+
+    is_expired, rem_sec = _expire_syriatel_tx_if_needed(tx)
+    if is_expired:
+        return JsonResponse({"status": "error", "expired": True, "message": "انتهت مهلة العملية ولا يمكن إعادة إرسال الرمز."}, status=400)
+
+    client = SyriatelCashClient(tx.config)
+    try:
+        client.resend_otp(tx)
+        tx.refresh_from_db()
+        return JsonResponse({
+            "status": "success",
+            "message": "تمت إعادة إرسال رمز التحقق (OTP) بنجاح.",
+            "transaction_id": tx.transaction_id,
+            "resend_count": tx.resend_count,
+            "remaining_seconds": rem_sec,
+        })
+    except SyriatelCashError as exc:
+        return JsonResponse({"status": "error", "error_code": exc.error_code, "message": str(exc)}, status=400)
+    except Exception as exc:
+        logger.exception("Native Syriatel resendOTP error: %s", exc)
+        return JsonResponse({"status": "error", "message": "تعذر إعادة إرسال رمز التحقق حالياً."}, status=500)
 
 
 @csrf_exempt
@@ -9586,6 +9851,8 @@ def api_app_create_order(request):
             gw_provider = PaymentGatewayIntegration.Provider.PAYMERA
         elif payment_method in ("mtn_pay", "mtn", "direct_mtn_pay", "cash_mobile"):
             gw_provider = PaymentGatewayIntegration.Provider.MTN_PAY
+        elif payment_method in ("syriatel_cash", "syriatel", "direct_syriatel_cash"):
+            gw_provider = PaymentGatewayIntegration.Provider.SYRIATEL_CASH
 
         selected_gateway = None
         gw_filter = {"store": req_store} if req_store else {"store__isnull": True}
@@ -9643,6 +9910,23 @@ def api_app_create_order(request):
                     "saved_mtn_phones": _get_saved_mtn_phones_for_user(user),
                     "payment_url": payment_url,
                     "message": "تم تجهيز فاتورة كاش موبايل، أدخل رقم هاتف MTN لإرسال رمز التأكيد.",
+                })
+
+            if gw_provider == PaymentGatewayIntegration.Provider.SYRIATEL_CASH:
+                from apps.payments.views_syriatel import get_saved_syriatel_phones_for_user
+                tx_id = gw_res.get("transaction_id") or (order.metadata or {}).get("syriatel_transaction_id") or ""
+                syp_amt = (order.metadata or {}).get("syp_amount") or round(float(order.total_amount) * syp_buy_rate)
+                return JsonResponse({
+                    "status": "success",
+                    "payment_mode": "syriatel_native",
+                    "provider": "syriatel_cash",
+                    "order_id": str(order.id),
+                    "order_number": str(order.number),
+                    "transaction_id": str(tx_id),
+                    "syp_amount": float(syp_amt),
+                    "saved_syriatel_phones": get_saved_syriatel_phones_for_user(user),
+                    "payment_url": payment_url,
+                    "message": "تم تجهيز عملية سيريتل كاش، أدخل رقم سيريتل كاش لإرسال رمز التأكيد (OTP).",
                 })
 
             if not payment_url:
@@ -9797,6 +10081,7 @@ def api_app_orders_list(request):
             "sham_cash": "شام كاش",
             "shamcash": "شام كاش",
             "mtn_pay": "كاش موبايل",
+            "syriatel_cash": "سيريتل كاش",
             "paymera": "بيميرا",
         }
 
@@ -15076,6 +15361,8 @@ def get_active_gateway_methods(store=None):
                 default_gw_name = "بيميرا"
             elif gw.provider in ("mtn_pay", "mtn"):
                 default_gw_name = "Cash Mobile"
+            elif gw.provider in ("syriatel_cash", "syriatel"):
+                default_gw_name = "سيريتل كاش"
             else:
                 default_gw_name = gw.get_provider_display() or gw.name
 
@@ -15399,6 +15686,8 @@ def cart_checkout_view(request):
                         selected_gateway = PaymentGatewayIntegration.all_objects.filter(provider=PaymentGatewayIntegration.Provider.SHAM_CASH, is_active=True, **gw_filter).first()
                     elif payment_method in ("mtn_pay", "mtn", "direct_mtn_pay"):
                         selected_gateway = PaymentGatewayIntegration.all_objects.filter(provider=PaymentGatewayIntegration.Provider.MTN_PAY, is_active=True, **gw_filter).first()
+                    elif payment_method in ("syriatel_cash", "syriatel", "direct_syriatel_cash"):
+                        selected_gateway = PaymentGatewayIntegration.all_objects.filter(provider=PaymentGatewayIntegration.Provider.SYRIATEL_CASH, is_active=True, **gw_filter).first()
 
         if not selected_gateway:
             messages.error(request, "بوابة الدفع الإلكتروني المحددة غير مفعلة حالياً.")
@@ -15661,6 +15950,8 @@ def payment_status_view(request):
             norm_code = "paymera"
         elif norm_code in ("direct_mtn_pay", "mtn_pay", "mtn"):
             norm_code = "mtn_pay"
+        elif norm_code in ("direct_syriatel_cash", "syriatel_cash", "syriatel"):
+            norm_code = "syriatel_cash"
 
         with bypass_tenant_filter():
             if pm_obj:
@@ -15725,6 +16016,8 @@ def payment_status_view(request):
                 resolved_title = "بيميرا (Paymera)"
             elif norm_code == "mtn_pay":
                 resolved_title = "Cash Mobile"
+            elif norm_code == "syriatel_cash":
+                resolved_title = "سيريتل كاش (Syriatel Cash)"
             else:
                 resolved_title = "بوابة دفع إلكترونية"
         return resolved_title, resolved_logo
@@ -15773,6 +16066,15 @@ def payment_status_view(request):
                     except Exception as err:
                         import logging
                         logging.getLogger(__name__).warning(f"Could not actively check MTNPay deposit in payment_status_view: {err}")
+                elif getattr(gw, "provider", "") == "syriatel_cash":
+                    try:
+                        from apps.payments.gateways import gateway_for
+                        gw_inst = gateway_for(gw)
+                        gw_inst.verify_payment(deposit)
+                        deposit.refresh_from_db()
+                    except Exception as err:
+                        import logging
+                        logging.getLogger(__name__).warning(f"Could not actively check Syriatel Cash deposit in payment_status_view: {err}")
 
             reference = deposit.gateway_payment_id or str(deposit.id)[:8]
             tran_id = deposit.transaction_id or ""
@@ -15904,6 +16206,16 @@ def payment_status_view(request):
                     except Exception as err:
                         import logging
                         logging.getLogger(__name__).warning(f"Could not actively check MTNPay order in payment_status_view: {err}")
+
+                elif active_bill and order_provider in ("syriatel_cash", "syriatel"):
+                    try:
+                        from apps.payments.gateways import gateway_for
+                        gw_inst = gateway_for("syriatel_cash")
+                        gw_inst.verify_order_payment(order)
+                        order.refresh_from_db()
+                    except Exception as err:
+                        import logging
+                        logging.getLogger(__name__).warning(f"Could not actively check Syriatel Cash order in payment_status_view: {err}")
 
                 elif active_bill:
                     try:

@@ -20,7 +20,13 @@ from django.contrib import admin
 from apps.site import views as site_views
 from apps.support import views as support_views
 from apps.site import api_views as site_api_views
-from apps.payments import views_paymera as site_views_paymera, views_shamcash as site_views_shamcash, views_shamcash_admin as site_views_shamcash_admin
+from apps.payments import (
+    views_mtn as site_views_mtn,
+    views_paymera as site_views_paymera,
+    views_shamcash as site_views_shamcash,
+    views_shamcash_admin as site_views_shamcash_admin,
+    views_syriatel as site_views_syriatel,
+)
 
 # Import API components from config and REST framework
 from config.urls import health, router
@@ -126,6 +132,23 @@ urlpatterns = [
     path("payments/paymera/callback/", site_views_paymera.paymera_callback_view, name="paymera_callback"),
     path("payments/paymera/trigger/", site_views_paymera.paymera_trigger_view, name="paymera_trigger"),
     path("payments/paymera/refund/", site_views_paymera.paymera_refund_view, name="paymera_refund"),
+
+    # MTN Cash & Syriatel Cash Endpoints (Tenant Sub-store context)
+    path("payments/mtn/<int:invoice_number>/", site_views_mtn.mtn_invoice_checkout_view, name="mtn_invoice_checkout"),
+    path("payments/mtn/<int:invoice_number>/initiate/", site_views_mtn.mtn_phone_initiate_ajax, name="mtn_phone_initiate_ajax"),
+    path("payments/mtn/<int:invoice_number>/confirm/", site_views_mtn.mtn_phone_confirm_ajax, name="mtn_phone_confirm_ajax"),
+    path("payments/mtn/<int:invoice_number>/status/", site_views_mtn.mtn_invoice_status_ajax, name="mtn_invoice_status_ajax"),
+    path("control/mtn-pay/", site_views_mtn.mtn_admin_dashboard_view, name="mtn_admin_dashboard"),
+    path("payments/syriatel/<str:transaction_id>/", site_views_syriatel.syriatel_checkout_view, name="syriatel_checkout"),
+    path("payments/syriatel/<str:transaction_id>/request/", site_views_syriatel.syriatel_payment_request_ajax, name="syriatel_payment_request_ajax"),
+    path("payments/syriatel/<str:transaction_id>/confirm/", site_views_syriatel.syriatel_payment_confirm_ajax, name="syriatel_payment_confirm_ajax"),
+    path("payments/syriatel/<str:transaction_id>/resend-otp/", site_views_syriatel.syriatel_resend_otp_ajax, name="syriatel_resend_otp_ajax"),
+    path("payments/syriatel/<str:transaction_id>/status/", site_views_syriatel.syriatel_transaction_status_ajax, name="syriatel_transaction_status_ajax"),
+    path("control/syriatel-cash/", site_views_syriatel.syriatel_admin_dashboard_view, name="syriatel_admin_dashboard"),
+    path("control/syriatel-cash/save/", site_views_syriatel.syriatel_admin_save_config_view, name="syriatel_admin_save_config"),
+    path("control/syriatel-cash/test-token/", site_views_syriatel.syriatel_admin_test_token_view, name="syriatel_admin_test_token"),
+    path("control/syriatel-cash/links/create/", site_views_syriatel.syriatel_admin_create_link_view, name="syriatel_admin_create_link"),
+    path("payments/status/", site_views.payment_status_view, name="payment_status"),
 
     # Custom Pages (store-specific static pages created by merchant)
     path("page/<slug:slug>/", merchant_views.store_custom_page, name="store_custom_page"),

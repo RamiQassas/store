@@ -246,18 +246,20 @@
                    style="border: 1.5px solid var(--rq-border); background: var(--rq-surface-card); border-radius: 12px; padding: 0.85rem 1rem; {% if gw.is_unavailable %}opacity: 0.58; cursor: not-allowed; pointer-events: none;{% else %}cursor: pointer;{% endif %} transition: all 0.2s ease;">
                 <div style="display: flex; align-items: center; justify-content: space-between;">
                   <div style="display: flex; align-items: center; gap: 0.55rem;">
-                    <div style="width: 32px; height: 32px; border-radius: 8px; background: {% if gw.code == 'mtn_pay' %}rgba(245, 158, 11, 0.14){% else %}rgba(100, 116, 139, 0.12){% endif %}; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+                    <div style="width: 32px; height: 32px; border-radius: 8px; background: {% if gw.code == 'mtn_pay' %}rgba(245, 158, 11, 0.14){% elif gw.code == 'syriatel_cash' %}rgba(220, 38, 38, 0.12){% else %}rgba(100, 116, 139, 0.12){% endif %}; display: flex; align-items: center; justify-content: center; overflow: hidden;">
                       {% if gw.logo %}
-                      <img src="{{ gw.logo }}" alt="{% if gw.code == 'mtn_pay' %}Cash Mobile{% else %}{{ gw.name }}{% endif %}" style="max-height: 24px; max-width: 24px; object-fit: contain; border-radius: 4px;">
+                      <img src="{{ gw.logo }}" alt="{% if gw.code == 'mtn_pay' %}Cash Mobile{% elif gw.code == 'syriatel_cash' %}Syriatel Cash{% else %}{{ gw.name }}{% endif %}" style="max-height: 24px; max-width: 24px; object-fit: contain; border-radius: 4px;">
                       {% elif gw.code == 'mtn_pay' %}
                       <img src="/static/site/img/brands/cash-mobile.jpg" alt="Cash Mobile" style="max-height: 26px; max-width: 26px; object-fit: contain; border-radius: 6px;">
+                      {% elif gw.code == 'syriatel_cash' %}
+                      <img src="/static/site/img/brands/syriatel-cash.png" alt="Syriatel Cash" style="max-height: 26px; max-width: 26px; object-fit: contain; border-radius: 6px;">
                       {% else %}
                       <i class="fas fa-credit-card" style="color: #64748b;"></i>
                       {% endif %}
                     </div>
                     <div>
-                      <span style="font-size: 0.88rem; font-weight: 900; color: var(--rq-navy); display: block;">{% if gw.code == 'mtn_pay' %}Cash Mobile{% else %}{{ gw.name }}{% endif %}</span>
-                      <span style="font-size: 0.73rem; color: var(--rq-text-muted);">{% if gw.code == 'mtn_pay' %}دفع إلكتروني فوري (MTN Cash){% else %}بوابة دفع إلكترونية{% endif %}</span>
+                      <span style="font-size: 0.88rem; font-weight: 900; color: var(--rq-navy); display: block;">{% if gw.code == 'mtn_pay' %}Cash Mobile{% elif gw.code == 'syriatel_cash' %}سيريتل كاش{% else %}{{ gw.name }}{% endif %}</span>
+                      <span style="font-size: 0.73rem; color: var(--rq-text-muted);">{% if gw.code == 'mtn_pay' %}دفع إلكتروني فوري (MTN Cash){% elif gw.code == 'syriatel_cash' %}دفع إلكتروني فوري (Syriatel Cash){% else %}بوابة دفع إلكترونية{% endif %}</span>
                     </div>
                   </div>
                   <span class="cart-pm-radio" style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--rq-border-strong); background: transparent; display: flex; align-items: center; justify-content: center;"></span>
@@ -393,6 +395,9 @@
     if (code === 'mtn_pay' && Math.round(cartTotalUsd * sypRate) > 50000) {
       return;
     }
+    if (code === 'syriatel_cash' && Math.round(cartTotalUsd * sypRate) > 550000) {
+      return;
+    }
     document.getElementById('selected-cart-payment-method').value = id;
     
     // Update active styles
@@ -407,12 +412,12 @@
       }
     });
 
-    el.style.borderColor = (code === 'sham_cash') ? '#0d9488' : (code === 'paymera' ? '#4f46e5' : (code === 'mtn_pay' ? '#f59e0b' : 'var(--rq-primary)'));
-    el.style.background = (code === 'sham_cash') ? 'rgba(13, 148, 136, 0.08)' : (code === 'paymera' ? 'rgba(79, 70, 229, 0.08)' : (code === 'mtn_pay' ? 'rgba(245, 158, 11, 0.08)' : 'var(--rq-primary-soft)'));
+    el.style.borderColor = (code === 'sham_cash') ? '#0d9488' : (code === 'paymera' ? '#4f46e5' : (code === 'mtn_pay' ? '#f59e0b' : (code === 'syriatel_cash' ? '#dc2626' : 'var(--rq-primary)')));
+    el.style.background = (code === 'sham_cash') ? 'rgba(13, 148, 136, 0.08)' : (code === 'paymera' ? 'rgba(79, 70, 229, 0.08)' : (code === 'mtn_pay' ? 'rgba(245, 158, 11, 0.08)' : (code === 'syriatel_cash' ? 'rgba(220, 38, 38, 0.08)' : 'var(--rq-primary-soft)')));
     
     var activeRing = el.querySelector('.cart-pm-radio');
     if (activeRing) {
-      var activeColor = (code === 'sham_cash') ? '#0d9488' : (code === 'paymera' ? '#4f46e5' : (code === 'mtn_pay' ? '#f59e0b' : 'var(--rq-primary)'));
+      var activeColor = (code === 'sham_cash') ? '#0d9488' : (code === 'paymera' ? '#4f46e5' : (code === 'mtn_pay' ? '#f59e0b' : (code === 'syriatel_cash' ? '#dc2626' : 'var(--rq-primary)')));
       activeRing.style.borderColor = activeColor;
       activeRing.style.background = activeColor;
       activeRing.innerHTML = '<span style="width: 6px; height: 6px; border-radius: 50%; background: #ffffff;"></span>';
@@ -435,6 +440,10 @@
       if (scBox) scBox.style.display = 'none';
       if (btnText) btnText.textContent = 'المتابعة للدفع عبر Cash Mobile';
       if (submitBtn) submitBtn.style.background = 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)';
+    } else if (code === 'syriatel_cash') {
+      if (scBox) scBox.style.display = 'none';
+      if (btnText) btnText.textContent = 'المتابعة للدفع عبر سيريتل كاش';
+      if (submitBtn) submitBtn.style.background = 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)';
     } else if (code === 'wallet') {
       if (scBox) scBox.style.display = 'none';
       if (btnText) btnText.textContent = 'تأكيد وشراء من المحفظة';

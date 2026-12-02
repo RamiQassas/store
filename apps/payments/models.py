@@ -207,6 +207,11 @@ class PaymentMethod(TimeStampedModel):
                 min_val = max(min_val, Decimal("1.00"))
                 if not self.is_unlimited:
                     max_val = min(max_val, Decimal("50000.00"))
+            # For Syriatel Cash in SYP, enforce Syriatel's 550,000 SYP daily expenditure cap (Error -17) unless method is unlimited
+            elif gw_provider == "syriatel_cash" and str(currency.code).upper() == "SYP":
+                min_val = max(min_val, Decimal("1.00"))
+                if not self.is_unlimited:
+                    max_val = min(max_val, Decimal("550000.00"))
         else:
             min_val = min_usd
             max_val = effective_max_usd
@@ -424,6 +429,7 @@ class PaymentGatewayIntegration(TimeStampedModel):
         PAYMERA = "paymera", "Paymera (بيميرا)"
         SHAM_CASH = "sham_cash", "شام كاش (ShamCash)"
         MTN_PAY = "mtn_pay", "Cash Mobile (MTN كاش موبايل)"
+        SYRIATEL_CASH = "syriatel_cash", "سيريتل كاش (Syriatel Cash)"
         BANIYAS_CRYPTO = "baniyas_crypto", "Baniyas Crypto"
         CUSTOM = "custom", "Custom API"
 
@@ -510,7 +516,7 @@ class PaymentGatewayIntegration(TimeStampedModel):
                 for other_gw in PaymentGatewayIntegration.all_objects.filter(provider=self.provider).exclude(pk=self.pk):
                     if other_gw.logo and other_gw.logo.name and "shamcash.svg" not in other_gw.logo.name:
                         return other_gw.logo.url
-                q_kw = "شام" if self.provider == "sham_cash" else ("بيميرا" if self.provider == "paymera" else ("mtn" if self.provider == "mtn_pay" else self.provider))
+                q_kw = "شام" if self.provider == "sham_cash" else ("بيميرا" if self.provider == "paymera" else ("mtn" if self.provider == "mtn_pay" else ("سيريتل" if self.provider == "syriatel_cash" else self.provider)))
                 for pm in PaymentMethod.all_objects.filter(name__icontains=q_kw):
                     if pm.logo and pm.logo.name and "shamcash.svg" not in pm.logo.name:
                         return pm.logo.url
@@ -525,6 +531,8 @@ class PaymentGatewayIntegration(TimeStampedModel):
             return "/media/payment-methods/logos/paymera.png"
         if self.provider == "mtn_pay" or "mtn" in (self.name or "").lower() or "cash mobile" in (self.name or "").lower() or "كاش موبايل" in (self.name or ""):
             return "/static/site/img/brands/cash-mobile.jpg"
+        if self.provider == "syriatel_cash" or "syriatel" in (self.name or "").lower() or "سيريتل" in (self.name or "") or "سيرتيل" in (self.name or ""):
+            return "/static/site/img/brands/syriatel-cash.png"
         return None
 
     class Meta:
@@ -554,6 +562,10 @@ class PaymentGatewayIntegration(TimeStampedModel):
             target_name = "Cash Mobile (كاش موبايل)"
             method_type = "بوابة دفع إلكترونية"
             description = "دفع وشحن فوري مباشر عبر بوابة Cash Mobile (MTN)"
+        elif self.provider == self.Provider.SYRIATEL_CASH or "syriatel" in (self.name or "").lower() or "سيريتل" in (self.name or "") or "سيرتيل" in (self.name or ""):
+            target_name = "سيريتل كاش (Syriatel Cash)"
+            method_type = "بوابة دفع إلكترونية"
+            description = "دفع وشحن فوري مباشر عبر بوابة سيريتل كاش (Syriatel Cash)"
         elif self.provider == self.Provider.BANIYAS_CRYPTO:
             target_name = "Baniyas Crypto"
             method_type = "بوابة عملات رقمية"
@@ -679,6 +691,48 @@ class PaymentGatewayIntegration(TimeStampedModel):
             except Exception:
                 pass
 
+        elif self.provider == self.Provider.SYRIATEL_CASH or "syriatel" in (self.name or "").lower() or "سيريتل" in (self.name or "") or "سيرتيل" in (self.name or ""):
+            try:
+                import os
+                m_msisdn = (self.terminal_id or os.environ.get("SYRIATEL_CASH_MERCHANT_MSISDN") or "").strip()
+                b_url = (self.base_url or os.environ.get("SYRIATEL_CASH_BASE_URL") or "https://merchants.syriatel.sy/api").strip()
+                u_name = (self.api_key or os.environ.get("SYRIATEL_CASH_USERNAME") or "").strip()
+                pwd = (self.api_secret or os.environ.get("SYRIATEL_CASH_PASSWORD") or "").strip()
+
+                cfg = (
+                    (SyriatelCashConfig.objects.filter(merchant_msisdn=m_msisdn, store=self.store).first() if m_msisdn else None)
+                    or SyriatelCashConfig.objects.filter(store=self.store).first()
+                )
+                if not cfg:
+                    SyriatelCashConfig.objects.create(
+                        store=self.store,
+                        merchant_msisdn=m_msisdn,
+                        username=u_name,
+                        password=pwd,
+                        base_url=b_url,
+                        is_active=self.is_active,
+                        extra_settings=self.settings if isinstance(self.settings, dict) else {},
+                    )
+                else:
+                    if m_msisdn:
+                        cfg.merchant_msisdn = m_msisdn
+                    if u_name:
+                        cfg.username = u_name
+                    if pwd and pwd != cfg.password:
+                        cfg.password = pwd
+                        cfg.cached_token = ""
+                        cfg.token_expires_at = None
+                    if b_url:
+                        cfg.base_url = b_url
+                    cfg.is_active = self.is_active
+                    if isinstance(self.settings, dict) and self.settings:
+                        merged = dict(cfg.extra_settings or {})
+                        merged.update(self.settings)
+                        cfg.extra_settings = merged
+                    cfg.save()
+            except Exception:
+                pass
+
         return pm
 
     @classmethod
@@ -761,6 +815,8 @@ class DepositRequest(TimeStampedModel):
             "shamcash_refund_timestamp", "shamcash_raw_res", "shamcash_payment_url",
             "mtn_invoice_number", "mtn_refund_invoice", "mtn_status_data", "mtn_terminal_id",
             "mtn_phone", "mtn_initiated_at", "mtn_confirmed_at", "mtn_raw_res",
+            "syriatel_transaction_id", "syriatel_url", "syriatel_status_data", "syriatel_verified_at",
+            "syriatel_customer_msisdn", "syriatel_merchant_msisdn", "syp_amount",
             "refund_requested", "refund_status", "refund_reason", "refund_held",
             "refund_held_amount", "refund_requested_at", "refund_approved_at",
             "refund_approved_by", "refund_rejected_at", "refund_rejected_by",
@@ -1537,3 +1593,212 @@ class MTNPayApiLog(TimeStampedModel):
         ordering = ["-created_at"]
         verbose_name = "سجل تدقيق MTN Payment API"
         verbose_name_plural = "سجلات تدقيق MTN Payment API"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# SYRIATEL CASH E-PAYMENT API MODELS (getToken, paymentRequest, paymentConfirmation, resendOTP)
+# ══════════════════════════════════════════════════════════════════════════════
+
+class SyriatelCashConfig(TimeStampedModel):
+    """
+    Merchant configuration and 15-minute cached token storage for Syriatel Cash E-Payment APIs.
+    Per Syriatel E_Payment APIs Documentation (Page 2):
+    - Token is valid for 15 minutes since generation time and MUST be reused across requests while valid.
+    - Calling getToken again expires the old token immediately even if its validity period has not passed.
+    """
+    store = models.ForeignKey(
+        "stores.Store",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="syriatel_cash_configs",
+        verbose_name="المتجر",
+    )
+    merchant_msisdn = models.CharField(
+        max_length=32,
+        blank=True,
+        db_index=True,
+        verbose_name="رقم حساب التاجر (merchantMSISDN)",
+    )
+    username = models.CharField(max_length=128, blank=True, verbose_name="اسم مستخدم التاجر (username)")
+    password = models.CharField(max_length=255, blank=True, verbose_name="كلمة مرور التاجر (password)")
+    base_url = models.URLField(
+        max_length=500,
+        default="https://merchants.syriatel.sy/api",
+        verbose_name="رابط واجهة سيريتل كاش (Base URL)",
+    )
+    is_active = models.BooleanField(default=True, db_index=True, verbose_name="نشط")
+
+    # 15-minute reusable token state
+    cached_token = models.TextField(blank=True, verbose_name="رمز الجلسة الحالي (Token)")
+    token_generated_at = models.DateTimeField(null=True, blank=True, verbose_name="وقت توليد الرمز")
+    token_expires_at = models.DateTimeField(null=True, blank=True, verbose_name="وقت انتهاء صلاحية الرمز (15 دقيقة)")
+
+    extra_settings = models.JSONField(default=dict, blank=True, verbose_name="إعدادات إضافية")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "إعداد بوابة سيريتل كاش"
+        verbose_name_plural = "إعدادات بوابة سيريتل كاش"
+
+    def __str__(self):
+        return f"Syriatel Cash ({self.merchant_msisdn or 'Unconfigured'})"
+
+    @property
+    def has_valid_token(self) -> bool:
+        if not self.cached_token or not self.token_expires_at:
+            return False
+        # Reuse token while safely within its 15-minute validity window (30s buffer)
+        return timezone.now() + timezone.timedelta(seconds=30) < self.token_expires_at
+
+    @property
+    def token_remaining_seconds(self) -> int:
+        if not self.cached_token or not self.token_expires_at:
+            return 0
+        rem = int((self.token_expires_at - timezone.now()).total_seconds())
+        return max(0, rem)
+
+
+class SyriatelCashTransaction(TimeStampedModel):
+    """
+    Represents a single Syriatel Cash payment transaction (`transactionID`) and tracks:
+    - Step 2: `paymentRequest` (customerMSISDN, merchantMSISDN, amount, transactionID, token)
+    - Step 3: `paymentConfirmation` (OTP, merchantMSISDN, transactionID, token)
+    - Step 4: `resendOTP` (merchantMSISDN, transactionID, token)
+    - Connection-drop retry state (Page 5 Note: retry with SAME transactionID and SAME parameters
+      once every 2 minutes within the 10-minute OTP validity period from first sent paymentRequest).
+    """
+    class Status(models.TextChoices):
+        CREATED = "created", "بانتظار إدخال رقم سيريتل كاش"
+        OTP_SENT = "otp_sent", "تم إرسال رمز التحقق (OTP)"
+        PAID = "paid", "مدفوعة ومؤكدة بنجاح"
+        EXPIRED = "expired", "منتهية الصلاحية"
+        FAILED = "failed", "فشلت العملية"
+        CANCELLED = "cancelled", "ملغاة"
+
+    config = models.ForeignKey(
+        SyriatelCashConfig,
+        on_delete=models.CASCADE,
+        related_name="transactions",
+        verbose_name="إعداد التاجر",
+    )
+    transaction_id = models.CharField(
+        max_length=64,
+        unique=True,
+        db_index=True,
+        verbose_name="معرف العملية الفريد (transactionID)",
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="syriatel_cash_transactions",
+        verbose_name="العميل",
+    )
+    order = models.ForeignKey(
+        "orders.Order",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="syriatel_cash_transactions",
+        verbose_name="الطلب المرتبط",
+    )
+    deposit = models.ForeignKey(
+        DepositRequest,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="syriatel_cash_transactions",
+        verbose_name="طلب الإيداع المرتبط",
+    )
+
+    merchant_msisdn = models.CharField(max_length=32, verbose_name="رقم التاجر (merchantMSISDN)")
+    customer_msisdn = models.CharField(max_length=32, blank=True, db_index=True, verbose_name="رقم العميل (customerMSISDN)")
+    amount = models.BigIntegerField(verbose_name="المبلغ بالليرة السورية (amount)")
+    currency_code = models.CharField(max_length=12, default="SYP", verbose_name="رمز العملة")
+    ttl_seconds = models.IntegerField(default=600, verbose_name="مدة صلاحية الرمز والعملية (ثانية)")
+
+    status = models.CharField(
+        max_length=24,
+        choices=Status.choices,
+        default=Status.CREATED,
+        db_index=True,
+        verbose_name="حالة العملية",
+    )
+    last_error_code = models.IntegerField(null=True, blank=True, verbose_name="آخر رمز نتيجة (errorCode)")
+    last_error_desc = models.TextField(blank=True, verbose_name="وصف النتيجة (errorDesc)")
+
+    # OTP tracking (3 distinct invalid OTPs -> -95 Exceed OTP tries; 10-min OTP validity)
+    otp_attempts = models.IntegerField(default=0, verbose_name="عدد محاولات إدخال OTP الخاطئة")
+    invalid_otp_hashes = models.JSONField(default=list, blank=True, verbose_name="بصمات رموز OTP الخاطئة المختلفة")
+    resend_count = models.IntegerField(default=0, verbose_name="عدد مرات إعادة إرسال OTP")
+    last_resend_at = models.DateTimeField(null=True, blank=True, verbose_name="آخر إعادة إرسال OTP")
+
+    first_request_sent_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="وقت إرسال أول طلب دفع (بداية مهلة 10 دقائق)",
+    )
+    otp_expires_at = models.DateTimeField(null=True, blank=True, verbose_name="وقت انتهاء صلاحية OTP (10 دقائق)")
+    confirmed_at = models.DateTimeField(null=True, blank=True, verbose_name="وقت تأكيد الدفع")
+
+    # Connection-drop auto-retry state (every 2 minutes within 10-minute OTP validity window)
+    delivery_uncertain = models.BooleanField(
+        default=False,
+        db_index=True,
+        verbose_name="انقطاع استجابة HTTP (بانتظار إعادة المحاولة كل دقيقتين)",
+    )
+    pending_retry_method = models.CharField(max_length=40, blank=True, verbose_name="العملية المعلقة لإعادة المحاولة")
+    pending_retry_params = models.JSONField(default=dict, blank=True, verbose_name="المعاملات المحفوظة لإعادة المحاولة")
+    retry_count = models.IntegerField(default=0, verbose_name="عدد محاولات الإعادة التلقائية")
+    last_retry_at = models.DateTimeField(null=True, blank=True, verbose_name="وقت آخر إعادة محاولة")
+    next_retry_at = models.DateTimeField(null=True, blank=True, db_index=True, verbose_name="موعد إعادة المحاولة القادمة")
+
+    needs_syriatel_refund_review = models.BooleanField(
+        default=False,
+        verbose_name="يتطلب مراجعة استرداد من طرف سيريتل (-103)",
+    )
+    raw_request_response = models.JSONField(default=dict, blank=True, verbose_name="استجابة paymentRequest")
+    raw_confirm_response = models.JSONField(default=dict, blank=True, verbose_name="استجابة paymentConfirmation")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "عملية دفع سيريتل كاش"
+        verbose_name_plural = "عمليات دفع سيريتل كاش"
+
+    def __str__(self):
+        return f"SyriatelCash #{self.transaction_id} - {self.amount} {self.currency_code} ({self.status})"
+
+    @property
+    def is_paid(self) -> bool:
+        return self.status == self.Status.PAID
+
+    @property
+    def otp_tries_remaining(self) -> int:
+        distinct_wrong = len(self.invalid_otp_hashes) if isinstance(self.invalid_otp_hashes, list) else self.otp_attempts
+        return max(0, 3 - max(distinct_wrong, self.otp_attempts))
+
+
+class SyriatelCashApiLog(TimeStampedModel):
+    """
+    Technical audit log for all outgoing POST JSON calls to Syriatel Cash APIs
+    (getToken, paymentRequest, paymentConfirmation, resendOTP).
+    """
+    method_name = models.CharField(max_length=64, db_index=True, verbose_name="اسم الواجهة (Method Name)")
+    transaction_id = models.CharField(max_length=64, blank=True, db_index=True, verbose_name="معرف العملية (transactionID)")
+    merchant_msisdn = models.CharField(max_length=32, blank=True, db_index=True, verbose_name="رقم التاجر")
+    request_payload_sanitized = models.JSONField(default=dict, blank=True, verbose_name="بيانات الطلب (محمية)")
+    response_status_code = models.IntegerField(default=0, verbose_name="رمز HTTP")
+    response_error_code = models.IntegerField(null=True, blank=True, db_index=True, verbose_name="رمز النتيجة (errorCode)")
+    response_error_desc = models.TextField(blank=True, verbose_name="وصف النتيجة (errorDesc)")
+    response_payload_sanitized = models.JSONField(default=dict, blank=True, verbose_name="بيانات الاستجابة (محمية)")
+    is_retry = models.BooleanField(default=False, verbose_name="إعادة محاولة تلقائية")
+    http_delivered = models.BooleanField(default=True, verbose_name="وصلت استجابة HTTP")
+    is_success = models.BooleanField(default=False, db_index=True, verbose_name="نجاح العملية (errorCode=0)")
+    duration_ms = models.IntegerField(default=0, verbose_name="زمن التنفيذ (ms)")
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "سجل تدقيق Syriatel Cash API"
+        verbose_name_plural = "سجلات تدقيق Syriatel Cash API"
