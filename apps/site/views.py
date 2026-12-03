@@ -8420,8 +8420,13 @@ def app_sso_exchange(request):
     from apps.common.tenant_utils import bypass_tenant_filter
 
     token = (request.GET.get("token") or "").strip()
+    wants_json = (
+        request.GET.get("format") == "json"
+        or request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or "RaqamiyatNativeAndroid" in (request.META.get("HTTP_USER_AGENT") or "")
+    )
     if not token:
-        if request.GET.get("format") == "json":
+        if wants_json:
             return JsonResponse({"status": "error", "message": "رمز المصادقة مفقود"}, status=400)
         return redirect("/auth/login/")
 
@@ -8436,7 +8441,7 @@ def app_sso_exchange(request):
             active_store = getattr(request, "store", None)
             request.session["session_scope"] = str(active_store.pk) if active_store else "main"
             request.session["last_activity"] = timezone.now().timestamp()
-            if request.GET.get("format") == "json":
+            if wants_json:
                 is_admin = _is_app_admin(user, active_store)
                 return JsonResponse({
                     "status": "success",
@@ -8452,7 +8457,7 @@ def app_sso_exchange(request):
             return redirect("/dashboard/")
     except Exception as exc:
         logger.warning("App SSO exchange failed: %s", exc)
-        if request.GET.get("format") == "json":
+        if wants_json:
             return JsonResponse({"status": "error", "message": "انتهت صلاحية جلسة المصادقة"}, status=400)
 
     return redirect("/auth/login/")

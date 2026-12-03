@@ -118,9 +118,7 @@ class RegisterForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        from django.conf import settings as django_settings
-        if not getattr(django_settings, "NAITS_HIDE_SENSITIVE_PAGES", False):
-            self.fields["phone"].required = True
+        self.fields["phone"].required = False
 
     def clean_email(self):
         from apps.common.tenant_utils import get_current_store, bypass_tenant_filter
@@ -136,14 +134,13 @@ class RegisterForm(forms.Form):
         return email
 
     def clean_phone(self):
-        from django.conf import settings as django_settings
         raw_phone = self.cleaned_data.get("phone", "").strip()
-        if not raw_phone and getattr(django_settings, "NAITS_HIDE_SENSITIVE_PAGES", False):
+        if not raw_phone:
             return ""
         arabic_digits = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
         phone = raw_phone.translate(arabic_digits).replace(" ", "").replace("-", "")
         if not phone:
-            raise forms.ValidationError("يرجى إدخال رقم الهاتف.")
+            return ""
         
         # Prevent non-numeric chars (except leading +)
         import re

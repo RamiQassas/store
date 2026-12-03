@@ -29,6 +29,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -930,6 +931,9 @@ private fun ChangePasswordDialog(
     var currentPw by remember { mutableStateOf("") }
     var newPw by remember { mutableStateOf("") }
     var confirmPw by remember { mutableStateOf("") }
+    var showCurrentPw by remember { mutableStateOf(false) }
+    var showNewPw by remember { mutableStateOf(false) }
+    var showConfirmPw by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = { viewModel.setChangePasswordDialog(false) },
@@ -941,21 +945,48 @@ private fun ChangePasswordDialog(
                     value = currentPw,
                     onValueChange = { currentPw = it },
                     label = { Text("كلمة المرور الحالية") },
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (showCurrentPw) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showCurrentPw = !showCurrentPw }) {
+                            Icon(
+                                imageVector = if (showCurrentPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = "إظهار أو إخفاء كلمة المرور",
+                                tint = RaqTextSecondary
+                            )
+                        }
+                    },
                     singleLine = true
                 )
                 OutlinedTextField(
                     value = newPw,
                     onValueChange = { newPw = it },
-                    label = { Text("كلمة المرور الجديدة (10 خانات فأكثر)") },
-                    visualTransformation = PasswordVisualTransformation(),
+                    label = { Text("كلمة المرور الجديدة (8 خانات فأكثر)") },
+                    visualTransformation = if (showNewPw) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showNewPw = !showNewPw }) {
+                            Icon(
+                                imageVector = if (showNewPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = "إظهار أو إخفاء كلمة المرور",
+                                tint = RaqTextSecondary
+                            )
+                        }
+                    },
                     singleLine = true
                 )
                 OutlinedTextField(
                     value = confirmPw,
                     onValueChange = { confirmPw = it },
                     label = { Text("تأكيد كلمة المرور الجديدة") },
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = if (showConfirmPw) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showConfirmPw = !showConfirmPw }) {
+                            Icon(
+                                imageVector = if (showConfirmPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = "إظهار أو إخفاء كلمة المرور",
+                                tint = RaqTextSecondary
+                            )
+                        }
+                    },
                     singleLine = true
                 )
             }
@@ -986,6 +1017,7 @@ fun AuthFullScreen(
     var mode by remember(uiState.authMode) { mutableStateOf(uiState.authMode) }
     var loginId by remember { mutableStateOf("") }
     var loginPw by remember { mutableStateOf("") }
+    var showLoginPw by remember { mutableStateOf(false) }
 
     var firstName by remember { mutableStateOf("") }
     var lastName by remember { mutableStateOf("") }
@@ -993,6 +1025,8 @@ fun AuthFullScreen(
     var regPhone by remember { mutableStateOf("") }
     var regPw by remember { mutableStateOf("") }
     var regConfirmPw by remember { mutableStateOf("") }
+    var showRegPw by remember { mutableStateOf(false) }
+    var showRegConfirmPw by remember { mutableStateOf(false) }
 
     var forgotEmail by remember { mutableStateOf("") }
     var otpCode by remember { mutableStateOf("") }
@@ -1105,7 +1139,16 @@ fun AuthFullScreen(
                             onValueChange = { loginPw = it },
                             label = { Text("كلمة المرور") },
                             leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = RaqGold) },
-                            visualTransformation = PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(onClick = { showLoginPw = !showLoginPw }) {
+                                    Icon(
+                                        imageVector = if (showLoginPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                        contentDescription = "إظهار أو إخفاء كلمة المرور",
+                                        tint = RaqTextSecondary
+                                    )
+                                }
+                            },
+                            visualTransformation = if (showLoginPw) VisualTransformation.None else PasswordVisualTransformation(),
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -1148,7 +1191,7 @@ fun AuthFullScreen(
                             OutlinedTextField(
                                 value = lastName,
                                 onValueChange = { lastName = it },
-                                label = { Text("الكنية *") },
+                                label = { Text("الكنية (اختياري)") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1f)
@@ -1166,7 +1209,7 @@ fun AuthFullScreen(
                         OutlinedTextField(
                             value = regPhone,
                             onValueChange = { regPhone = it },
-                            label = { Text("رقم الهاتف *") },
+                            label = { Text("رقم الهاتف (اختياري)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
@@ -1175,8 +1218,17 @@ fun AuthFullScreen(
                         OutlinedTextField(
                             value = regPw,
                             onValueChange = { regPw = it },
-                            label = { Text("كلمة المرور (10 خانات على الأقل) *") },
-                            visualTransformation = PasswordVisualTransformation(),
+                            label = { Text("كلمة المرور (8 خانات على الأقل) *") },
+                            trailingIcon = {
+                                IconButton(onClick = { showRegPw = !showRegPw }) {
+                                    Icon(
+                                        imageVector = if (showRegPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                        contentDescription = "إظهار أو إخفاء كلمة المرور",
+                                        tint = RaqTextSecondary
+                                    )
+                                }
+                            },
+                            visualTransformation = if (showRegPw) VisualTransformation.None else PasswordVisualTransformation(),
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
@@ -1185,7 +1237,16 @@ fun AuthFullScreen(
                             value = regConfirmPw,
                             onValueChange = { regConfirmPw = it },
                             label = { Text("تأكيد كلمة المرور *") },
-                            visualTransformation = PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(onClick = { showRegConfirmPw = !showRegConfirmPw }) {
+                                    Icon(
+                                        imageVector = if (showRegConfirmPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                        contentDescription = "إظهار أو إخفاء كلمة المرور",
+                                        tint = RaqTextSecondary
+                                    )
+                                }
+                            },
+                            visualTransformation = if (showRegConfirmPw) VisualTransformation.None else PasswordVisualTransformation(),
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()

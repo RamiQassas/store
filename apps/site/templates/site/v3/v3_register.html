@@ -43,10 +43,10 @@
 
     {% if not NAITS_HIDE_SENSITIVE_PAGES %}
     <div class="rq-form-group">
-      <label class="rq-label" for="id_phone">رقم الهاتف</label>
+      <label class="rq-label" for="id_phone">رقم الهاتف (اختياري)</label>
       <div class="rq-auth-input-wrap">
         <i class="fas fa-phone rq-auth-input-icon"></i>
-        <input type="tel" name="phone" id="id_phone" value="{{ form_data.phone|default:'' }}" class="rq-input" placeholder="+9639xxxxxxxx" dir="ltr" style="text-align: right;" required>
+        <input type="tel" name="phone" id="id_phone" value="{{ form_data.phone|default:'' }}" class="rq-input" placeholder="+9639xxxxxxxx" dir="ltr" style="text-align: right;">
       </div>
     </div>
     {% endif %}

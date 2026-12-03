@@ -1326,12 +1326,12 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         password: String,
         confirmPassword: String
     ) {
-        if (firstName.isBlank() || email.isBlank() || phone.isBlank() || password.isBlank()) {
-            showToast("يرجى تعبئة كافة الحقول المطلوبة لإنشاء الحساب.")
+        if (firstName.isBlank() || email.isBlank() || password.isBlank()) {
+            showToast("يرجى تعبئة الاسم الأول والبريد الإلكتروني وكلمة المرور.")
             return
         }
-        if (password.length < 10) {
-            showToast("كلمة المرور يجب أن تتكون من 10 خانات على الأقل لحماية حسابك.")
+        if (password.length < 8) {
+            showToast("كلمة المرور يجب أن تتكون من 8 خانات على الأقل لحماية حسابك.")
             return
         }
         if (password != confirmPassword) {
