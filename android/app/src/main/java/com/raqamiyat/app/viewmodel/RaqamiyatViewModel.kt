@@ -1435,7 +1435,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun launchGoogleLogin() {
         pendingGoogleSso = true
-        _effects.tryEmit(UiEffect.LaunchGoogleSso("${RaqamiyatApiService.BASE_URL}/auth/app-sso-handoff/"))
+        _effects.tryEmit(UiEffect.LaunchGoogleSso("${RaqamiyatApiService.BASE_URL}/auth/app-sso-handoff/?start=google"))
     }
 
     fun checkPendingGoogleSsoOnResume() {
@@ -1602,17 +1602,16 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                 val tokenParam = android.net.Uri.parse(rawUri).getQueryParameter("token")
                 if (!tokenParam.isNullOrBlank()) {
                     viewModelScope.launch {
-                        api.requestJson("/auth/app-sso-exchange/?token=$tokenParam")
-                        val sessRes = api.requestJson("/api/app/session/?token=$tokenParam")
-                        val persistentTok = sessRes.json.optString("app_auth_token")
-                        if (persistentTok.isNotBlank()) {
-                            storage.saveAuthToken(persistentTok)
-                        }
-                        if (sessRes.httpCode in 200..299 && sessRes.json.optBoolean("is_authenticated", false)) {
-                            onAuthenticatedSuccess("تم تسجيل الدخول عبر حساب Google بنجاح! ✨")
+                        val exchRes = api.requestJson("/auth/app-sso-exchange/?token=$tokenParam&format=json")
+                        val tok1 = exchRes.json.optString("app_auth_token")
+                        if (tok1.isNotBlank()) {
+                            storage.saveAuthToken(tok1)
                         } else {
-                            onAuthenticatedSuccess("تم تسجيل الدخول عبر حساب Google بنجاح! ✨")
+                            val sessRes = api.requestJson("/api/app/session/?token=$tokenParam")
+                            val tok2 = sessRes.json.optString("app_auth_token")
+                            if (tok2.isNotBlank()) storage.saveAuthToken(tok2)
                         }
+                        onAuthenticatedSuccess("تم تسجيل الدخول عبر حساب Google بنجاح! ✨")
                     }
                 } else {
                     onAuthenticatedSuccess("تم تسجيل الدخول بنجاح!")

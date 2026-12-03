@@ -474,14 +474,14 @@ def _bind_user_to_app_ticket(request, user, ticket):
         return False
 
 
-def _build_app_google_login_context(request, active_store=None):
+def _build_app_google_login_context(request, active_store=None, force_from_app=False):
     import uuid
     from django.core import signing
     from urllib.parse import urlencode
     from allauth.socialaccount.models import SocialApp
 
     ua = (request.META.get("HTTP_USER_AGENT") or "")
-    is_app_webview = ("RaqamiyatAndroid" in ua) or (request.GET.get("from_app") == "1")
+    is_app_webview = bool(force_from_app) or ("RaqamiyatAndroid" in ua) or (request.GET.get("from_app") == "1")
 
     tid = request.session.get("app_sso_tid")
     if not tid:
@@ -8351,15 +8351,32 @@ def google_oauth_callback_wrapper(request):
 
 def app_sso_handoff(request):
     """
-    Called right after Google OAuth login completes.
-    1. Binds the user session into the originating Android WebView ticket (if from_app=True).
-    2. Normal web browsers (Chrome/Safari/etc.) always redirect directly to `/`.
-    3. Only Chrome Custom Tabs opened from inside the Raqamiyat Android App return the app bounce page.
+    Entry & handoff endpoint for Android App Google Sign-In:
+    - If called with `?start=google` or without a `ticket` (fresh tap on "Sign in with Google" from the app),
+      ALWAYS redirects straight to Google's official OAuth account picker (`prompt=select_account`, `state=app_<ticket>`),
+      even if the phone's browser already has a logged-in website session!
+    - After Google finishes, `google_oauth_callback_wrapper` binds the session and bounces straight back to `raqamiyat://auth?token=...`.
     """
     from urllib.parse import quote
     from django.core import signing
 
     ticket = (request.GET.get("ticket") or "").strip()
+    start_mode = (request.GET.get("start") or "").strip().lower()
+
+    # Fresh Google Sign-In request from the Android App -> jump straight to Google Account Picker
+    if start_mode == "google" or not ticket:
+        try:
+            ctx = _build_app_google_login_context(
+                request,
+                active_store=getattr(request, "store", None),
+                force_from_app=True,
+            )
+            google_url = ctx.get("app_google_login_url")
+            if google_url:
+                return redirect(google_url)
+        except Exception as exc:
+            logger.warning("Failed to build direct Google OAuth URL in app_sso_handoff: %s", exc)
+
     from_app = False
     if ticket:
         try:
