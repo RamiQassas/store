@@ -550,9 +550,11 @@
             <a href="{% url 'control_withdrawals' %}" class="admin-nav-link {% if 'withdrawal' in request.path %}active{% endif %}">
                 <i class="fas fa-circle-arrow-up"></i> طلبات السحب
             </a>
+            {% if not NAITS_HIDE_SENSITIVE_PAGES %}
             <a href="{% url 'control_transfers' %}" class="admin-nav-link {% if 'transfer' in request.path %}active{% endif %}">
                 <i class="fas fa-exchange-alt"></i> التحويلات (P2P)
             </a>
+            {% endif %}
             <a href="{% url 'control_debts' %}" class="admin-nav-link {% if 'debts' in request.path %}active{% endif %}">
                 <i class="fas fa-hand-holding-dollar"></i> إدارة المديونيات
             </a>
@@ -562,12 +564,14 @@
             <a href="{% url 'payment_gateway_integrations_list' %}" class="admin-nav-link {% if 'payment-gateways' in request.path or 'mtn-pay' in request.path %}active{% endif %}">
                 <i class="fas fa-code-branch text-cyan"></i> بوابات دفع API
             </a>
+            {% if not NAITS_HIDE_SENSITIVE_PAGES %}
             <a href="{% url 'shamcash_dashboard' %}" class="admin-nav-link {% if 'shamcash' in request.path %}active{% endif %}" style="background: rgba(0, 201, 167, 0.08); border-right: 3px solid #00C9A7;">
                 <i class="fas fa-shield-alt" style="color: #00C9A7;"></i> إدارة شام كاش (ShamCash)
             </a>
             <a href="{% url 'control_recharge_cards' %}" class="admin-nav-link {% if 'recharge-card' in request.path %}active{% endif %}">
                 <i class="fas fa-gift"></i> بطاقات الشحن
             </a>
+            {% endif %}
 
             <div class="admin-nav-group"><span>التجارة والمحتوى</span></div>
             <a href="{% url 'control_orders_list' %}" class="admin-nav-link {% if 'order' in request.path %}active{% endif %}">
@@ -653,7 +657,7 @@
             {% endif %}
             {% endif %}
 
-            {% if not is_tenant %}
+            {% if not is_tenant and not NAITS_HIDE_SENSITIVE_PAGES %}
             {% if user.role == 'super_admin' or user.is_superuser or user.saas_role %}
             <div class="admin-nav-group"><span>إدارة الـ SaaS والمتاجر</span></div>
             <a href="{% url 'control_saas_dashboard' %}" class="admin-nav-link {% if 'control/saas' in request.path and 'stores' not in request.path and 'plans' not in request.path and 'payments' not in request.path and 'resources' not in request.path and 'roles' not in request.path and 'templates' not in request.path and 'audit-logs' not in request.path and 'settings' not in request.path %}active{% endif %}">
@@ -686,7 +690,7 @@
             {% endif %}
             {% endif %}
 
-            {% if is_tenant %}
+            {% if is_tenant and not NAITS_HIDE_SENSITIVE_PAGES %}
             <div class="admin-nav-group"><span>تخصيص وإعدادات المتجر</span></div>
             <a href="{% url 'merchant_settings' %}" class="admin-nav-link {% if 'merchant/settings' in request.path or 'domain-diagnostics' in request.path %}active{% endif %}">
                 <i class="fas fa-sliders-h"></i> إعدادات الهوية والربط

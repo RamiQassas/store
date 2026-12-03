@@ -16,7 +16,7 @@
             <i class="fas fa-user-plus ml-2"></i> إضافة حساب جديد
         </a>
         {% endif %}
-        {% if not is_tenant %}
+        {% if not is_tenant and not NAITS_HIDE_SENSITIVE_PAGES %}
             {% if all_stores %}
             <a href="?all_stores=0" class="btn btn-outline h-12 px-5 rounded-2xl font-bold border-cyan/30 bg-cyan/10 text-cyan hover:bg-cyan/20 text-xs">
                 <i class="fas fa-filter ml-2"></i> إظهار حسابات رقميات فقط

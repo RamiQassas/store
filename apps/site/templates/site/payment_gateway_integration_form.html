@@ -14,7 +14,7 @@
         <a href="{% url 'mtn_admin_dashboard' %}" class="btn btn-outline btn-sm" style="border-color: rgba(255,204,0,0.45); color: #ffcc00; font-weight: 800;">
             <i class="fas fa-mobile-screen-button ml-1"></i> لوحة تفعيل الطرفية والفواتير (MTNPay)
         </a>
-        {% elif gateway and gateway.provider == 'sham_cash' %}
+        {% elif gateway and gateway.provider == 'sham_cash' and not NAITS_HIDE_SENSITIVE_PAGES %}
         <a href="{% url 'shamcash_dashboard' %}" class="btn btn-outline btn-sm" style="border-color: rgba(0,201,167,0.4); color: #00C9A7; font-weight: 800;">
             <i class="fas fa-shield-alt ml-1"></i> لوحة إدارة شام كاش
         </a>

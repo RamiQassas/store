@@ -95,6 +95,13 @@ def common_context(request):
         pass
 
     naits_hide = getattr(settings, "NAITS_HIDE_SENSITIVE_PAGES", False)
+    if naits_hide and isinstance(features, dict):
+        features = dict(features)
+        features["feature_p2p_transfers"] = False
+        features["feature_recharge_cards"] = False
+        features["feature_sub_stores"] = False
+        features["feature_stores_directory"] = False
+        features["feature_kyc"] = False
     context = {
         "ALL_CURRENCIES": all_currencies,
         "available_currencies": all_currencies,

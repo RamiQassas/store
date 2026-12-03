@@ -44,16 +44,23 @@ class NAITSComplianceAndSecurityHeadersMiddleware:
 
     HIDDEN_PATH_PREFIXES = (
         "/control/compliance",
-        "/control/shamcash/compliance",
-        "/control/shamcash/create-auditor",
+        "/control/shamcash",
         "/shamcash/portal",
         "/control/settings/meta-pixel",
         "/control/marketing/meta-ads",
-        "/control/merchant/meta-ads",
-        "/control/merchant/meta-pixel",
+        "/control/merchant",
+        "/merchant",
         "/dashboard/verification",
         "/control/kyc",
         "/control/features",
+        "/dashboard/transfer",
+        "/control/transfers",
+        "/dashboard/wallet/recharge",
+        "/control/recharge-cards",
+        "/api/app/wallet/redeem-card",
+        "/stores",
+        "/control/stores",
+        "/control/saas",
     )
 
     NO_STORE_PATH_PREFIXES = (

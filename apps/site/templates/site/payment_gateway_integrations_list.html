@@ -67,7 +67,7 @@
                     </td>
                     <td class="p-4">
                         <div class="flex items-center justify-center gap-2 flex-wrap">
-                            {% if gateway.provider == 'sham_cash' %}
+                            {% if gateway.provider == 'sham_cash' and not NAITS_HIDE_SENSITIVE_PAGES %}
                             <a href="{% url 'shamcash_dashboard' %}" class="btn btn-outline btn-sm text-[10px]" style="border-color: rgba(0,201,167,0.4); color: #00C9A7; font-weight: 800;">
                                 <i class="fas fa-shield-alt ml-1"></i> إدارة البوابة
                             </a>

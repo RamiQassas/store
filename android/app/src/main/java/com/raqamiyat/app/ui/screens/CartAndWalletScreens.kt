@@ -785,40 +785,43 @@ fun WalletAndGatewaysScreen(
                 }
             }
 
-            // Raqamiyat Prepaid Recharge Card Box
-            item {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = RaqCardSurface,
-                    border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.4f))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+            // Raqamiyat Prepaid Recharge Card Box (temporarily hidden; set true to restore)
+            val showRechargeCardsSection = false
+            if (showRechargeCardsSection) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = RaqCardSurface,
+                        border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.4f))
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = RaqCyan)
-                            Text("شحن عبر بطاقة رقميات المسبقة الدفع", color = RaqTextPrimary, fontWeight = FontWeight.Bold)
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
-                                value = rechargeCardPin,
-                                onValueChange = { rechargeCardPin = it },
-                                placeholder = { Text("أدخل كود بطاقة الشحن...") },
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f)
-                            )
-                            Button(
-                                onClick = {
-                                    viewModel.redeemRechargeCard(rechargeCardPin)
-                                    rechargeCardPin = ""
-                                },
-                                enabled = !uiState.isWalletBusy,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = RaqCyan, contentColor = RaqObsidian)
-                            ) {
-                                Text("تفعيل", fontWeight = FontWeight.ExtraBold)
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = RaqCyan)
+                                Text("شحن عبر بطاقة رقميات المسبقة الدفع", color = RaqTextPrimary, fontWeight = FontWeight.Bold)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                OutlinedTextField(
+                                    value = rechargeCardPin,
+                                    onValueChange = { rechargeCardPin = it },
+                                    placeholder = { Text("أدخل كود بطاقة الشحن...") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Button(
+                                    onClick = {
+                                        viewModel.redeemRechargeCard(rechargeCardPin)
+                                        rechargeCardPin = ""
+                                    },
+                                    enabled = !uiState.isWalletBusy,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = RaqCyan, contentColor = RaqObsidian)
+                                ) {
+                                    Text("تفعيل", fontWeight = FontWeight.ExtraBold)
+                                }
                             }
                         }
                     }
