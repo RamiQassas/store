@@ -489,6 +489,12 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
 
     fun parseProfileJson(root: JSONObject): UserProfileModel {
         val p = root.optJSONObject("profile") ?: JSONObject()
+        val roleLower = p.optString("role", "customer").lowercase()
+        val isAdminFlag = p.optBoolean("is_admin", false) ||
+            root.optBoolean("is_admin", false) ||
+            p.optBoolean("is_superuser", false) ||
+            p.optBoolean("is_staff", false) ||
+            roleLower in listOf("super_admin", "admin", "moderator", "finance", "support")
         return UserProfileModel(
             uid = p.optString("uid"),
             username = p.optString("username"),
@@ -501,7 +507,7 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
             emailVerified = p.optBoolean("email_verified", false),
             kycStatus = p.optString("kyc_status", "none"),
             twoFactorEnabled = p.optBoolean("two_factor_enabled", false),
-            isAdmin = p.optBoolean("is_admin", false),
+            isAdmin = isAdminFlag,
             ordersTotal = p.optInt("orders_total", 0),
             ordersCompleted = p.optInt("orders_completed", 0),
             joinedAt = p.optString("joined_at")

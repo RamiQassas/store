@@ -473,8 +473,8 @@ fun WalletAndGatewaysScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    PulsingLiveDot(color = RaqEmerald, size = 7.dp)
-                                    Text("محفظة رقميات الذكية · متصل مباشر", color = RaqTextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    PulsingLiveDot(color = RaqEmerald, size = 6.dp)
+                                    Text("محفظة رقميات", color = RaqTextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                 }
                                 StatusChipBadge("1$ = ${uiState.sypRate.toLong()} ل.س", RaqCyan)
                             }
@@ -565,8 +565,8 @@ fun WalletAndGatewaysScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("1. اختر بوابة شحن الرصيد المعتمدة", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary)
-                        StatusChipBadge("محدّث تلقائياً من الموقع", RaqEmerald)
+                        Text("طرق الشحن المتاحة", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary)
+                        StatusChipBadge("فوري وآمن", RaqEmerald)
                     }
                     if (gateways.isEmpty()) {
                         ShimmerBox(modifier = Modifier.fillMaxWidth().height(90.dp), cornerRadius = 18.dp)
@@ -775,9 +775,9 @@ fun WalletAndGatewaysScreen(
                                 Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(13.dp))
                                 Spacer(modifier = Modifier.width(5.dp))
                                 Text(
-                                    text = "تشفير كامل TLS · معالجة فورية · حماية من التكرار",
+                                    text = "دفع آمن ومضمون بالكامل",
                                     color = RaqTextMuted,
-                                    fontSize = 10.sp
+                                    fontSize = 11.sp
                                 )
                             }
                         }

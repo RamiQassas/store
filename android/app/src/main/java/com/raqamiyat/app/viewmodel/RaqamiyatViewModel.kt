@@ -1589,6 +1589,10 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         _effects.tryEmit(UiEffect.LaunchAdminCameraStudio)
     }
 
+    fun openAdminControlPanel() {
+        openFallbackWebPage("${RaqamiyatApiService.BASE_URL}/control/", "لوحة تحكم الإدارة")
+    }
+
     // ─── Deep Link & App Link Router ────────────────────────────────────
     fun handleIncomingDeepLink(rawUri: String) {
         if (rawUri.isBlank()) return

@@ -734,7 +734,10 @@ fun AccountHubScreen(
                         viewModel.setChangePasswordDialog(true)
                     }
                     if (prof.isAdmin) {
-                        AccountMenuTile(Icons.Filled.PhotoCamera, "استوديو تصوير المنتجات بالذكاء الاصطناعي", "أداة الإدارة لعزل الخلفية ورفع صور المنتجات فوراً", RaqGoldBright) {
+                        AccountMenuTile(Icons.Filled.AdminPanelSettings, "لوحة تحكم الإدارة", "إدارة الطلبات، المنتجات، المحافظ، والمستخدمين", RaqGoldBright) {
+                            viewModel.openAdminControlPanel()
+                        }
+                        AccountMenuTile(Icons.Filled.PhotoCamera, "استوديو تصوير المنتجات بالذكاء الاصطناعي", "عزل الخلفية ورفع صور المنتجات فوراً", RaqCyan) {
                             viewModel.launchAdminCameraStudio()
                         }
                     }
@@ -806,7 +809,7 @@ fun AccountHubScreen(
                             PulsingLiveDot(color = if (uiState.isOnline) RaqEmerald else RaqCoralRed, size = 7.dp)
                             Column {
                                 Text("تطبيق رقميات الرسمي", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text("متصل مباشرة بـ raqamiyatapp.com", color = RaqTextSecondary, fontSize = 11.sp)
+                                Text("متجر الإلكترونيات والتقنية", color = RaqTextSecondary, fontSize = 11.sp)
                             }
                         }
                         StatusChipBadge("الإصدار 1.0.0", RaqGoldBright)

@@ -483,6 +483,21 @@ private fun RaqamiyatTopAppBar(
                         }
                     }
 
+                    // Admin Control Panel Quick Button (visible only to admin/staff accounts)
+                    if (uiState.isAuthenticated && uiState.userProfile.isAdmin) {
+                        IconButton(
+                            onClick = { viewModel.openAdminControlPanel() },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AdminPanelSettings,
+                                contentDescription = "لوحة تحكم الإدارة",
+                                tint = RaqGoldBright,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                    }
+
                     // Currency Quick Switch Icon
                     IconButton(
                         onClick = { viewModel.toggleCurrency() },
@@ -620,11 +635,11 @@ private fun RaqamiyatBottomNavBar(
                         )
                     },
                     colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = RaqObsidian,
+                        selectedIconColor = RaqGoldBright,
                         selectedTextColor = RaqGoldBright,
-                        indicatorColor = RaqGold,
-                        unselectedIconColor = RaqTextSecondary,
-                        unselectedTextColor = RaqTextSecondary
+                        indicatorColor = RaqGold.copy(alpha = 0.18f),
+                        unselectedIconColor = RaqTextMuted,
+                        unselectedTextColor = RaqTextMuted
                     )
                 )
             }

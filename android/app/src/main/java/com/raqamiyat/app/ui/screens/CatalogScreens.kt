@@ -103,35 +103,35 @@ fun HomeScreen(
             HomeLiveWalletHeroCard(uiState = uiState, viewModel = viewModel)
         }
 
-        // Live Search Trigger Bar
+        // Modern Floating Pill Search Bar
         item {
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(50))
                     .bounceClick { viewModel.openSearchWithFilter("all") },
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(50),
                 color = RaqCardSurface,
-                border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.25f))
+                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.08f))
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                        .padding(horizontal = 18.dp, vertical = 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(Icons.Filled.Search, contentDescription = null, tint = RaqGold)
+                    Icon(Icons.Filled.Search, contentDescription = null, tint = RaqGold, modifier = Modifier.size(20.dp))
                     Text(
-                        text = "ابحث عن الأجهزة التقنية، الإكسسوارات، أو رقم المنتج...",
+                        text = "ابحث عن هاتف، سماعة، إكسسوار أو منتج...",
                         color = RaqTextSecondary,
                         fontSize = 13.sp,
                         modifier = Modifier.weight(1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Icon(Icons.Filled.Tune, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.Tune, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(19.dp))
                 }
             }
         }
@@ -268,15 +268,15 @@ fun HomeScreen(
                 }
             }
 
-            // Live Payment Gateways Strip (Synced directly from raqamiyatapp.com DB)
+            // Live Payment Gateways Strip
             val liveGateways = uiState.walletState.gateways.ifEmpty { feed.gateways }
                 .filter { (it.type == "api_gateway" || it.type == "gateway") && !it.isBlocked }
             if (liveGateways.isNotEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         SectionHeaderRow(
-                            title = "بوابات الدفع المباشرة 💳",
-                            subtitle = "مرتبطة فورياً بقاعدة بيانات الموقع",
+                            title = "طرق الدفع المتوفرة",
+                            subtitle = "وسائل شحن ودفع معتمدة وآمنة",
                             actionLabel = "شحن المحفظة",
                             onActionClick = { viewModel.openWalletScreen(true) }
                         )
@@ -301,7 +301,7 @@ fun HomeScreen(
                     Column {
                         SectionHeaderRow(
                             title = "أقسام المتجر",
-                            subtitle = "تصفح حسب التصنيف الرقمي",
+                            subtitle = "تصفح حسب التصنيف",
                             actionLabel = "كل الأقسام",
                             onActionClick = { viewModel.selectTab(BottomNavTab.CATEGORIES) }
                         )
@@ -324,8 +324,8 @@ fun HomeScreen(
             if (feed.featuredProducts.isNotEmpty()) {
                 item {
                     HorizontalProductShowcase(
-                        title = "المنتجات المميزة ⭐",
-                        subtitle = "اختيارات متجر رقميات الأكثر طلباً",
+                        title = "اختيارات مميزة",
+                        subtitle = "أفضل منتجات متجر رقميات",
                         products = feed.featuredProducts,
                         uiState = uiState,
                         viewModel = viewModel,
@@ -338,8 +338,8 @@ fun HomeScreen(
             if (feed.offerProducts.isNotEmpty()) {
                 item {
                     HorizontalProductShowcase(
-                        title = "العروض والتخفيضات 🔥",
-                        subtitle = "أسعار تنافسية حصرية",
+                        title = "عروض اليوم",
+                        subtitle = "تخفيضات وأسعار تنافسية",
                         products = feed.offerProducts,
                         uiState = uiState,
                         viewModel = viewModel,
@@ -352,8 +352,8 @@ fun HomeScreen(
             if (feed.bestSellers.isNotEmpty()) {
                 item {
                     HorizontalProductShowcase(
-                        title = "الأكثر مبيعاً 🏆",
-                        subtitle = "المنتجات الأعلى مبيعاً لدى عملائنا",
+                        title = "الأكثر مبيعاً",
+                        subtitle = "المنتجات الأكثر طلباً لدى عملائنا",
                         products = feed.bestSellers,
                         uiState = uiState,
                         viewModel = viewModel,
@@ -362,11 +362,11 @@ fun HomeScreen(
                 }
             }
 
-            // Digital Products
+            // Tech Products
             if (feed.digitalProducts.isNotEmpty()) {
                 item {
                     HorizontalProductShowcase(
-                        title = "أحدث المنتجات التقنية ⚡",
+                        title = "أحدث المنتجات التقنية",
                         subtitle = "تشكيلة مختارة من الأجهزة والمنتجات الموثوقة",
                         products = feed.digitalProducts,
                         uiState = uiState,
@@ -380,8 +380,8 @@ fun HomeScreen(
             if (feed.latestProducts.isNotEmpty()) {
                 item {
                     SectionHeaderRow(
-                        title = "أحدث المنتجات المضافة 🆕",
-                        subtitle = "تحديثات المتجر المباشرة",
+                        title = "وصل حديثاً",
+                        subtitle = "أحدث الإضافات في المتجر",
                         actionLabel = "تصفح الكل",
                         onActionClick = {
                             viewModel.updateSortOption(ProductSortOption.NEWEST)
@@ -478,9 +478,9 @@ private fun HomeLiveWalletHeroCard(
                         )
                         Text(
                             text = if (uiState.isAuthenticated) {
-                                "أهلاً بك، ${uiState.userProfile.username.ifBlank { "عميلنا" }} 👋"
+                                "أهلاً بك، ${uiState.userProfile.fullName.ifBlank { uiState.userProfile.username.ifBlank { "عميلنا" } }}"
                             } else {
-                                "متصل مباشرة بـ raqamiyatapp.com"
+                                "أهلاً بك في متجر رقميات"
                             },
                             color = RaqTextSecondary,
                             fontSize = 12.sp,
@@ -489,7 +489,25 @@ private fun HomeLiveWalletHeroCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    StatusChipBadge("v1.0.0", RaqGold)
+                    if (uiState.isAuthenticated && uiState.userProfile.isAdmin) {
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .bounceClick { viewModel.openAdminControlPanel() },
+                            shape = RoundedCornerShape(50),
+                            color = RaqGold.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.5f))
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, tint = RaqGoldBright, modifier = Modifier.size(13.dp))
+                                Text("لوحة الإدارة", color = RaqGoldBright, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
+                            }
+                        }
+                    }
                 }
 
                 if (uiState.isAuthenticated) {

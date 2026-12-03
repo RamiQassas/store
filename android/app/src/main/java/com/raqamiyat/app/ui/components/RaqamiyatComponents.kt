@@ -165,62 +165,40 @@ fun RaqamiyatBrandLogo(modifier: Modifier = Modifier, compact: Boolean = false) 
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(if (compact) 36.dp else 44.dp)
-                .clip(RoundedCornerShape(13.dp))
+                .size(if (compact) 34.dp else 44.dp)
+                .clip(RoundedCornerShape(11.dp))
                 .background(
                     Brush.linearGradient(
                         colors = listOf(RaqGoldBright, RaqGold, RaqGoldDeep)
                     )
-                )
-                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(13.dp)),
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Filled.Bolt,
                 contentDescription = "شعار رقميات",
                 tint = RaqObsidian,
-                modifier = Modifier.size(if (compact) 22.dp else 26.dp)
+                modifier = Modifier.size(if (compact) 20.dp else 25.dp)
             )
         }
         Column {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = "رقميات",
-                    color = RaqTextPrimary,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = if (compact) 17.sp else 20.sp
-                )
-                if (compact) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(RaqGold.copy(alpha = 0.14f))
-                            .border(0.7.dp, RaqGold.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 5.dp, vertical = 1.dp)
-                    ) {
-                        Text(
-                            text = "1.0.0",
-                            color = RaqGoldBright,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 9.sp
-                        )
-                    }
-                }
-            }
+            Text(
+                text = "رقميات",
+                color = RaqTextPrimary,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = if (compact) 17.sp else 20.sp
+            )
             if (!compact) {
                 Text(
-                    text = "RAQAMIYAT STORE · v1.0.0",
+                    text = "RAQAMIYAT",
                     color = RaqGold,
                     fontWeight = FontWeight.Bold,
                     fontSize = 10.sp,
-                    letterSpacing = 1.1.sp
+                    letterSpacing = 1.4.sp
                 )
             }
         }
@@ -346,13 +324,13 @@ fun RaqamiyatProductCard(
 
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .bounceClick(onClick = onCardClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = RaqCardSurface,
         border = BorderStroke(
-            width = if (product.isFeatured) 1.2.dp else 1.dp,
-            color = if (product.isFeatured) RaqGold.copy(alpha = 0.48f) else RaqBorderSubtle
+            width = 0.8.dp,
+            color = if (product.isFeatured) RaqGold.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.07f)
         )
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -360,7 +338,7 @@ fun RaqamiyatProductCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(138.dp)
+                    .height(154.dp)
                     .background(RaqDeepNavy)
             ) {
                 if (product.imageUrl.isNotBlank()) {
@@ -385,10 +363,10 @@ fun RaqamiyatProductCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Bolt,
+                            imageVector = Icons.Filled.Devices,
                             contentDescription = null,
-                            tint = RaqGold.copy(alpha = 0.65f),
-                            modifier = Modifier.size(40.dp)
+                            tint = RaqGold.copy(alpha = 0.55f),
+                            modifier = Modifier.size(38.dp)
                         )
                     }
                 }
@@ -397,16 +375,16 @@ fun RaqamiyatProductCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(52.dp)
+                        .height(46.dp)
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, RaqCardSurface.copy(alpha = 0.94f))
+                                listOf(Color.Transparent, RaqCardSurface.copy(alpha = 0.96f))
                             )
                         )
                 )
 
-                // Top-start status badge
+                // Top-start status badge (shown only when meaningful)
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopStart)
@@ -419,8 +397,6 @@ fun RaqamiyatProductCard(
                         StatusChipBadge("عرض خاص", RaqEmerald)
                     } else if (product.isFeatured) {
                         StatusChipBadge("مميز", RaqGold)
-                    } else {
-                        StatusChipBadge("فوري ⚡", RaqCyan)
                     }
                 }
 
@@ -429,17 +405,17 @@ fun RaqamiyatProductCard(
                     onClick = onToggleFavorite,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(6.dp)
+                        .padding(7.dp)
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(RaqObsidian.copy(alpha = 0.72f))
+                        .background(RaqObsidian.copy(alpha = 0.55f))
                 ) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                         contentDescription = "المفضلة",
                         tint = favColor,
                         modifier = Modifier
-                            .size(17.dp)
+                            .size(16.dp)
                             .scale(favScale)
                     )
                 }
@@ -448,13 +424,13 @@ fun RaqamiyatProductCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = product.categoryName,
                     color = RaqCyan,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -464,14 +440,14 @@ fun RaqamiyatProductCard(
                     text = product.name,
                     color = RaqTextPrimary,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontSize = 13.5.sp,
                     maxLines = 2,
                     minLines = 2,
-                    lineHeight = 19.sp,
+                    lineHeight = 18.sp,
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(3.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -499,16 +475,16 @@ fun RaqamiyatProductCard(
                     FilledIconButton(
                         onClick = onQuickAddCart,
                         enabled = !product.isOutOfStock,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = CircleShape,
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = RaqGold,
                             contentColor = RaqObsidian,
                             disabledContainerColor = RaqBorderSubtle
                         ),
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(34.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.AddShoppingCart,
+                            imageVector = Icons.Filled.Add,
                             contentDescription = "إضافة للسلة",
                             modifier = Modifier.size(18.dp)
                         )
