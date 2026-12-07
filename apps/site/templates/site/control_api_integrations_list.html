@@ -4,18 +4,17 @@
 {% block title %}إدارة بوابات الربط والمزودين | لوحة التحكم{% endblock %}
 
 {% block control_content %}
-<div class="page-head reveal">
-    <div class="flex justify-between items-center w-full">
-        <div>
-            <span class="eyebrow"><i class="fas fa-plug text-cyan"></i> تكامل الأنظمة الخارجية</span>
-            <h1>إدارة بوابات ومزودي الربط (APIs)</h1>
-            <p class="text-slate-500 mt-2">قم بتهيئة وإعداد بيانات الاتصال والربط البرمجي بمختلف مزودي الخدمات والتحكم بصلاحية مشاركتها.</p>
-        </div>
-        <div>
-            <a href="{% url 'control_api_integration_create' %}" class="btn btn-primary px-6 py-2.5">
-                <i class="fas fa-plus ml-2"></i> إضافة بوابة ربط جديدة
-            </a>
-        </div>
+<div class="page-head">
+    <div>
+        <span class="eyebrow"><i class="fas fa-plug text-cyan"></i> تكامل الأنظمة الخارجية</span>
+        <h1>إدارة بوابات ومزودي الربط (APIs)</h1>
+        <p class="text-slate-400 text-xs sm:text-sm mt-1">قم بتهيئة وإعداد بيانات الاتصال والربط البرمجي بمختلف مزودي الخدمات والتحكم بصلاحية مشاركتها.</p>
+    </div>
+    <div class="control-actions-bar flex flex-wrap gap-2">
+        <a href="{% url 'control_api_integration_create' %}" class="btn btn-primary">
+            <i class="fas fa-plus"></i>
+            <span>إضافة بوابة ربط جديدة</span>
+        </a>
     </div>
 </div>
 

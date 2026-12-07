@@ -15,16 +15,16 @@
     </div>
 </div>
 
-<div class="management-card mt-8 p-6">
+<div class="management-card mt-6 p-4 sm:p-6">
     <!-- Search & Filters -->
-    <div class="panel p-6 mb-8 bg-white/[0.01] border-white/5">
-        <form method="GET" class="flex flex-wrap gap-4 items-end">
-            <div class="flex-grow min-w-[220px]">
-                <label class="text-[10px] font-black text-slate-500 uppercase block mb-2">بحث (بريد، اسم، أو رقم الهوية)</label>
+    <div class="panel p-4 sm:p-5 mb-6 bg-white/[0.015] border border-white/5 rounded-2xl">
+        <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap gap-3 items-end">
+            <div class="sm:col-span-2 lg:flex-grow lg:min-w-[220px]">
+                <label class="text-[10px] font-black text-slate-500 uppercase block mb-1.5">بحث (بريد، اسم، أو رقم الهوية)</label>
                 <input type="text" name="q" value="{{ query }}" class="builder-input w-full" placeholder="ابحث هنا بالبريد، الاسم أو رقم الهوية...">
             </div>
-            <div style="width: 200px;">
-                <label class="text-[10px] font-black text-slate-500 uppercase block mb-2">تصفية بالحالة</label>
+            <div class="w-full lg:w-52">
+                <label class="text-[10px] font-black text-slate-500 uppercase block mb-1.5">تصفية بالحالة</label>
                 <select name="status" class="builder-input w-full">
                     <option value="">جميع الحالات</option>
                     {% for val, lbl in kyc_status_choices %}
@@ -32,8 +32,10 @@
                     {% endfor %}
                 </select>
             </div>
-            <button type="submit" class="btn btn-primary h-[42px] px-8 font-bold">تطبيق الفلاتر</button>
-            <a href="{% url 'control_kycs_list' %}" class="btn btn-outline h-[42px]">إعادة ضبط</a>
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+                <button type="submit" class="btn btn-primary flex-1 sm:flex-initial">تطبيق الفلاتر</button>
+                <a href="{% url 'control_kycs_list' %}" class="btn btn-outline flex-1 sm:flex-initial">إعادة ضبط</a>
+            </div>
         </form>
     </div>
 

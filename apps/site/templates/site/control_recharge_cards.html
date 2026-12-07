@@ -3,21 +3,24 @@
 {% block title %}إدارة بطاقات الشحن | مركز التحكم{% endblock %}
 
 {% block control_content %}
-<div class="flex justify-between items-center mb-8">
+<div class="page-head">
     <div>
         <span class="eyebrow">Financial Vouchers</span>
-        <h1 class="text-3xl font-black text-white">إدارة بطاقات الشحن</h1>
-        <p class="text-slate-400 text-sm">إنشاء وإلغاء ومراقبة رموز شحن الرصيد في النظام.</p>
+        <h1>إدارة بطاقات الشحن</h1>
+        <p class="text-slate-400 text-xs sm:text-sm mt-1">إنشاء وإلغاء ومراقبة رموز شحن الرصيد في النظام.</p>
     </div>
-    <div class="flex gap-3">
-        <button id="send-variant-btn" class="btn btn-outline btn-cyan hidden" onclick="toggleVariantModal(true)">
-            <i class="fas fa-link ml-2"></i> إرسال لباقة منتج (<span id="send-count">0</span>)
+    <div class="control-actions-bar flex flex-wrap gap-2">
+        <button id="send-variant-btn" class="btn btn-cyan hidden" onclick="toggleVariantModal(true)">
+            <i class="fas fa-link"></i>
+            <span>إرسال لباقة منتج (<span id="send-count">0</span>)</span>
         </button>
-        <button id="copy-selected-btn" class="btn btn-outline btn-cyan hidden" onclick="copySelectedCodes()">
-            <i class="fas fa-copy ml-2"></i> نسخ الأكواد المحددة (<span id="selected-count">0</span>)
+        <button id="copy-selected-btn" class="btn btn-cyan hidden" onclick="copySelectedCodes()">
+            <i class="fas fa-copy"></i>
+            <span>نسخ الأكواد المحددة (<span id="selected-count">0</span>)</span>
         </button>
         <a href="{% url 'control_recharge_cards_generate' %}" class="btn btn-primary">
-            <i class="fas fa-plus mr-2"></i> توليد بطاقات شحن
+            <i class="fas fa-plus"></i>
+            <span>توليد بطاقات شحن</span>
         </a>
     </div>
 </div>

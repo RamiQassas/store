@@ -22,7 +22,7 @@
         <div class="flex items-center gap-3 w-full md:w-auto">
             <select name="integration_id" id="provider-select-dropdown"
                     onchange="if(this.value){ window.location.href='{% url 'control_apicontrol_dashboard' %}?integration_id=' + encodeURIComponent(this.value); }"
-                    class="builder-input min-w-[260px] text-xs font-bold cursor-pointer">
+                    class="builder-input w-full sm:min-w-[240px] sm:w-auto text-xs font-bold cursor-pointer">
                 {% if active_integrations %}
                     {% for integ in active_integrations %}
                         <option value="{{ integ.id }}" {% if selected_integration and selected_integration.id == integ.id %}selected{% endif %}>
@@ -581,7 +581,7 @@
                         تم تحديد <span id="api-selected-count" class="text-cyan font-black">0</span> باقة. التعديل الجماعي:
                     </span>
                     
-                    <select name="adjust_type" class="builder-input text-xs" style="width: 180px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.05); color: #fff; padding: 0.5rem 1rem; border-radius: 8px;" required>
+                    <select name="adjust_type" class="builder-input text-xs w-full sm:w-44" required>
                         <option value="fixed_increase">زيادة بمبلغ ثابت ($)</option>
                         <option value="fixed_decrease">نقصان بمبلغ ثابت ($)</option>
                         <option value="percent_increase">زيادة بنسبة %</option>
@@ -589,9 +589,9 @@
                         <option value="set_fixed">تحديد سعر ثابت ($)</option>
                     </select>
                     
-                    <input type="number" name="adjust_value" step="0.01" class="builder-input text-xs" style="width: 100px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.05); color: #fff; padding: 0.5rem 1rem; border-radius: 8px;" placeholder="القيمة" required>
+                    <input type="number" name="adjust_value" step="0.01" class="builder-input text-xs w-full sm:w-28" placeholder="القيمة" required>
                     
-                    <select name="apply_to" class="builder-input text-xs" style="width: 160px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.05); color: #fff; padding: 0.5rem 1rem; border-radius: 8px;">
+                    <select name="apply_to" class="builder-input text-xs w-full sm:w-44">
                         <option value="selected">على الباقات المحددة فقط</option>
                         <option value="all">على جميع المنتجات المستوردة</option>
                     </select>

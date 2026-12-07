@@ -152,41 +152,82 @@
     .glass-panel:hover {
         border-color: rgba(6, 182, 212, 0.24);
     }
-    @media (max-width: 768px) {
-        .admin-main {
-            padding: 1rem 0.85rem 3.5rem !important;
-        }
-        .glass-panel, .management-card {
-            border-radius: 18px;
-        }
-        .page-head {
-            margin-bottom: 1.25rem;
-        }
-        .admin-table th, .glass-panel table th,
-        .admin-table td, .glass-panel table td {
-            padding: 0.75rem 0.85rem;
-            font-size: 0.78rem;
-        }
-    }
-    
-    .page-head { margin-bottom: 2.25rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
-    .page-head h1 { font-size: clamp(1.5rem, 2.5vw, 2.15rem); font-weight: 900; letter-spacing: -0.02em; color: #fff; margin: 0; }
-    .eyebrow { font-size: 11px; font-weight: 900; color: var(--sham-cyan); text-transform: uppercase; letter-spacing: 0.2em; display: block; margin-bottom: 0.5rem; }
 
-    /* Responsive Tables & Containers */
-    .table-responsive, .overflow-x-auto {
-        overflow-x: auto !important;
-        -webkit-overflow-scrolling: touch;
-        max-width: 100%;
+    /* Management Card Header & Input Wrapper (used across wallets, KYC, etc.) */
+    .management-header {
+        padding: 1.25rem 1.5rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        background: rgba(255, 255, 255, 0.015);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+    .input-wrapper {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
         width: 100%;
     }
-    .admin-table, .glass-panel table {
+    .input-wrapper input,
+    .input-wrapper select {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 40px;
+        background: #0f172a;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 12px;
+        color: #fff;
+        padding: 0.5rem 0.9rem;
+        font-size: 0.82rem;
+        font-weight: 700;
+        outline: none;
+    }
+    .input-wrapper input:focus,
+    .input-wrapper select:focus {
+        border-color: #06b6d4;
+        box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.16);
+    }
+    
+    .page-head { margin-bottom: 2rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+    .page-head h1 { font-size: clamp(1.35rem, 2.5vw, 2.15rem); font-weight: 900; letter-spacing: -0.02em; color: #fff; margin: 0; line-height: 1.3; }
+    .eyebrow { font-size: 11px; font-weight: 900; color: var(--sham-cyan); text-transform: uppercase; letter-spacing: 0.2em; display: block; margin-bottom: 0.4rem; }
+
+    /* Responsive Tables & Containers */
+    .table-responsive, .overflow-x-auto, .table-container {
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        max-width: 100%;
+        width: 100%;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(6, 182, 212, 0.35) rgba(255, 255, 255, 0.04);
+    }
+    .table-responsive::-webkit-scrollbar,
+    .overflow-x-auto::-webkit-scrollbar,
+    .table-container::-webkit-scrollbar {
+        height: 6px;
+    }
+    .table-responsive::-webkit-scrollbar-track,
+    .overflow-x-auto::-webkit-scrollbar-track,
+    .table-container::-webkit-scrollbar-track {
+        background: rgba(255, 255, 255, 0.03);
+        border-radius: 999px;
+    }
+    .table-responsive::-webkit-scrollbar-thumb,
+    .overflow-x-auto::-webkit-scrollbar-thumb,
+    .table-container::-webkit-scrollbar-thumb {
+        background: rgba(6, 182, 212, 0.35);
+        border-radius: 999px;
+    }
+    .admin-table, .glass-panel table, .management-card table {
         width: 100%;
         border-collapse: collapse;
         text-align: right;
     }
-    .admin-table th, .glass-panel table th {
-        padding: 1rem 1.25rem;
+    .admin-table th, .glass-panel table th, .management-card table th {
+        padding: 0.9rem 1.15rem;
         font-size: 0.72rem;
         font-weight: 900;
         color: #94a3b8;
@@ -196,62 +237,68 @@
         border-bottom: 1px solid rgba(255, 255, 255, 0.06);
         white-space: nowrap;
     }
-    .admin-table td, .glass-panel table td {
-        padding: 1rem 1.25rem;
+    .admin-table td, .glass-panel table td, .management-card table td {
+        padding: 0.9rem 1.15rem;
         font-size: 0.84rem;
         color: #e2e8f0;
         border-bottom: 1px solid rgba(255, 255, 255, 0.04);
         vertical-align: middle;
     }
-    .admin-table tbody tr:hover, .glass-panel table tbody tr:hover {
+    .admin-table tbody tr:hover, .glass-panel table tbody tr:hover, .management-card table tbody tr:hover {
         background: rgba(255, 255, 255, 0.025);
     }
 
     /* ═══════════════════════════════════════════════════════════════
-       UNIFIED CONTROL PANEL DESIGN SYSTEM — Raqamiyat v4.0 Elite
+       UNIFIED CONTROL PANEL DESIGN SYSTEM — Raqamiyat v4.1 Elite
        ═══════════════════════════════════════════════════════════════ */
     .btn {
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
         gap: 0.45rem !important;
-        height: 38px !important;
-        min-height: 38px !important;
-        padding: 0 1.15rem !important;
+        min-height: 40px !important;
+        height: auto !important;
+        padding: 0.5rem 1.15rem !important;
         border-radius: 12px !important;
         font-weight: 800 !important;
         font-size: 0.8rem !important;
-        line-height: 1 !important;
+        line-height: 1.2 !important;
         white-space: nowrap !important;
         word-break: keep-all !important;
         text-decoration: none !important;
         transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
         cursor: pointer !important;
         box-sizing: border-box !important;
+        max-width: 100% !important;
+        flex-shrink: 0;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: #e2e8f0;
     }
-    .btn * {
-        white-space: nowrap !important;
+    .btn i, .btn svg {
+        margin: 0 !important;
+        flex-shrink: 0;
         line-height: 1 !important;
     }
+    .btn * {
+        line-height: 1.2 !important;
+    }
     .btn-sm {
-        height: 34px !important;
         min-height: 34px !important;
-        padding: 0 0.85rem !important;
-        font-size: 0.75rem !important;
+        padding: 0.35rem 0.85rem !important;
+        font-size: 0.74rem !important;
         border-radius: 10px !important;
     }
     .btn-xs {
-        height: 28px !important;
         min-height: 28px !important;
-        padding: 0 0.65rem !important;
+        padding: 0.25rem 0.65rem !important;
         font-size: 0.7rem !important;
         border-radius: 8px !important;
     }
     .btn-lg {
-        height: 44px !important;
-        min-height: 44px !important;
-        padding: 0 1.5rem !important;
-        font-size: 0.85rem !important;
+        min-height: 46px !important;
+        padding: 0.65rem 1.5rem !important;
+        font-size: 0.86rem !important;
         border-radius: 14px !important;
     }
 
@@ -272,49 +319,78 @@
         color: #020617 !important;
     }
 
-    /* Emerald: Action & Unified */
-    .btn-emerald {
+    /* Cyan Soft Accent */
+    .btn-cyan {
+        background: rgba(6, 182, 212, 0.14) !important;
+        color: #22d3ee !important;
+        border: 1px solid rgba(6, 182, 212, 0.35) !important;
+    }
+    .btn-cyan:hover {
+        background: rgba(6, 182, 212, 0.24) !important;
+        color: #ffffff !important;
+        border-color: rgba(34, 211, 238, 0.55) !important;
+        transform: translateY(-1px) !important;
+    }
+
+    /* Emerald / Green: Action & Unified */
+    .btn-emerald, .btn-green {
         background: linear-gradient(135deg, #10b981, #059669) !important;
         color: #020617 !important;
         border: 1px solid #34d399 !important;
         box-shadow: 0 4px 14px rgba(16, 185, 129, 0.25) !important;
     }
-    .btn-emerald:hover {
+    .btn-emerald:hover, .btn-green:hover {
         background: #34d399 !important;
         color: #000 !important;
         box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4) !important;
         transform: translateY(-1px) !important;
     }
-    .btn-emerald i {
+    .btn-emerald i, .btn-green i {
         color: #020617 !important;
     }
 
+    /* Amber: Warning / Highlight */
+    .btn-amber {
+        background: rgba(245, 158, 11, 0.15) !important;
+        color: #fbbf24 !important;
+        border: 1px solid rgba(245, 158, 11, 0.35) !important;
+    }
+    .btn-amber:hover {
+        background: rgba(245, 158, 11, 0.26) !important;
+        color: #fef3c7 !important;
+        border-color: rgba(251, 191, 36, 0.55) !important;
+        transform: translateY(-1px) !important;
+    }
+
     /* Outline: Clean Glass Neutral */
-    .btn-outline {
+    .btn-outline, .btn-outline-secondary {
         background: rgba(255, 255, 255, 0.04) !important;
-        border: 1px solid rgba(255, 255, 255, 0.1) !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
         color: #cbd5e1 !important;
     }
-    .btn-outline:hover {
+    .btn-outline:hover, .btn-outline-secondary:hover {
         background: rgba(255, 255, 255, 0.09) !important;
-        border-color: rgba(255, 255, 255, 0.22) !important;
+        border-color: rgba(255, 255, 255, 0.24) !important;
         color: #ffffff !important;
         transform: translateY(-1px) !important;
     }
-    .btn-outline:hover i {
+    .btn-outline:hover i, .btn-outline-secondary:hover i {
         color: #38bdf8 !important;
     }
 
     /* Danger / Cancel */
-    .btn-danger {
+    .btn-danger, .btn-outline.danger {
         background: rgba(239, 68, 68, 0.12) !important;
-        border: 1px solid rgba(239, 68, 68, 0.28) !important;
+        border: 1px solid rgba(239, 68, 68, 0.3) !important;
         color: #f87171 !important;
     }
-    .btn-danger:hover {
+    .btn-danger:hover, .btn-outline.danger:hover {
         background: #ef4444 !important;
         color: #ffffff !important;
         border-color: #ef4444 !important;
+    }
+    .btn-danger:hover i, .btn-outline.danger:hover i {
+        color: #ffffff !important;
     }
 
     /* Controls Panel Form Elements */
@@ -453,15 +529,17 @@
         
         .mobile-admin-header {
             display: flex;
+            padding: 0.75rem 1rem;
         }
         
         .admin-sidebar {
             position: fixed;
             top: 0;
-            right: -290px;
+            right: -300px;
             left: auto;
-            width: var(--admin-sidebar-w);
+            width: min(var(--admin-sidebar-w), 86vw);
             height: 100vh;
+            height: 100dvh;
             transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
             z-index: 9999;
             display: flex;
@@ -476,7 +554,101 @@
             display: flex !important;
         }
         
-        .admin-main { padding: 1.5rem 1.15rem; }
+        .admin-main { padding: 1.25rem 1rem 3rem; }
+    }
+
+    /* Comprehensive Mobile Responsiveness for All Control Panel Pages */
+    @media (max-width: 768px) {
+        .admin-main {
+            padding: 1rem 0.85rem 3.5rem !important;
+        }
+        .admin-main > *,
+        .glass-panel,
+        .management-card,
+        .panel {
+            min-width: 0;
+            max-width: 100%;
+        }
+        .glass-panel, .management-card {
+            border-radius: 16px;
+        }
+        .management-header {
+            padding: 1rem;
+        }
+        .page-head {
+            margin-bottom: 1.25rem;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.85rem;
+        }
+        .page-head > div:last-child:has(.btn),
+        .control-actions-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem !important;
+            width: 100%;
+        }
+        .page-head > div:last-child:has(.btn) > .btn,
+        .control-actions-bar > .btn {
+            flex: 1 1 calc(50% - 0.25rem);
+            min-width: 135px;
+            justify-content: center;
+        }
+        .btn {
+            min-height: 38px !important;
+            padding: 0.45rem 0.85rem !important;
+            font-size: 0.76rem !important;
+            white-space: normal !important;
+            text-align: center !important;
+        }
+        .btn-sm {
+            min-height: 34px !important;
+            padding: 0.35rem 0.7rem !important;
+            font-size: 0.72rem !important;
+        }
+        .btn-xs {
+            min-height: 28px !important;
+            padding: 0.2rem 0.55rem !important;
+            font-size: 0.68rem !important;
+        }
+        .admin-table th, .glass-panel table th, .management-card table th,
+        .admin-table td, .glass-panel table td, .management-card table td {
+            padding: 0.7rem 0.75rem;
+            font-size: 0.76rem;
+        }
+        .builder-input, select.builder-input, input.builder-input,
+        .admin-main input[type="text"],
+        .admin-main input[type="search"],
+        .admin-main input[type="email"],
+        .admin-main input[type="number"],
+        .admin-main input[type="date"],
+        .admin-main select {
+            max-width: 100% !important;
+            box-sizing: border-box !important;
+        }
+        .control-back-bar {
+            flex-wrap: wrap;
+            gap: 0.5rem !important;
+            margin-bottom: 1rem !important;
+        }
+        .control-back-bar .btn {
+            flex: 1 1 auto;
+        }
+        #toast-container {
+            top: 4.5rem !important;
+            left: 0.85rem !important;
+            right: 0.85rem !important;
+            max-width: calc(100vw - 1.7rem) !important;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .admin-main {
+            padding: 0.85rem 0.65rem 3rem !important;
+        }
+        .page-head h1 {
+            font-size: 1.3rem !important;
+        }
     }
 </style>
 {% endblock %}
@@ -490,11 +662,14 @@
 <div class="admin-layout">
     <!-- Mobile Admin Header -->
     <div class="mobile-admin-header">
-        <div class="flex items-center gap-3">
-            <div class="brand-logo" style="width: 32px; height: 32px; font-size: 1.1rem; border-radius: 8px;"><i class="fas fa-bolt"></i></div>
-            <span class="text-xs font-black text-white">مركز التحكم</span>
-        </div>
-        <button class="mobile-menu-btn" id="sidebar-toggle-btn">
+        <a href="{% url 'control_dashboard' %}" class="flex items-center gap-2.5 no-underline">
+            <div class="brand-logo" style="width: 34px; height: 34px; font-size: 1rem; border-radius: 10px;"><i class="fas fa-bolt"></i></div>
+            <div class="flex flex-col">
+                <span class="text-xs font-black text-white leading-tight">مركز التحكم</span>
+                <span class="text-[9px] font-bold text-cyan-400 leading-tight">{% if is_tenant %}{{ STORE_NAME }}{% else %}رقميات{% endif %}</span>
+            </div>
+        </a>
+        <button type="button" class="mobile-menu-btn" id="sidebar-toggle-btn" aria-label="فتح القائمة الجانبية">
             <i class="fas fa-bars"></i>
         </button>
     </div>
@@ -806,48 +981,48 @@
     <!-- Professional Main Content -->
     <main class="admin-main">
         {% if request.resolver_match.url_name != 'control_dashboard' and request.resolver_match.url_name != 'merchant_dashboard' %}
-        <div class="mb-6 reveal flex items-center justify-between gap-4">
+        <div class="control-back-bar mb-6 reveal flex flex-wrap items-center justify-between gap-2">
             {% if 'saas' in request.path and request.resolver_match.url_name != 'control_saas_dashboard' %}
-                <a href="{% url 'control_saas_dashboard' %}" class="inline-flex items-center gap-2 px-4 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/5 hover:border-white/10 rounded-xl text-xs text-slate-400 hover:text-white transition-all font-bold">
+                <a href="{% url 'control_saas_dashboard' %}" class="btn btn-outline btn-sm">
                     <i class="fas fa-arrow-right"></i> رجوع للوحة SaaS
                 </a>
             {% elif request.resolver_match.url_name == 'control_deposit_detail' %}
-                <a href="{% url 'control_deposits' %}" class="inline-flex items-center gap-2 px-4 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/5 hover:border-white/10 rounded-xl text-xs text-slate-400 hover:text-white transition-all font-bold">
+                <a href="{% url 'control_deposits' %}" class="btn btn-outline btn-sm">
                     <i class="fas fa-arrow-right"></i> رجوع لطلبات الإيداع
                 </a>
             {% elif request.resolver_match.url_name == 'control_withdrawal_detail' %}
-                <a href="{% url 'control_withdrawals' %}" class="inline-flex items-center gap-2 px-4 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/5 hover:border-white/10 rounded-xl text-xs text-slate-400 hover:text-white transition-all font-bold">
+                <a href="{% url 'control_withdrawals' %}" class="btn btn-outline btn-sm">
                     <i class="fas fa-arrow-right"></i> رجوع لطلبات السحب
                 </a>
             {% elif request.resolver_match.url_name == 'control_order_detail' %}
-                <a href="{% url 'control_orders_list' %}" class="inline-flex items-center gap-2 px-4 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/5 hover:border-white/10 rounded-xl text-xs text-slate-400 hover:text-white transition-all font-bold">
+                <a href="{% url 'control_orders_list' %}" class="btn btn-outline btn-sm">
                     <i class="fas fa-arrow-right"></i> رجوع لسجل الطلبات
                 </a>
             {% elif request.resolver_match.url_name == 'control_user_moderate' %}
-                <a href="{% url 'control_users_list' %}" class="inline-flex items-center gap-2 px-4 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/5 hover:border-white/10 rounded-xl text-xs text-slate-400 hover:text-white transition-all font-bold">
+                <a href="{% url 'control_users_list' %}" class="btn btn-outline btn-sm">
                     <i class="fas fa-arrow-right"></i> رجوع لإدارة المستخدمين
                 </a>
             {% elif request.resolver_match.url_name == 'control_kyc_detail' %}
-                <a href="{% url 'control_kycs_list' %}" class="inline-flex items-center gap-2 px-4 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/5 hover:border-white/10 rounded-xl text-xs text-slate-400 hover:text-white transition-all font-bold">
+                <a href="{% url 'control_kycs_list' %}" class="btn btn-outline btn-sm">
                     <i class="fas fa-arrow-right"></i> رجوع لطلبات التوثيق
                 </a>
             {% elif request.resolver_match.url_name == 'control_category_detail' or 'category' in request.resolver_match.url_name %}
                 {% if request.resolver_match.url_name != 'control_categories_list' %}
-                <a href="{% url 'control_categories_list' %}" class="inline-flex items-center gap-2 px-4 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/5 hover:border-white/10 rounded-xl text-xs text-slate-400 hover:text-white transition-all font-bold">
+                <a href="{% url 'control_categories_list' %}" class="btn btn-outline btn-sm">
                     <i class="fas fa-arrow-right"></i> رجوع لتصنيفات المنتجات
                 </a>
                 {% else %}
-                <a href="{% url 'control_dashboard' %}" class="inline-flex items-center gap-2 px-4 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/5 hover:border-white/10 rounded-xl text-xs text-slate-400 hover:text-white transition-all font-bold">
+                <a href="{% url 'control_dashboard' %}" class="btn btn-outline btn-sm">
                     <i class="fas fa-arrow-right"></i> رجوع للرئيسية
                 </a>
                 {% endif %}
             {% else %}
-                <a href="{% url 'control_dashboard' %}" class="inline-flex items-center gap-2 px-4 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/5 hover:border-white/10 rounded-xl text-xs text-slate-400 hover:text-white transition-all font-bold">
+                <a href="{% url 'control_dashboard' %}" class="btn btn-outline btn-sm">
                     <i class="fas fa-arrow-right"></i> رجوع للرئيسية
                 </a>
             {% endif %}
 
-            <a href="{% url 'control_dashboard' %}" class="inline-flex items-center gap-2 px-4 py-2 bg-cyan/10 hover:bg-cyan/20 border border-cyan/10 hover:border-cyan/20 rounded-xl text-[10px] text-cyan transition-all font-black">
+            <a href="{% url 'control_dashboard' %}" class="btn btn-cyan btn-sm">
                 <i class="fas fa-th-large"></i> لوحة التحكم الرئيسية
             </a>
         </div>
@@ -894,17 +1069,17 @@
                     <span class="text-[11px] text-slate-400 mr-2">الإصدار المتوفر: <code class="font-mono text-emerald-300 font-bold bg-emerald-500/10 px-1.5 py-0.5 rounded">{{ SYSTEM_UPDATE.short_remote_sha }}</code></span>
                 </div>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-                <form method="POST" action="{% url 'control_system_updates' %}">
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0">
+                <form method="POST" action="{% url 'control_system_updates' %}" class="flex-1 sm:flex-initial">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="update_latest">
                     <input type="hidden" name="next" value="{{ request.path }}">
-                    <button type="submit" class="px-4 py-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs rounded-xl shadow-md transition-all flex items-center gap-1.5 cursor-pointer" onclick="return confirm('هل تريد بالتأكيد تطبيق التحديث فوراً إلى أحدث إصدار من Master؟');">
+                    <button type="submit" class="btn btn-emerald btn-sm w-full" onclick="return confirm('هل تريد بالتأكيد تطبيق التحديث فوراً إلى أحدث إصدار من Master؟');">
                         <i class="fas fa-bolt"></i>
                         <span>تطبيق التحديث فوراً (Master)</span>
                     </button>
                 </form>
-                <a href="{% url 'control_system_updates' %}" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold rounded-xl transition-all">
+                <a href="{% url 'control_system_updates' %}" class="btn btn-outline btn-sm flex-1 sm:flex-initial">
                     إدارة التحديثات
                 </a>
             </div>
@@ -937,6 +1112,11 @@
         if (toggleBtn) toggleBtn.addEventListener('click', openSidebar);
         if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
         if (overlay) overlay.addEventListener('click', closeSidebar);
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && sidebar && sidebar.classList.contains('open')) {
+                closeSidebar();
+            }
+        });
     });
 </script>
 {% endblock %}

@@ -4,229 +4,386 @@
 {% block title %}إدارة قاعدة المستخدمين | Raqamiyat Elite{% endblock %}
 
 {% block control_content %}
-<div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-8 reveal">
+<div class="page-head">
     <div>
         <span class="eyebrow">إدارة الأصول البشرية والسيولة</span>
-        <h1 class="text-3xl font-black text-white">قاعدة مستخدمي النظام</h1>
-        <p class="text-slate-500 mt-2">التحكم المركزي في رتب الحسابات، الأرصدة، والحالات الأمنية.</p>
+        <h1>قاعدة مستخدمي النظام</h1>
+        <p class="text-slate-400 text-xs sm:text-sm mt-1.5">التحكم المركزي في رتب الحسابات، الأرصدة، والحالات الأمنية.</p>
     </div>
-    <div class="flex gap-3 items-center flex-wrap">
+    <div class="control-actions-bar flex flex-wrap items-center gap-2.5">
         {% if user.is_superuser or user.role == 'super_admin' %}
-        <a href="{% url 'control_user_create' %}" class="btn btn-primary h-12 px-6 rounded-2xl font-black text-xs shadow-lg shadow-cyan/20">
-            <i class="fas fa-user-plus ml-2"></i> إضافة حساب جديد
+        <a href="{% url 'control_user_create' %}" class="btn btn-primary">
+            <i class="fas fa-user-plus"></i>
+            <span>إضافة حساب جديد</span>
         </a>
         {% endif %}
         {% if not is_tenant and not NAITS_HIDE_SENSITIVE_PAGES %}
             {% if all_stores %}
-            <a href="?all_stores=0" class="btn btn-outline h-12 px-5 rounded-2xl font-bold border-cyan/30 bg-cyan/10 text-cyan hover:bg-cyan/20 text-xs">
-                <i class="fas fa-filter ml-2"></i> إظهار حسابات رقميات فقط
+            <a href="?all_stores=0{% if query %}&q={{ query|urlencode }}{% endif %}{% if current_status %}&status={{ current_status }}{% endif %}" class="btn btn-cyan">
+                <i class="fas fa-filter"></i>
+                <span>حسابات رقميات فقط</span>
             </a>
             {% else %}
-            <a href="?all_stores=1" class="btn btn-outline h-12 px-5 rounded-2xl font-bold border-white/10 hover:bg-white/5 text-slate-300 text-xs">
-                <i class="fas fa-store ml-2"></i> إظهار جميع حسابات المتاجر
+            <a href="?all_stores=1{% if query %}&q={{ query|urlencode }}{% endif %}{% if current_status %}&status={{ current_status }}{% endif %}" class="btn btn-outline">
+                <i class="fas fa-store"></i>
+                <span>جميع حسابات المتاجر</span>
             </a>
             {% endif %}
         {% endif %}
-        <a href="?export=excel{% if all_stores %}&all_stores=1{% endif %}{% if selected_store_id %}&store_id={{ selected_store_id }}{% endif %}" class="btn btn-outline h-12 px-6 rounded-2xl font-bold border-white/5 hover:bg-white/5 uppercase text-[10px] tracking-widest">
-            <i class="fas fa-file-excel ml-2"></i> تصدير البيانات
+        <a href="?export=excel{% if all_stores %}&all_stores=1{% endif %}{% if selected_store_id %}&store_id={{ selected_store_id }}{% endif %}{% if query %}&q={{ query|urlencode }}{% endif %}{% if current_status %}&status={{ current_status }}{% endif %}" class="btn btn-outline">
+            <i class="fas fa-file-excel"></i>
+            <span>تصدير Excel</span>
         </a>
     </div>
 </div>
 
-<form method="post" id="bulk-form" class="glass-panel overflow-hidden reveal">
-    {% csrf_token %}
-    <input type="hidden" name="all_stores" value="{% if all_stores %}1{% else %}0{% endif %}">
-    <div class="p-6 border-b border-white/5 bg-white/[0.01] flex flex-wrap gap-4 items-center justify-between">
-        <div class="flex items-center gap-4 flex-wrap">
-            <div class="relative group w-80">
-                <i class="fas fa-search absolute right-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
-                <input type="text" name="q" value="{{ query|default:'' }}" placeholder="البحث بالبريد، الهاتف، أو الاسم..." class="w-full pr-11 bg-slate-900/50 border-white/10 rounded-xl focus:border-cyan/50 text-xs py-3">
+<div class="glass-panel overflow-hidden">
+    <!-- GET Search & Filters Bar (separated from POST bulk form) -->
+    <form method="get" class="p-4 sm:p-5 border-b border-white/5 bg-white/[0.015] flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+        {% if all_stores %}
+        <input type="hidden" name="all_stores" value="1">
+        {% endif %}
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-center gap-2.5 flex-1">
+            <div class="relative w-full lg:w-72">
+                <i class="fas fa-search absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs pointer-events-none"></i>
+                <input type="text" name="q" value="{{ query|default:'' }}" placeholder="البحث بالبريد، الهاتف، أو الاسم..." class="builder-input w-full !pr-10">
             </div>
-            <div class="flex items-center gap-2 bg-slate-900/40 p-1.5 rounded-xl border border-white/5">
-                <select name="status" onchange="this.form.submit()" class="bg-transparent border-none text-[10px] font-black text-slate-400 focus:ring-0 cursor-pointer">
-                    <option value="">جميع الحالات</option>
-                    <option value="active" {% if current_status == 'active' %}selected{% endif %}>نشط</option>
-                    <option value="suspended" {% if current_status == 'suspended' %}selected{% endif %}>موقوف</option>
-                    <option value="banned" {% if current_status == 'banned' %}selected{% endif %}>محظور</option>
-                </select>
-            </div>
+
+            <select name="status" onchange="this.form.submit()" class="builder-input w-full lg:w-44 cursor-pointer">
+                <option value="">جميع الحالات</option>
+                <option value="active" {% if current_status == 'active' %}selected{% endif %}>نشط</option>
+                <option value="suspended" {% if current_status == 'suspended' %}selected{% endif %}>موقوف</option>
+                <option value="banned" {% if current_status == 'banned' %}selected{% endif %}>محظور</option>
+            </select>
+
             {% if not is_tenant and all_stores_list and all_stores %}
-            <div class="flex items-center gap-2 bg-slate-900/40 p-1.5 rounded-xl border border-white/5">
-                <i class="fas fa-store text-slate-500 text-[10px] mr-1"></i>
-                <select name="store_id" onchange="this.form.submit()" class="bg-transparent border-none text-[10px] font-black text-slate-400 focus:ring-0 cursor-pointer">
-                    <option value="" {% if not selected_store_id %}selected{% endif %}>تصفية حسب المتجر (الكل)</option>
-                    <option value="main" {% if selected_store_id == 'main' %}selected{% endif %}>المنصة الرئيسية (رقميات فقط)</option>
-                    {% for s in all_stores_list %}
-                    <option value="{{ s.id }}" {% if selected_store_id == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
-                    {% endfor %}
-                </select>
-            </div>
+            <select name="store_id" onchange="this.form.submit()" class="builder-input w-full sm:col-span-2 lg:col-span-1 lg:w-52 cursor-pointer">
+                <option value="" {% if not selected_store_id %}selected{% endif %}>تصفية حسب المتجر (الكل)</option>
+                <option value="main" {% if selected_store_id == 'main' %}selected{% endif %}>المنصة الرئيسية (رقميات فقط)</option>
+                {% for s in all_stores_list %}
+                <option value="{{ s.id }}" {% if selected_store_id == s.id|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>
+                {% endfor %}
+            </select>
             {% endif %}
         </div>
-        
-        <div class="flex items-center gap-3">
-            <div id="bulk-controls" class="hidden flex items-center gap-3 animate-in fade-in slide-in-from-left-4">
-                <span class="text-[10px] font-black text-cyan uppercase ml-2">الإجراءات الجماعية:</span>
-                <select name="bulk_tier" class="bg-slate-800 border-none rounded-lg text-[9px] font-black p-2 text-white">
+
+        <div class="flex items-center gap-2 shrink-0">
+            <button type="submit" class="btn btn-primary btn-sm flex-1 lg:flex-initial">
+                <i class="fas fa-search"></i>
+                <span>بحث</span>
+            </button>
+            {% if query or current_status or selected_store_id %}
+            <a href="{% url 'control_users_list' %}{% if all_stores %}?all_stores=1{% endif %}" class="btn btn-outline btn-sm flex-1 lg:flex-initial">
+                <i class="fas fa-rotate-left"></i>
+                <span>إعادة ضبط</span>
+            </a>
+            {% endif %}
+        </div>
+    </form>
+
+    <!-- POST Bulk Actions Form -->
+    <form method="post" id="bulk-form">
+        {% csrf_token %}
+        <input type="hidden" name="all_stores" value="{% if all_stores %}1{% else %}0{% endif %}">
+
+        <!-- Bulk Controls Toolbar (shown when users are selected) -->
+        <div id="bulk-controls" class="hidden px-4 sm:px-5 py-3 border-b border-cyan/20 bg-cyan/5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-black text-cyan">الإجراءات الجماعية</span>
+                <span id="selected-count-badge" class="badge primary">0 محدد</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <select name="bulk_tier" class="builder-input flex-1 sm:w-44 !min-h-[34px] !py-1.5 text-xs">
                     <option value="">تغيير الفئة...</option>
                     {% for val, label in tiers %}
                     <option value="{{ val }}">{{ label }}</option>
                     {% endfor %}
                 </select>
-                <button type="submit" name="action" value="bulk_update" class="btn btn-primary btn-sm py-2 px-4 rounded-lg text-[9px]">تطبيق</button>
+                <button type="submit" name="action" value="bulk_update" class="btn btn-primary btn-sm">
+                    <i class="fas fa-check"></i>
+                    <span>تطبيق</span>
+                </button>
             </div>
         </div>
-    </div>
 
-    <div class="table-responsive">
-        <table class="admin-table w-full text-right">
-            <thead>
-                <tr>
-                    <th class="p-5 w-10"><input type="checkbox" id="select-all" class="rounded border-white/10 bg-slate-800 text-cyan focus:ring-cyan/20"></th>
-                    <th class="p-5">المستخدم</th>
-                    <th class="p-5 text-center">المتجر التابع له</th>
-                    <th class="p-5 text-center">الفئة (Tier)</th>
-                    <th class="p-5 text-center">الرصيد والديون</th>
-                    <th class="p-5 text-center">أمن الحساب</th>
-                    <th class="p-5 text-center">الحالة والانضمام</th>
-                    <th class="p-5 text-left">إجراءات</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for user in users %}
-                <tr class="hover:bg-white/[0.01] transition-colors border-b border-white/[0.02]">
-                    <td class="p-5"><input type="checkbox" name="user_ids" value="{{ user.id }}" class="user-checkbox rounded border-white/10 bg-slate-800 text-cyan"></td>
-                    <td class="p-5">
-                        <div class="flex items-center gap-4">
-                            <div class="w-10 h-10 rounded-xl bg-slate-800 border border-white/5 flex items-center justify-center text-xs font-black text-slate-400 group-hover:bg-cyan group-hover:text-black transition-all">
-                                {{ user.email|slice:":1"|upper }}
+        <!-- Mobile Select All Bar -->
+        <div class="md:hidden px-4 py-2.5 border-b border-white/5 bg-black/20 flex items-center justify-between">
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-300 cursor-pointer">
+                <input type="checkbox" id="mobile-select-all" class="w-4 h-4 rounded border-white/20 bg-slate-800 text-cyan">
+                <span>تحديد الكل ({{ users|length }})</span>
+            </label>
+            <span class="text-[11px] font-bold text-slate-500">عرض الهاتف</span>
+        </div>
+
+        <!-- Mobile Cards View (< 768px) -->
+        <div class="md:hidden divide-y divide-white/5">
+            {% for u in users %}
+            <div class="p-4 flex flex-col gap-3">
+                <!-- Card Header: Checkbox + User Info + Status -->
+                <div class="flex items-start justify-between gap-2.5">
+                    <div class="flex items-start gap-2.5 min-w-0 flex-1">
+                        <input type="checkbox" data-sync-user="{{ u.id }}" class="mobile-user-checkbox mt-1 w-4 h-4 rounded border-white/20 bg-slate-800 text-cyan shrink-0">
+                        <div class="w-9 h-9 rounded-xl bg-slate-800 border border-white/10 flex items-center justify-center text-xs font-black text-cyan shrink-0">
+                            {{ u.email|slice:":1"|upper }}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="font-black text-white text-sm truncate">{{ u.get_full_name|default:u.username }}</div>
+                            <div class="text-[11px] text-slate-400 font-mono truncate">{{ u.email }}</div>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                                <span class="text-[10px] text-cyan font-bold">{{ u.get_role_display }}</span>
+                                <span class="text-slate-600">•</span>
+                                <span class="text-[10px] text-slate-500">{{ u.date_joined|date:"d M Y" }}</span>
                             </div>
-                            <div>
-                                <div class="font-black text-white text-sm">{{ user.get_full_name|default:user.username }}</div>
-                                <div class="text-[10px] text-slate-500 flex items-center gap-2 mt-0.5">
-                                    <span class="font-mono">{{ user.email }}</span>
-                                    <span class="w-1 h-1 rounded-full bg-slate-700"></span>
-                                    <span class="text-cyan font-bold">{{ user.get_role_display }}</span>
+                        </div>
+                    </div>
+                    <span class="badge shrink-0 {% if u.status == 'active' %}success{% elif u.status == 'suspended' %}warning{% else %}danger{% endif %}">
+                        {{ u.get_status_display }}
+                    </span>
+                </div>
+
+                <!-- Badges Row: Store + Platform + IP -->
+                <div class="flex flex-wrap items-center gap-1.5">
+                    {% if u.store %}
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black bg-cyan/10 text-cyan border border-cyan/20">
+                            <i class="fas fa-store text-[9px]"></i> {{ u.store.name }}
+                        </span>
+                    {% elif u.owned_stores.exists %}
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                            <i class="fas fa-crown text-[9px]"></i> مالك متجر ({{ u.owned_stores.count }})
+                        </span>
+                    {% else %}
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black bg-slate-800 text-slate-400 border border-white/5">
+                            <i class="fas fa-layer-group text-[9px]"></i> رقميات (الرئيسية)
+                        </span>
+                    {% endif %}
+
+                    {% if u.is_mobile_app %}
+                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-black bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                            <i class="fas fa-mobile-screen-button text-[9px]"></i> تطبيق أندرويد
+                        </span>
+                    {% else %}
+                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-800 text-slate-400 border border-white/5">
+                            <i class="fas fa-globe text-[9px]"></i> متصفح ويب
+                        </span>
+                    {% endif %}
+
+                    {% if u.last_ip %}
+                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-mono bg-white/[0.03] text-slate-400 border border-white/5">
+                            <i class="fas fa-location-dot text-[8px] text-cyan"></i> {{ u.last_country|default:u.last_ip }}
+                        </span>
+                    {% endif %}
+                </div>
+
+                <!-- Financial Row: Balance & Debt -->
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="flex items-center justify-between bg-emerald-500/5 px-3 py-2 rounded-xl border border-emerald-500/15">
+                        <span class="text-[10px] font-black text-emerald-400/80">المتاح</span>
+                        <span class="font-mono text-xs font-black text-emerald-400">{{ u.wallet.available_balance }}</span>
+                    </div>
+                    <div class="flex items-center justify-between {% if u.wallet.debt_balance > 0 %}bg-rose-500/10 border-rose-500/20{% else %}bg-white/[0.02] border-white/5{% endif %} px-3 py-2 rounded-xl border">
+                        <span class="text-[10px] font-black {% if u.wallet.debt_balance > 0 %}text-rose-400{% else %}text-slate-500{% endif %}">الديون</span>
+                        <span class="font-mono text-xs font-black {% if u.wallet.debt_balance > 0 %}text-rose-400{% else %}text-slate-500{% endif %}">{{ u.wallet.debt_balance }}</span>
+                    </div>
+                </div>
+
+                <!-- Actions Row: Tier Select + Manage Button -->
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <select onchange="updateUserTier('{{ u.id }}', this.value, this)" data-current="{{ u.tier }}" data-tier-user="{{ u.id }}" class="tier-select builder-input !min-h-[36px] !py-1.5 text-xs text-cyan cursor-pointer">
+                        {% for val, label in tiers %}
+                        <option value="{{ val }}" {% if u.tier == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <a href="{% url 'control_user_moderate' u.public_uuid %}" class="btn btn-outline btn-sm w-full">
+                        <i class="fas fa-sliders"></i>
+                        <span>إدارة الحساب</span>
+                    </a>
+                </div>
+            </div>
+            {% empty %}
+            <div class="p-12 text-center text-slate-500 text-sm">
+                لا يوجد مستخدمين يطابقون معايير البحث.
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Desktop Table View (>= 768px) -->
+        <div class="hidden md:block table-responsive">
+            <table class="admin-table w-full text-right">
+                <thead>
+                    <tr>
+                        <th class="w-10"><input type="checkbox" id="select-all" class="rounded border-white/10 bg-slate-800 text-cyan focus:ring-cyan/20"></th>
+                        <th>المستخدم</th>
+                        <th class="text-center">المتجر التابع له</th>
+                        <th class="text-center">الفئة (Tier)</th>
+                        <th class="text-center">الرصيد والديون</th>
+                        <th class="text-center">أمن الحساب</th>
+                        <th class="text-center">الحالة والانضمام</th>
+                        <th class="text-left">إجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users %}
+                    <tr class="hover:bg-white/[0.015] transition-colors border-b border-white/[0.03]">
+                        <td><input type="checkbox" name="user_ids" value="{{ u.id }}" class="user-checkbox rounded border-white/10 bg-slate-800 text-cyan"></td>
+                        <td>
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-slate-800 border border-white/5 flex items-center justify-center text-xs font-black text-slate-300 shrink-0">
+                                    {{ u.email|slice:":1"|upper }}
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="font-black text-white text-sm truncate">{{ u.get_full_name|default:u.username }}</div>
+                                    <div class="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5">
+                                        <span class="font-mono">{{ u.email }}</span>
+                                        <span class="w-1 h-1 rounded-full bg-slate-700"></span>
+                                        <span class="text-cyan font-bold">{{ u.get_role_display }}</span>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    </td>
-                    <td class="p-5 text-center">
-                        {% if user.store %}
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[10px] font-black bg-cyan/10 text-cyan border border-cyan/20">
-                                <i class="fas fa-store text-[9px]"></i>
-                                {{ user.store.name }}
-                            </span>
-                        {% elif user.owned_stores.exists %}
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[10px] font-black bg-purple-500/10 text-purple-400 border border-purple-500/20" title="{% for s in user.owned_stores.all %}{{ s.name }}{% if not forloop.last %}، {% endif %}{% endfor %}">
-                                <i class="fas fa-crown text-[9px]"></i>
-                                مالك متجر ({{ user.owned_stores.count }})
-                            </span>
-                        {% else %}
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[10px] font-black bg-slate-800 text-slate-400 border border-white/5">
-                                <i class="fas fa-layer-group text-[9px]"></i>
-                                رقميات (الرئيسية)
-                            </span>
-                        {% endif %}
-                    </td>
-                    <td class="p-5 text-center">
-                        <select onchange="updateUserTier('{{ user.id }}', this.value, this)" data-current="{{ user.tier }}" class="tier-select bg-slate-900/80 border border-white/10 rounded-xl px-3 py-1.5 text-[11px] font-black text-cyan hover:border-cyan/50 focus:border-cyan focus:ring-1 focus:ring-cyan transition-all cursor-pointer">
-                            {% for val, label in tiers %}
-                            <option value="{{ val }}" {% if user.tier == val %}selected{% endif %}>{{ label }}</option>
-                            {% endfor %}
-                        </select>
-                    </td>
-                    <td class="p-5">
-                        <div class="flex flex-col items-center gap-1.5">
-                            <div class="flex items-center gap-2 bg-emerald-500/5 px-3 py-1.5 rounded-xl border border-emerald-500/10">
-                                <span class="text-[9px] font-black text-emerald-500/60 uppercase">متاح</span>
-                                <span class="font-mono text-xs font-black text-emerald-400">{{ user.wallet.available_balance }}</span>
-                            </div>
-                            {% if user.wallet.debt_balance > 0 %}
-                            <div class="flex items-center gap-2 bg-rose-500/5 px-3 py-1.5 rounded-xl border border-rose-500/10">
-                                <span class="text-[9px] font-black text-rose-500/60 uppercase">ديون</span>
-                                <span class="font-mono text-xs font-black text-rose-400">{{ user.wallet.debt_balance }}</span>
-                            </div>
-                            {% endif %}
-                        </div>
-                    </td>
-                    <td class="p-5">
-                        <div class="flex flex-col items-center gap-1.5">
-                            {% if user.last_ip %}
-                            <div class="font-mono text-[10px] text-slate-300">{{ user.last_ip }}</div>
-                            <div class="text-[9px] text-cyan font-bold flex items-center gap-1">
-                                <i class="fas fa-location-dot text-[7px]"></i>
-                                {{ user.last_country }} - {{ user.last_city }}
-                            </div>
-                            {% else %}
-                            <span class="text-[9px] text-slate-600 italic">لا يوجد بيانات</span>
-                            {% endif %}
-                            
-                            <!-- Platform Badge (App vs Browser) -->
-                            {% if user.is_mobile_app %}
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shadow-sm" title="مستخدم تطبيق رقميات أندرويد">
-                                <i class="fas fa-mobile-screen-button text-[8px]"></i> تطبيق أندرويد
-                            </span>
-                            {% else %}
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-800 text-slate-400 border border-white/5" title="مستخدم متصفح الويب">
-                                <i class="fas fa-globe text-[8px]"></i> متصفح ويب
-                            </span>
-                            {% endif %}
-                        </div>
-                    </td>
-                    <td class="p-5">
-                        <div class="flex flex-col items-center gap-2">
-                            <div class="flex items-center gap-2">
-                                <span class="w-2 h-2 rounded-full animate-pulse {% if user.status == 'active' %}bg-emerald-500 shadow-[0_0_10px_rgba(16,185,129,0.5)]{% elif user.status == 'suspended' %}bg-amber-500 shadow-[0_0_10px_rgba(245,158,11,0.5)]{% else %}bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.5)]{% endif %}"></span>
-                                <span class="text-[11px] font-black {% if user.status == 'active' %}text-emerald-400{% elif user.status == 'suspended' %}text-amber-400{% else %}text-rose-400{% endif %}">
-                                    {{ user.get_status_display }}
+                        </td>
+                        <td class="text-center">
+                            {% if u.store %}
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[10px] font-black bg-cyan/10 text-cyan border border-cyan/20 whitespace-nowrap">
+                                    <i class="fas fa-store text-[9px]"></i>
+                                    {{ u.store.name }}
                                 </span>
+                            {% elif u.owned_stores.exists %}
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[10px] font-black bg-purple-500/10 text-purple-400 border border-purple-500/20 whitespace-nowrap" title="{% for s in u.owned_stores.all %}{{ s.name }}{% if not forloop.last %}، {% endif %}{% endfor %}">
+                                    <i class="fas fa-crown text-[9px]"></i>
+                                    مالك متجر ({{ u.owned_stores.count }})
+                                </span>
+                            {% else %}
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[10px] font-black bg-slate-800 text-slate-400 border border-white/5 whitespace-nowrap">
+                                    <i class="fas fa-layer-group text-[9px]"></i>
+                                    رقميات (الرئيسية)
+                                </span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <select onchange="updateUserTier('{{ u.id }}', this.value, this)" data-current="{{ u.tier }}" data-tier-user="{{ u.id }}" class="tier-select bg-slate-900/80 border border-white/10 rounded-xl px-3 py-1.5 text-[11px] font-black text-cyan hover:border-cyan/50 focus:border-cyan focus:ring-1 focus:ring-cyan transition-all cursor-pointer">
+                                {% for val, label in tiers %}
+                                <option value="{{ val }}" {% if u.tier == val %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <div class="flex flex-col items-center gap-1.5">
+                                <div class="flex items-center gap-2 bg-emerald-500/5 px-3 py-1 rounded-xl border border-emerald-500/10 whitespace-nowrap">
+                                    <span class="text-[9px] font-black text-emerald-500/70">متاح</span>
+                                    <span class="font-mono text-xs font-black text-emerald-400">{{ u.wallet.available_balance }}</span>
+                                </div>
+                                {% if u.wallet.debt_balance > 0 %}
+                                <div class="flex items-center gap-2 bg-rose-500/5 px-3 py-1 rounded-xl border border-rose-500/10 whitespace-nowrap">
+                                    <span class="text-[9px] font-black text-rose-500/70">ديون</span>
+                                    <span class="font-mono text-xs font-black text-rose-400">{{ u.wallet.debt_balance }}</span>
+                                </div>
+                                {% endif %}
                             </div>
-                            <span class="text-[9px] text-slate-600 font-bold uppercase tracking-tighter">انضم في: {{ user.date_joined|date:"d M Y" }}</span>
-                        </div>
-                    </td>
-                    <td class="p-5 text-left">
-                        <div class="flex justify-end">
-                            <a href="{% url 'control_user_moderate' user.public_uuid %}" class="btn btn-sm h-9 px-6 rounded-xl border-white/5 bg-white/5 hover:bg-cyan hover:text-black font-black uppercase text-[9px] transition-all">
-                                إدارة
-                            </a>
-                        </div>
-                    </td>
-                </tr>
-                {% empty %}
-                <tr><td colspan="8" class="p-20 text-center text-slate-600 italic">لا يوجد مستخدمين يطابقون معايير البحث.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-
-</form>
+                        </td>
+                        <td>
+                            <div class="flex flex-col items-center gap-1.5">
+                                {% if u.last_ip %}
+                                <div class="font-mono text-[10px] text-slate-300">{{ u.last_ip }}</div>
+                                <div class="text-[9px] text-cyan font-bold flex items-center gap-1">
+                                    <i class="fas fa-location-dot text-[7px]"></i>
+                                    {{ u.last_country }} - {{ u.last_city }}
+                                </div>
+                                {% else %}
+                                <span class="text-[9px] text-slate-600 italic">لا يوجد بيانات</span>
+                                {% endif %}
+                                
+                                {% if u.is_mobile_app %}
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 whitespace-nowrap">
+                                    <i class="fas fa-mobile-screen-button text-[8px]"></i> تطبيق أندرويد
+                                </span>
+                                {% else %}
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-800 text-slate-400 border border-white/5 whitespace-nowrap">
+                                    <i class="fas fa-globe text-[8px]"></i> متصفح ويب
+                                </span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td>
+                            <div class="flex flex-col items-center gap-1.5">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="w-2 h-2 rounded-full {% if u.status == 'active' %}bg-emerald-500{% elif u.status == 'suspended' %}bg-amber-500{% else %}bg-rose-500{% endif %}"></span>
+                                    <span class="text-[11px] font-black {% if u.status == 'active' %}text-emerald-400{% elif u.status == 'suspended' %}text-amber-400{% else %}text-rose-400{% endif %}">
+                                        {{ u.get_status_display }}
+                                    </span>
+                                </div>
+                                <span class="text-[10px] text-slate-500 font-bold whitespace-nowrap">{{ u.date_joined|date:"d M Y" }}</span>
+                            </div>
+                        </td>
+                        <td class="text-left">
+                            <div class="flex justify-end">
+                                <a href="{% url 'control_user_moderate' u.public_uuid %}" class="btn btn-outline btn-sm">
+                                    <i class="fas fa-sliders"></i>
+                                    <span>إدارة</span>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="8" class="p-16 text-center text-slate-500 italic">لا يوجد مستخدمين يطابقون معايير البحث.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </form>
+</div>
 
 <script>
-    // Selection logic
-    const selectAll = document.getElementById('select-all');
-    const checkboxes = document.querySelectorAll('.user-checkbox');
-    const bulkControls = document.getElementById('bulk-controls');
+    (function() {
+        const selectAll = document.getElementById('select-all');
+        const mobileSelectAll = document.getElementById('mobile-select-all');
+        const checkboxes = Array.from(document.querySelectorAll('.user-checkbox'));
+        const mobileCheckboxes = Array.from(document.querySelectorAll('.mobile-user-checkbox'));
+        const bulkControls = document.getElementById('bulk-controls');
+        const countBadge = document.getElementById('selected-count-badge');
 
-    function updateBulkVisibility() {
-        const anyChecked = Array.from(checkboxes).some(cb => cb.checked);
-        bulkControls.classList.toggle('hidden', !anyChecked);
-    }
+        function updateBulkVisibility() {
+            const checkedCount = checkboxes.filter(cb => cb.checked).length;
+            if (bulkControls) bulkControls.classList.toggle('hidden', checkedCount === 0);
+            if (countBadge) countBadge.textContent = checkedCount + ' محدد';
+            const allChecked = checkboxes.length > 0 && checkedCount === checkboxes.length;
+            if (selectAll) selectAll.checked = allChecked;
+            if (mobileSelectAll) mobileSelectAll.checked = allChecked;
+        }
 
-    selectAll.addEventListener('change', () => {
-        checkboxes.forEach(cb => cb.checked = selectAll.checked);
-        updateBulkVisibility();
-    });
+        function setAll(checked) {
+            checkboxes.forEach(cb => cb.checked = checked);
+            mobileCheckboxes.forEach(cb => cb.checked = checked);
+            updateBulkVisibility();
+        }
 
-    checkboxes.forEach(cb => {
-        cb.addEventListener('change', updateBulkVisibility);
-    });
+        if (selectAll) selectAll.addEventListener('change', () => setAll(selectAll.checked));
+        if (mobileSelectAll) mobileSelectAll.addEventListener('change', () => setAll(mobileSelectAll.checked));
+
+        checkboxes.forEach(cb => {
+            cb.addEventListener('change', () => {
+                const mobileCb = document.querySelector(`.mobile-user-checkbox[data-sync-user="${cb.value}"]`);
+                if (mobileCb) mobileCb.checked = cb.checked;
+                updateBulkVisibility();
+            });
+        });
+
+        mobileCheckboxes.forEach(mcb => {
+            mcb.addEventListener('change', () => {
+                const desktopCb = checkboxes.find(cb => cb.value === mcb.dataset.syncUser);
+                if (desktopCb) desktopCb.checked = mcb.checked;
+                updateBulkVisibility();
+            });
+        });
+    })();
 
     // Instant Inline Tier Update
     function updateUserTier(userId, newTier, selectEl) {
         const originalValue = selectEl.getAttribute('data-current') || selectEl.value;
-        selectEl.disabled = true;
-        selectEl.classList.add('opacity-50');
+        const relatedSelects = document.querySelectorAll(`select[data-tier-user="${userId}"]`);
+        relatedSelects.forEach(s => {
+            s.disabled = true;
+            s.classList.add('opacity-50');
+        });
 
         const formData = new FormData();
         formData.append('action', 'update_single_tier');
@@ -243,46 +400,32 @@
         })
         .then(r => r.json())
         .then(data => {
-            selectEl.disabled = false;
-            selectEl.classList.remove('opacity-50');
+            relatedSelects.forEach(s => {
+                s.disabled = false;
+                s.classList.remove('opacity-50');
+            });
             if (data.status === 'success') {
-                selectEl.setAttribute('data-current', newTier);
-                selectEl.classList.add('!border-emerald-500', '!text-emerald-400');
-                setTimeout(() => {
-                    selectEl.classList.remove('!border-emerald-500', '!text-emerald-400');
-                }, 1500);
+                relatedSelects.forEach(s => {
+                    s.value = newTier;
+                    s.setAttribute('data-current', newTier);
+                    s.classList.add('!border-emerald-500', '!text-emerald-400');
+                    setTimeout(() => {
+                        s.classList.remove('!border-emerald-500', '!text-emerald-400');
+                    }, 1500);
+                });
             } else {
                 alert(data.message || 'حدث خطأ أثناء تحديث الفئة');
-                selectEl.value = originalValue;
+                relatedSelects.forEach(s => s.value = originalValue);
             }
         })
-        .catch(err => {
-            selectEl.disabled = false;
-            selectEl.classList.remove('opacity-50');
+        .catch(() => {
+            relatedSelects.forEach(s => {
+                s.disabled = false;
+                s.classList.remove('opacity-50');
+                s.value = originalValue;
+            });
             alert('فشل الاتصال بالخادم أثناء تحديث الفئة.');
-            selectEl.value = originalValue;
         });
     }
-
-    // Reveal animation
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            if (entry.isIntersecting) entry.target.classList.add('visible');
-        });
-    }, { threshold: 0.1 });
-    document.querySelectorAll('.reveal').forEach(el => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(20px)';
-        el.style.transition = 'all 0.6s cubic-bezier(0.2, 1, 0.3, 1)';
-        observer.observe(el);
-    });
-    document.addEventListener('DOMContentLoaded', () => {
-        document.querySelectorAll('.reveal').forEach(el => {
-            setTimeout(() => {
-                el.style.opacity = '1';
-                el.style.transform = 'translateY(0)';
-            }, 100);
-        });
-    });
 </script>
 {% endblock %}

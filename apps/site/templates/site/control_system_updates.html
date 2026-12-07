@@ -375,7 +375,9 @@
                 <thead>
                     <tr class="text-slate-400 border-b border-white/5 text-[11px] uppercase tracking-wider font-bold">
                         <th class="py-3 px-4">الإصدار (Commit)</th>
+                        {% comment %} Temporarily hidden: رسالة التحديث
                         <th class="py-3 px-4">رسالة التحديث</th>
+                        {% endcomment %}
                         <th class="py-3 px-4">الناشر</th>
                         <th class="py-3 px-4">تاريخ الالتزام</th>
                         <th class="py-3 px-4 text-center">الإجراء</th>
@@ -398,9 +400,11 @@
                             </div>
                         </td>
 
+                        {% comment %} Temporarily hidden: رسالة التحديث
                         <td class="py-3.5 px-4 font-bold text-slate-200 max-w-md">
                             <span class="line-clamp-2" title="{{ c.message }}">{{ c.message }}</span>
                         </td>
+                        {% endcomment %}
 
                         <td class="py-3.5 px-4 whitespace-nowrap text-slate-400">
                             <div class="flex items-center gap-2">
@@ -432,7 +436,7 @@
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="5" class="py-8 text-center text-slate-500">
+                        <td colspan="4" class="py-8 text-center text-slate-500">
                             <i class="fas fa-code-branch text-2xl mb-2 block"></i>
                             لم يتم العثور على سجل إصدارات Git.
                         </td>
@@ -463,10 +467,12 @@
                 <span class="text-slate-400">الإصدار المستهدف:</span>
                 <span id="modalCommitHash" class="hash-pill font-mono font-bold text-rose-300"></span>
             </div>
+            {% comment %} Temporarily hidden: رسالة الإصدار
             <div class="flex items-start justify-between gap-4">
                 <span class="text-slate-400 whitespace-nowrap">رسالة الإصدار:</span>
                 <span id="modalCommitMessage" class="font-bold text-slate-200 text-left line-clamp-2"></span>
             </div>
+            {% endcomment %}
             <div class="flex items-center justify-between">
                 <span class="text-slate-400">تاريخ الإصدار:</span>
                 <span id="modalCommitDate" class="font-mono text-slate-400"></span>
@@ -499,7 +505,8 @@
 <script>
 function openRollbackModal(fullHash, shortHash, message, date) {
     document.getElementById('modalCommitHash').innerText = shortHash;
-    document.getElementById('modalCommitMessage').innerText = message;
+    const msgEl = document.getElementById('modalCommitMessage');
+    if (msgEl) msgEl.innerText = message;
     document.getElementById('modalCommitDate').innerText = date;
     document.getElementById('modalInputHash').value = fullHash;
     document.getElementById('rollbackModal').classList.add('active');

@@ -31,14 +31,16 @@
 {% endif %}
 
 <div class="glass-panel overflow-hidden reveal">
-    <div class="p-6 border-b border-white/5 bg-white/[0.01] flex flex-wrap gap-4 items-center justify-between">
-        <form method="get" class="flex-grow w-full max-w-md">
-            <div class="relative group">
-                <i class="fas fa-search absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-cyan transition-colors"></i>
-                <input type="text" name="q" value="{{ query|default:'' }}" placeholder="بحث برقم المرجع أو بريد المستخدم..." class="w-full pr-11 bg-slate-900/50 border-white/10 rounded-xl focus:border-cyan/50 text-xs py-3">
+    <div class="p-4 sm:p-6 border-b border-white/5 bg-white/[0.01] flex flex-col lg:flex-row flex-wrap gap-3 items-stretch lg:items-center justify-between">
+        <form method="get" class="flex-grow w-full lg:max-w-md flex items-center gap-2">
+            {% if current_status %}<input type="hidden" name="status" value="{{ current_status }}">{% endif %}
+            <div class="relative group flex-1">
+                <i class="fas fa-search absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-cyan transition-colors text-xs pointer-events-none"></i>
+                <input type="text" name="q" value="{{ query|default:'' }}" placeholder="بحث برقم المرجع أو بريد المستخدم..." class="builder-input w-full !pr-10">
             </div>
+            <button type="submit" class="btn btn-primary btn-sm">بحث</button>
         </form>
-        <div class="flex flex-wrap items-center gap-2 bg-slate-900/40 p-1.5 rounded-xl border border-white/5">
+        <div class="flex flex-wrap items-center gap-1.5 bg-slate-900/40 p-1.5 rounded-xl border border-white/5">
             <a href="?" class="px-4 py-1.5 rounded-lg text-[10px] font-black transition-all {% if not current_status %}bg-cyan text-black{% else %}text-slate-400 hover:text-white{% endif %}">الكل</a>
             <a href="?status=refund_pending" class="px-4 py-1.5 rounded-lg text-[10px] font-black transition-all inline-flex items-center gap-1.5 {% if current_status == 'refund_pending' %}bg-rose-600 text-white{% else %}text-rose-300 hover:text-white{% endif %}" style="{% if pending_refunds_count > 0 and current_status != 'refund_pending' %}background: rgba(225, 29, 72, 0.16); border: 1px solid rgba(244, 63, 94, 0.35);{% endif %}">
                 <i class="fas fa-rotate-left"></i>

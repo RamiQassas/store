@@ -233,7 +233,7 @@
   <!-- ====================================================================
        2. SYSTEM ALERTS / FLASH MESSAGES
        ==================================================================== -->
-  {% if messages %}
+  {% if messages and not '/control/' in request.path and not '/admin/' in request.path %}
   <div class="rq-container" style="margin-top: 1rem;">
     {% for message in messages %}
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.85rem 1.15rem; margin-bottom: 0.5rem; border-radius: 12px; font-size: 0.86rem; font-weight: 700; background: {% if 'error' in message.tags or 'danger' in message.tags %}var(--rq-danger-soft){% elif 'success' in message.tags %}var(--rq-accent-soft){% else %}var(--rq-primary-soft){% endif %}; color: {% if 'error' in message.tags or 'danger' in message.tags %}var(--rq-danger){% elif 'success' in message.tags %}var(--rq-accent){% else %}var(--rq-primary-light){% endif %}; border: 1px solid var(--rq-border);">

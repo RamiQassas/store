@@ -1,17 +1,18 @@
-{% extends "site/base.html" %}
+{% extends "site/control_base.html" %}
 {% block title %}إدارة تعليقات العملاء | لوحة التحكم{% endblock %}
 
-{% block content %}
-<div class="container pb-20">
-    <div class="flex items-center justify-between mb-8">
+{% block control_content %}
+<div class="pb-12">
+    <div class="page-head">
         <div>
-            <h1 class="text-3xl font-black text-white">إدارة مراجعات العملاء</h1>
-            <p class="text-slate-500 text-sm">راجع واقبل التعليقات لتظهر في الواجهة الرئيسية.</p>
+            <span class="eyebrow">Customer Reviews</span>
+            <h1>إدارة مراجعات العملاء</h1>
+            <p class="text-slate-400 text-xs sm:text-sm mt-1">راجع واقبل التعليقات لتظهر في الواجهة الرئيسية.</p>
         </div>
-        <div class="flex gap-2">
-            <a href="?approved=0" class="btn btn-outline btn-sm {% if status_filter == '0' %}!bg-white/10{% endif %}">بانتظار الموافقة</a>
-            <a href="?approved=1" class="btn btn-outline btn-sm {% if status_filter == '1' %}!bg-white/10{% endif %}">المقبولة</a>
-            <a href="?" class="btn btn-outline btn-sm {% if not status_filter %}!bg-white/10{% endif %}">الكل</a>
+        <div class="control-actions-bar flex flex-wrap gap-2">
+            <a href="?approved=0" class="btn {% if status_filter == '0' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">بانتظار الموافقة</a>
+            <a href="?approved=1" class="btn {% if status_filter == '1' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">المقبولة</a>
+            <a href="?" class="btn {% if not status_filter %}btn-primary{% else %}btn-outline{% endif %} btn-sm">الكل</a>
         </div>
     </div>
 

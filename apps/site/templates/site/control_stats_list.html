@@ -1,18 +1,25 @@
-{% extends "site/base.html" %}
+{% extends "site/control_base.html" %}
 {% block title %}إدارة الإحصائيات | لوحة التحكم{% endblock %}
 
-{% block content %}
-<div class="container pb-20">
-    <div class="flex items-center justify-between mb-8">
+{% block control_content %}
+<div class="pb-12">
+    <div class="page-head">
         <div>
-            <h1 class="text-3xl font-black text-white">إدارة إحصائيات المنصة</h1>
-            <p class="text-slate-500 text-sm">أضف أو عدل الأرقام التي تظهر في الصفحة الرئيسية.</p>
+            <span class="eyebrow">Homepage Metrics</span>
+            <h1>إدارة إحصائيات المنصة</h1>
+            <p class="text-slate-400 text-xs sm:text-sm mt-1">أضف أو عدل الأرقام التي تظهر في الصفحة الرئيسية.</p>
         </div>
-        <a href="{% url 'control_stat_create' %}" class="btn btn-primary px-6">إضافة إحصائية جديدة</a>
+        <div class="control-actions-bar flex flex-wrap gap-2">
+            <a href="{% url 'control_stat_create' %}" class="btn btn-primary">
+                <i class="fas fa-plus"></i>
+                <span>إضافة إحصائية جديدة</span>
+            </a>
+        </div>
     </div>
 
     <div class="glass-panel overflow-hidden">
-        <table class="w-full text-right border-collapse">
+        <div class="table-responsive">
+        <table class="admin-table w-full text-right border-collapse">
             <thead>
                 <tr class="bg-white/5 border-b border-white/5">
                     <th class="p-6 text-xs font-black text-slate-500 uppercase">التسمية</th>
@@ -52,6 +59,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
     </div>
 </div>
 {% endblock %}
