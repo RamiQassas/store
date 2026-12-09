@@ -424,7 +424,7 @@
             <div class="rq-phone-island"></div>
             <div class="rq-phone-head">
               <div class="rq-phone-brand">
-                <span class="rq-phone-brand-ico"><i class="fas fa-bolt"></i></span>
+                <span class="rq-phone-brand-ico" style="background: #050b16; border: 1px solid rgba(34,211,238,0.5); overflow: hidden; padding: 1px;"><img src="{% static 'site/img/logo-icon.png' %}?v=20261210" alt="رقميات" style="width: 100%; height: 100%; object-fit: contain; border-radius: 50%;"></span>
                 <span>رقميات | Raqamiyat</span>
               </div>
               <span style="display:inline-flex;align-items:center;gap:4px;font-size:0.64rem;color:#34d399;font-weight:800;">
@@ -449,7 +449,7 @@
                     {% if p.image_url %}
                     <img src="{{ p.image_url }}" alt="{{ p.name }}" loading="lazy">
                     {% else %}
-                    <i class="fas fa-microchip"></i>
+                    <img src="{% static 'site/img/logo-icon.png' %}?v=20261210" alt="رقميات" style="width: 100%; height: 100%; object-fit: contain;">
                     {% endif %}
                   </div>
                   <div class="rq-phone-item-body">

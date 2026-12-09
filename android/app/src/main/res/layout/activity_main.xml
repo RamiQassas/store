@@ -65,20 +65,20 @@
             android:paddingHorizontal="12dp">
 
             <com.google.android.material.card.MaterialCardView
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                app:cardBackgroundColor="#111C33"
-                app:cardCornerRadius="12dp"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                app:cardBackgroundColor="#071226"
+                app:cardCornerRadius="19dp"
                 app:cardElevation="0dp"
-                app:strokeColor="#55FBBF24"
-                app:strokeWidth="1dp">
+                app:strokeColor="#8822D3EE"
+                app:strokeWidth="1.2dp">
 
                 <ImageView
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:contentDescription="رقميات"
                     android:padding="2dp"
-                    android:src="@mipmap/ic_launcher" />
+                    android:src="@drawable/raqamiyat_icon" />
             </com.google.android.material.card.MaterialCardView>
 
             <LinearLayout
@@ -102,7 +102,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="RAQAMIYAT STORE"
-                    android:textColor="#FBBF24"
+                    android:textColor="#22D3EE"
                     android:textSize="9sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -689,10 +689,10 @@
         android:visibility="gone">
 
         <ImageView
-            android:layout_width="76dp"
-            android:layout_height="76dp"
+            android:layout_width="96dp"
+            android:layout_height="96dp"
             android:layout_marginBottom="16dp"
-            android:src="@mipmap/ic_launcher" />
+            android:src="@drawable/raqamiyat_logo" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -749,12 +749,12 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Animated Luxury Splash Screen Overlay -->
+    <!-- Animated Cyber-Circuit Splash Screen Overlay -->
     <RelativeLayout
         android:id="@+id/splash_overlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#050811"
+        android:background="#050B16"
         android:elevation="28dp">
 
         <LinearLayout
@@ -766,30 +766,30 @@
             android:orientation="vertical">
 
             <com.google.android.material.card.MaterialCardView
-                android:layout_width="92dp"
-                android:layout_height="92dp"
-                android:layout_marginBottom="16dp"
-                app:cardBackgroundColor="#0F172A"
-                app:cardCornerRadius="26dp"
-                app:cardElevation="12dp"
-                app:strokeColor="#66FBBF24"
-                app:strokeWidth="1.5dp">
+                android:layout_width="124dp"
+                android:layout_height="124dp"
+                android:layout_marginBottom="18dp"
+                app:cardBackgroundColor="#071226"
+                app:cardCornerRadius="62dp"
+                app:cardElevation="14dp"
+                app:strokeColor="#9922D3EE"
+                app:strokeWidth="2dp">
 
                 <ImageView
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:padding="6dp"
-                    android:src="@mipmap/ic_launcher" />
+                    android:padding="4dp"
+                    android:src="@drawable/raqamiyat_logo" />
             </com.google.android.material.card.MaterialCardView>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="4dp"
-                android:letterSpacing="0.05"
+                android:letterSpacing="0.06"
                 android:text="رقميات | RAQAMIYAT"
-                android:textColor="#FDE047"
-                android:textSize="21sp"
+                android:textColor="#22D3EE"
+                android:textSize="22sp"
                 android:textStyle="bold" />
 
             <TextView

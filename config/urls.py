@@ -243,17 +243,33 @@ def platform_logo_view(request, variant="horizontal"):
     """
     Directly serves the official Raqamiyat platform logo.
     Guaranteed 200 OK without relying on Nginx static volume collections.
-    Supports ?type=square or /logo-square.jpg for square icon,
-    and /logo.jpg, /logo-horizontal.jpg for horizontal corporate logo.
+    Supports:
+      - variant='png' / /logo.png / /static/site/img/logo.png (ShamCash official transparent PNG)
+      - variant='icon' / /static/site/img/logo-icon.png (R circuit emblem PNG)
+      - variant='favicon' / /favicon.ico
+      - variant='square' or ?type=square / /logo-square.jpg
+      - variant='horizontal' / /logo.jpg / /logo-horizontal.jpg
     """
     import os
     from django.conf import settings
     from django.http import HttpResponse, Http404
 
     req_type = request.GET.get("type", "").lower()
-    is_square = (variant == "square" or req_type == "square")
-
-    filename = "raqamiyat_logo_square.jpg" if is_square else "raqamiyat_logo_horizontal.jpg"
+    if variant == "png" or req_type == "png":
+        filename = "logo.png"
+        content_type = "image/png"
+    elif variant == "icon" or req_type == "icon":
+        filename = "logo-icon.png"
+        content_type = "image/png"
+    elif variant == "favicon":
+        filename = "favicon.ico"
+        content_type = "image/x-icon"
+    elif variant == "square" or req_type == "square":
+        filename = "raqamiyat_logo_square.jpg"
+        content_type = "image/jpeg"
+    else:
+        filename = "raqamiyat_logo_horizontal.jpg"
+        content_type = "image/jpeg"
 
     candidate_paths = [
         os.path.join(settings.BASE_DIR, "apps", "site", "static", "site", "img", filename),
@@ -268,8 +284,8 @@ def platform_logo_view(request, variant="horizontal"):
             try:
                 with open(p, "rb") as f:
                     content = f.read()
-                resp = HttpResponse(content, content_type="image/jpeg")
-                resp["Cache-Control"] = "public, max-age=31536000, immutable"
+                resp = HttpResponse(content, content_type=content_type)
+                resp["Cache-Control"] = "public, max-age=86400"
                 resp["Access-Control-Allow-Origin"] = "*"
                 return resp
             except Exception:
@@ -283,12 +299,15 @@ from apps.common.auto_deploy import github_auto_deploy_view
 urlpatterns = [
     path("robots.txt", robots_txt),
     path("sitemap.xml", sitemap_xml_view, name="sitemap_xml"),
-    path("logo/", platform_logo_view, {"variant": "horizontal"}, name="platform_logo_default"),
-    path("logo.jpg", platform_logo_view, {"variant": "horizontal"}, name="platform_logo_jpg"),
-    path("logo.png", platform_logo_view, {"variant": "horizontal"}, name="platform_logo_png"),
+    path("favicon.ico", platform_logo_view, {"variant": "favicon"}, name="platform_favicon"),
+    path("logo/", platform_logo_view, {"variant": "png"}, name="platform_logo_default"),
+    path("logo.jpg", platform_logo_view, {"variant": "square"}, name="platform_logo_jpg"),
+    path("logo.png", platform_logo_view, {"variant": "png"}, name="platform_logo_png"),
     path("logo-horizontal.jpg", platform_logo_view, {"variant": "horizontal"}, name="platform_logo_horizontal"),
     path("logo-square.jpg", platform_logo_view, {"variant": "square"}, name="platform_logo_square"),
-    path("raqamiyat-logo.jpg", platform_logo_view, {"variant": "horizontal"}, name="platform_logo_alt"),
+    path("raqamiyat-logo.jpg", platform_logo_view, {"variant": "square"}, name="platform_logo_alt"),
+    path("static/site/img/logo.png", platform_logo_view, {"variant": "png"}, name="static_logo_png_fallback"),
+    path("static/site/img/logo-icon.png", platform_logo_view, {"variant": "icon"}, name="static_logo_icon_fallback"),
     path("static/site/img/raqamiyat_logo_official.jpg", platform_logo_view, {"variant": "horizontal"}, name="static_official_logo_fallback"),
     path("static/site/img/raqamiyat_logo_horizontal.jpg", platform_logo_view, {"variant": "horizontal"}, name="static_horizontal_logo_fallback"),
     path("static/site/img/raqamiyat_logo_square.jpg", platform_logo_view, {"variant": "square"}, name="static_square_logo_fallback"),

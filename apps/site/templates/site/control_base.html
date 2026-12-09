@@ -39,7 +39,7 @@
 <style>
     /* Premium Sham Cash Admin Redesign - Raqamiyat v4.0 Elite */
     :root {
-        --admin-bg: #030712;
+        --admin-bg: #050b16;
         --admin-panel: rgba(15, 23, 42, 0.78);
         --admin-border: rgba(255, 255, 255, 0.07);
         --admin-sidebar-w: 280px;
@@ -740,7 +740,7 @@
     <!-- Mobile Admin Header -->
     <div class="mobile-admin-header">
         <a href="{% url 'control_dashboard' %}" class="flex items-center gap-2.5 no-underline">
-            <div class="brand-logo" style="width: 34px; height: 34px; font-size: 1rem; border-radius: 10px;"><i class="fas fa-bolt"></i></div>
+            <div class="brand-logo" style="width: 38px; height: 38px; border-radius: 50%; padding: 2px; background: radial-gradient(circle, #0d1e38 0%, #050b16 100%); border: 1.5px solid rgba(34,211,238,0.5); overflow: hidden;"><img src="{% static 'site/img/logo-icon.png' %}?v=20261210" alt="رقميات" style="width: 100%; height: 100%; object-fit: contain; border-radius: 50%;"></div>
             <div class="flex flex-col">
                 <span class="text-xs font-black text-white leading-tight">مركز التحكم</span>
                 <span class="text-[9px] font-bold text-cyan-400 leading-tight">{% if is_tenant %}{{ STORE_NAME }}{% else %}رقميات{% endif %}</span>
@@ -778,7 +778,7 @@
                     <span class="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">لوحة التحكم للتاجر</span>
                 </div>
             {% else %}
-                <div class="brand-logo"><i class="fas fa-bolt"></i></div>
+                <div class="brand-logo" style="width: 52px; height: 52px; border-radius: 50%; padding: 2px; background: radial-gradient(circle, #0d1e38 0%, #050b16 100%); border: 1.5px solid rgba(34,211,238,0.55); box-shadow: 0 0 22px rgba(6,182,212,0.40); overflow: hidden;"><img src="{% static 'site/img/logo.png' %}?v=20261210" alt="رقميات" style="width: 100%; height: 100%; object-fit: contain; border-radius: 50%;"></div>
                 <div class="stack gap-0.5">
                     <span class="text-xl font-black text-white tracking-tight">رقميات | RAQAMIYAT</span>
                     <span class="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">مركز التحكم الإصدار 4.0</span>

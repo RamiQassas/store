@@ -7,15 +7,27 @@
 <div class="rq-container">
 
   <!-- ====================================================================
-       1. PRODUCT-FIRST HERO SHOWCASE
+       1. CYBER-CIRCUIT BRAND HERO SHOWCASE
        ==================================================================== -->
   <section class="rq-retail-hero">
     <div class="rq-retail-hero-grid">
       <div>
-        <span class="rq-hero-eyebrow">
-          <i class="fas fa-bolt"></i>
-          <span>{% if is_tenant %}{{ STORE_NAME }}{% else %}متجر رقميات للتقنية والمنتجات الأصلية{% endif %}</span>
-        </span>
+        <div class="rq-hero-brand-row">
+          <div class="rq-hero-brand-emblem">
+            {% if is_tenant and STORE_LOGO %}
+            <img src="{{ STORE_LOGO.url }}" alt="{{ STORE_NAME }}">
+            {% else %}
+            <img src="{% static 'site/img/logo.png' %}?v=20261210" alt="شعار رقميات الرسمي">
+            {% endif %}
+          </div>
+          <div>
+            <span class="rq-hero-eyebrow" style="margin-bottom: 0.25rem;">
+              <i class="fas fa-bolt"></i>
+              <span>{% if is_tenant %}{{ STORE_NAME }}{% else %}منصة رقميات الرسمية | RAQAMIYAT{% endif %}</span>
+            </span>
+            <div style="font-size: 0.76rem; color: #94a3b8; font-weight: 700;">الهوية الرقمية المعتمدة • دفع فوري عبر شام كاش وبيميرا</div>
+          </div>
+        </div>
         <h1 class="rq-hero-title">
           {% if is_tenant %}
             اكتشف أحدث إصدارات <span class="rq-hero-title-accent">{{ STORE_NAME }}</span>
@@ -24,7 +36,7 @@
           {% endif %}
         </h1>
         <p class="rq-hero-desc">
-          منتجات منتقاة بعناية، أسعار واضحة، ودفع مرن عبر شام كاش أو بيميرا أو المحفظة الإلكترونية.
+          منتجات منتقاة بعناية، أسعار واضحة، ودفع مرن وآمن عبر شام كاش أو بيميرا أو المحفظة الإلكترونية.
         </p>
 
         <div class="rq-hero-actions">
@@ -32,8 +44,8 @@
             <i class="fas fa-shopping-bag"></i>
             <span>تصفح المنتجات</span>
           </a>
-          <a href="{% url 'download_android_apk' %}" class="rq-btn-secondary" style="background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #e0f2fe; font-weight: 800; height: 46px; padding: 0 1.25rem;">
-            <i class="fab fa-android" style="color: #38bdf8;"></i>
+          <a href="{% url 'download_android_apk' %}" class="rq-btn-secondary" style="background: rgba(34, 211, 238, 0.12); border: 1px solid rgba(34, 211, 238, 0.40); color: #cffafe; font-weight: 800; height: 46px; padding: 0 1.25rem;">
+            <i class="fab fa-android" style="color: #2dd4bf;"></i>
             <span>تطبيق الأندرويد</span>
           </a>
         </div>

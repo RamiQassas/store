@@ -1,14 +1,14 @@
 <resources>
     <style name="Theme.RaqamiyatApp" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">#F59E0B</item>
-        <item name="colorPrimaryVariant">#D97706</item>
-        <item name="colorSecondary">#22D3EE</item>
-        <item name="colorOnPrimary">#030712</item>
-        <item name="colorSurface">#0E1628</item>
+        <item name="colorPrimary">#06B6D4</item>
+        <item name="colorPrimaryVariant">#0891B2</item>
+        <item name="colorSecondary">#14B8A6</item>
+        <item name="colorOnPrimary">#050B16</item>
+        <item name="colorSurface">#0A1527</item>
         <item name="colorOnSurface">#F8FAFC</item>
-        <item name="android:statusBarColor">#050811</item>
-        <item name="android:navigationBarColor">#050811</item>
-        <item name="android:windowBackground">#050811</item>
+        <item name="android:statusBarColor">#050B16</item>
+        <item name="android:navigationBarColor">#050B16</item>
+        <item name="android:windowBackground">#050B16</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Raqamiyat.BottomSheet</item>
     </style>
 

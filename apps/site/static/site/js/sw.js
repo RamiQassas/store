@@ -6,7 +6,7 @@
  * - Background Sync for Offline Orders
  */
 
-const CACHE_VERSION = 'raqamiyat-v20261015-scroll-touch-final';
+const CACHE_VERSION = 'raqamiyat-v20261210-cyber-brand-v1';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const IMAGE_CACHE = `${CACHE_VERSION}-images`;
@@ -19,8 +19,10 @@ const PRECACHE_ASSETS = [
     '/control/camera-studio/',
     '/api/offline-catalog/',
     '/static/site/manifest.webmanifest',
-    '/static/site/img/app-icon.svg',
-    '/static/site/img/raqamiyat_logo_official.jpg'
+    '/static/site/img/logo.png',
+    '/static/site/img/logo-icon.png',
+    '/static/site/img/icon-192.png',
+    '/static/site/img/raqamiyat_logo_square.jpg'
 ];
 
 // Install: Cache critical core assets and take over immediately
