@@ -9608,7 +9608,7 @@ def api_app_syriatel_request(request):
         _, rem_sec = _expire_syriatel_tx_if_needed(tx)
         return JsonResponse({
             "status": "success",
-            "message": "تم إرسال رمز التحقق (OTP) عبر SMS إلى رقم سيريتل كاش الخاص بك.",
+            "message": "تم إرسال رمز التحقق برسالة نصية إلى رقم هاتفك.",
             "transaction_id": tx.transaction_id,
             "customer_msisdn": tx.customer_msisdn,
             "remaining_seconds": rem_sec,
@@ -9739,7 +9739,7 @@ def api_app_syriatel_resend_otp(request):
         tx.refresh_from_db()
         return JsonResponse({
             "status": "success",
-            "message": "تمت إعادة إرسال رمز التحقق (OTP) بنجاح.",
+            "message": "تمت إعادة إرسال رمز التحقق بنجاح.",
             "transaction_id": tx.transaction_id,
             "resend_count": tx.resend_count,
             "remaining_seconds": rem_sec,

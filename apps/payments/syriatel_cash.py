@@ -92,87 +92,87 @@ SYRIATEL_ERROR_CATALOG: Dict[int, Dict[str, Any]] = {
         "action": "success",
     },
     -3: {
-        "message_ar": "المبلغ المدخل غير صالح.",
+        "message_ar": "المبلغ غير صالح.",
         "action": "invalid_amount",
     },
     -4: {
-        "message_ar": "يرجى التأكد من إدخال رقم هاتف سيريتل صحيح.",
+        "message_ar": "رقم الهاتف غير صالح.",
         "action": "invalid_customer_msisdn",
     },
     -6: {
-        "message_ar": "رقم الهاتف المدخل غير مفعل حالياً، يرجى التحقق منه.",
+        "message_ar": "رقم الهاتف غير مفعل.",
         "action": "customer_inactive",
     },
     -7: {
-        "message_ar": "تعذر إتمام الدفع عبر سيريتل كاش حالياً، يرجى المحاولة لاحقاً أو اختيار وسيلة دفع أخرى.",
+        "message_ar": "الخدمة غير متاحة حالياً.",
         "action": "merchant_inactive",
     },
     -8: {
-        "message_ar": "رقم الهاتف المدخل لا يملك محفظة سيريتل كاش مفعلة.",
+        "message_ar": "لا توجد محفظة سيريتل كاش لهذا الرقم.",
         "action": "customer_no_wallet",
     },
     -10: {
-        "message_ar": "تعذر إتمام الدفع عبر سيريتل كاش حالياً، يرجى المحاولة لاحقاً أو اختيار وسيلة دفع أخرى.",
+        "message_ar": "الخدمة غير متاحة حالياً.",
         "action": "merchant_no_wallet",
     },
     -13: {
-        "message_ar": "لا يوجد رصيد كافٍ في محفظة سيريتل كاش الخاصة بك لإتمام العملية.",
+        "message_ar": "الرصيد غير كافٍ في محفظة سيريتل كاش.",
         "action": "insufficient_balance",
     },
     -17: {
-        "message_ar": "تجاوز المبلغ الحد اليومي المسموح به في محفظة سيريتل كاش.",
+        "message_ar": "تم تجاوز الحد اليومي المسموح به.",
         "action": "daily_limit_exceeded",
     },
     -95: {
-        "message_ar": "تم تجاوز الحد الأقصى لمحاولات رمز التحقق، يرجى بدء عملية جديدة.",
+        "message_ar": "تم تجاوز الحد الأقصى لمحاولات رمز التحقق.",
         "action": "otp_tries_exceeded",
     },
     -96: {
-        "message_ar": "رمز التحقق المدخل غير صحيح، يرجى التأكد والمحاولة مجدداً.",
+        "message_ar": "رمز التحقق غير صحيح.",
         "action": "invalid_otp",
     },
     -97: {
-        "message_ar": "العملية غير صالحة أو منتهية الصلاحية، يرجى المحاولة من جديد.",
+        "message_ar": "العملية غير صالحة أو منتهية الصلاحية.",
         "action": "invalid_or_expired_transaction",
     },
     -98: {
-        "message_ar": "انتهت صلاحية العملية، يرجى بدء عملية جديدة.",
+        "message_ar": "انتهت صلاحية العملية.",
         "action": "expired_transaction",
     },
     -99: {
-        "message_ar": "يرجى التأكد من إدخال جميع البيانات المطلوبة والمحاولة مجدداً.",
+        "message_ar": "يرجى إدخال جميع البيانات المطلوبة.",
         "action": "null_parameters",
     },
     -100: {
-        "message_ar": "تعذر إتمام العملية عبر سيريتل كاش حالياً، يرجى المحاولة لاحقاً.",
+        "message_ar": "تعذر إتمام العملية، يرجى المحاولة لاحقاً.",
         "action": "technical_error",
     },
     -101: {
-        "message_ar": "تعذر إتمام العملية حالياً، يرجى بدء عملية دفع جديدة.",
+        "message_ar": "تعذر إتمام العملية، يرجى المحاولة من جديد.",
         "action": "duplicated_transaction_id",
     },
     -102: {
-        "message_ar": "خدمة الدفع عبر سيريتل كاش غير متاحة مؤقتاً، يرجى المحاولة لاحقاً أو اختيار وسيلة دفع أخرى.",
+        "message_ar": "الخدمة غير متاحة حالياً.",
         "action": "ip_or_merchant_not_defined",
     },
     -103: {
-        "message_ar": "تعذر إتمام العملية حالياً. في حال تم خصم المبلغ، يرجى التواصل مع الدعم الفني للمتابعة.",
+        "message_ar": "تعذر إتمام العملية، يرجى التواصل مع الدعم الفني.",
         "action": "merchant_credit_error_refund_due",
     },
     -104: {
-        "message_ar": "انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد.",
+        "message_ar": "انتهت صلاحية رمز التحقق.",
         "action": "expired_otp",
     },
     -105: {
-        "message_ar": "الحساب غير نشط حالياً، يرجى التحقق من حالة المحفظة.",
+        "message_ar": "الحساب غير نشط.",
         "action": "inactive_account",
     },
     -170: {
-        "message_ar": "تعذر إتمام الدفع عبر سيريتل كاش لهذا الرقم حالياً، يرجى اختيار وسيلة دفع أخرى.",
+        "message_ar": "تعذر الدفع بهذا الرقم حالياً.",
         "action": "test_phase_restricted_gsm",
     },
     -500: {
-        "message_ar": "تعذر إتمام العملية حالياً، يرجى المحاولة مرة أخرى.",
+        "message_ar": "تعذر إتمام العملية، يرجى المحاولة مجدداً.",
         "action": "invalid_token",
     },
 }
@@ -1085,7 +1085,7 @@ class SyriatelCashClient:
             ch for ch in str(otp_code or "").translate(_ARABIC_DIGITS_MAP).strip() if ch.isascii() and ch.isalnum()
         )
         if not clean_otp:
-            raise SyriatelCashError.local("SYR-1007", "يرجى إدخال رمز التحقق (OTP) المرسل برسالة SMS.", action="invalid_otp")
+            raise SyriatelCashError.local("SYR-1007", "يرجى إدخال رمز التحقق المرسل إلى هاتفك.", action="invalid_otp")
 
         # Check 10-minute OTP validity window locally if not already confirmed
         if (

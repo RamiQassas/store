@@ -122,11 +122,11 @@
       </div>
       <div>
         <label class="text-[11px] font-bold text-slate-300 block mb-1">اسم المستخدم (username)</label>
-        <input type="text" name="username" value="{{ config.username }}" placeholder="merchant_user" dir="ltr" class="syr-dash-input font-mono" required>
+        <input type="password" name="username" autocomplete="new-password" placeholder="{% if config.username %}محفوظ — اتركه فارغاً للإبقاء عليه{% else %}أدخل اسم المستخدم{% endif %}" dir="ltr" class="syr-dash-input font-mono" {% if not config.username %}required{% endif %}>
       </div>
       <div>
         <label class="text-[11px] font-bold text-slate-300 block mb-1">كلمة المرور (password)</label>
-        <input type="password" name="password" placeholder="{% if config.password %}محفوظة — اتركها فارغة للإبقاء عليها{% else %}أدخل كلمة المرور{% endif %}" dir="ltr" class="syr-dash-input font-mono">
+        <input type="password" name="password" autocomplete="new-password" placeholder="{% if config.password %}محفوظة — اتركها فارغة للإبقاء عليها{% else %}أدخل كلمة المرور{% endif %}" dir="ltr" class="syr-dash-input font-mono" {% if not config.password %}required{% endif %}>
       </div>
       <div>
         <label class="text-[11px] font-bold text-slate-300 block mb-1">رابط API الأساسي (Base URL)</label>

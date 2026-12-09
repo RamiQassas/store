@@ -273,7 +273,7 @@ def syriatel_payment_request_ajax(request, transaction_id: str):
         _, rem_sec = _expire_syriatel_tx_if_needed(tx)
         return JsonResponse({
             "status": "ok",
-            "message": "تم إرسال رمز التحقق (OTP) برسالة SMS إلى رقم سيريتل كاش الخاص بك (صالح لمدة 10 دقائق).",
+            "message": "تم إرسال رمز التحقق برسالة نصية إلى رقم هاتفك.",
             "transaction_id": tx.transaction_id,
             "customer_msisdn": tx.customer_msisdn,
             "remaining_seconds": rem_sec,
@@ -363,7 +363,7 @@ def syriatel_resend_otp_ajax(request, transaction_id: str):
         tx.refresh_from_db()
         return JsonResponse({
             "status": "ok",
-            "message": "تمت إعادة إرسال رمز التحقق (OTP) إلى رقم هاتفك بنجاح.",
+            "message": "تمت إعادة إرسال رمز التحقق إلى رقم هاتفك بنجاح.",
             "transaction_id": tx.transaction_id,
             "resend_count": tx.resend_count,
             "remaining_seconds": rem_sec,
@@ -550,7 +550,7 @@ def syriatel_admin_test_token_view(request):
         rem = cfg.token_remaining_seconds
         messages.success(
             request,
-            f"نجح الاتصال بواجهة getToken ({client._resolve_endpoint_url('getToken')})! رمز الجلسة فعال ({token[:6]}...) ومتبقي من صلاحيته: {rem} ثانية.",
+            f"نجح الاتصال ببوابة سيريتل كاش ({client._resolve_endpoint_url('getToken')}) وتم تفعيل الجلسة بنجاح (متبقي: {rem} ثانية).",
         )
     except SyriatelCashError as exc:
         out_ip = ""

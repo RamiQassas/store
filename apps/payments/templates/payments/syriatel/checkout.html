@@ -371,7 +371,7 @@
       </div>
       <div style="margin-top: 0.55rem; padding: 0.55rem 0.8rem; border-radius: 10px; background: rgba(220, 38, 38, 0.06); border: 1px solid rgba(220, 38, 38, 0.22); font-size: 0.74rem; font-weight: 700; color: #991b1b;">
         <i class="fas fa-comment-sms" style="margin-left: 0.3rem;"></i>
-        ستصلك رسالة SMS من سيريتل تتضمن رمز التحقق (OTP) والمبلغ ورسوم سيريتل المقتطعة.
+        ستصلك رسالة نصية من سيريتل تتضمن رمز التحقق والمبلغ ورسوم الخدمة.
       </div>
     </div>
 
@@ -432,7 +432,7 @@
         <span class="gw-step-sep"></span>
         <span id="syr-stepper-2" class="gw-step-pill {% if tx.status == 'otp_sent' %}active{% endif %}">
           <i class="fas fa-shield-halved"></i>
-          <span>2. تأكيد رمز OTP</span>
+          <span>2. تأكيد رمز التحقق</span>
         </span>
       </div>
 
@@ -455,7 +455,7 @@
 
         <button type="button" id="syr-btn-request" onclick="sendSyriatelPaymentRequest()" class="gw-btn">
           <i class="fas fa-paper-plane"></i>
-          <span>إرسال رمز التحقق (OTP)</span>
+          <span>إرسال رمز التحقق</span>
         </button>
       </div>
 
@@ -466,7 +466,7 @@
           <strong id="syr-phone-display" class="font-mono" dir="ltr" style="color: #0f172a; background: #ffffff; padding: 0.18rem 0.55rem; border-radius: 8px; border: 1px solid #fecaca;">{{ display_phone }}</strong>
         </div>
 
-        <label class="gw-label" for="syr-otp-input">رمز التحقق المرسل من سيريتل (OTP)</label>
+        <label class="gw-label" for="syr-otp-input">رمز التحقق المرسل من سيريتل</label>
         <input type="text" id="syr-otp-input" class="gw-otp-field font-mono" placeholder="••••••" maxlength="8" dir="ltr" inputmode="numeric" autocomplete="one-time-code" oninput="enforceSyrOtpInput(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSyriatelPayment();}">
         <p class="gw-hint" style="text-align: center; margin-top: -0.35rem; margin-bottom: 0.85rem;">
           صلاحية الرمز <strong>10 دقائق</strong> • المحاولات المتبقية: <strong id="syr-tries-left" class="font-mono">{{ tx.otp_tries_remaining }}</strong> من 3
@@ -479,7 +479,7 @@
 
         <button type="button" id="syr-btn-resend" onclick="resendSyriatelOtp()" class="gw-btn-secondary">
           <i class="fas fa-rotate-right"></i>
-          <span id="syr-resend-label">إعادة إرسال رمز التحقق (Resend OTP)</span>
+          <span id="syr-resend-label">إعادة إرسال رمز التحقق</span>
         </button>
 
         <div style="text-align: center; margin-top: 0.8rem;">
@@ -783,7 +783,7 @@
         if (left <= 0) {
           clearInterval(resendCooldownTimer);
           btn.disabled = false;
-          lbl.textContent = 'إعادة إرسال رمز التحقق (Resend OTP)';
+          lbl.textContent = 'إعادة إرسال رمز التحقق';
         } else {
           lbl.textContent = 'إعادة إرسال الرمز متاحة بعد ' + left + ' ثانية';
         }

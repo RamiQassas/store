@@ -1012,7 +1012,7 @@ fun SyriatelCashOtpBottomSheet(
             }
 
             if (syrState.step == 1) {
-                Text("أدخل رقم سيريتل كاش الخاص بك (093 / 098 / 099) لإرسال رمز التحقق OTP:", color = RaqTextSecondary, fontSize = 13.sp)
+                Text("أدخل رقم سيريتل كاش الخاص بك (093 / 098 / 099) لإرسال رمز التحقق:", color = RaqTextSecondary, fontSize = 13.sp)
                 if (savedPhones.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(savedPhones) { ph ->
@@ -1039,14 +1039,14 @@ fun SyriatelCashOtpBottomSheet(
                     colors = ButtonDefaults.buttonColors(containerColor = RaqCoralRed, contentColor = Color.White),
                     modifier = Modifier.fillMaxWidth().height(52.dp)
                 ) {
-                    Text(if (syrState.isBusy) "جاري إرسال رمز OTP..." else "إرسال رمز التحقق (OTP)", fontWeight = FontWeight.ExtraBold)
+                    Text(if (syrState.isBusy) "جاري إرسال رمز التحقق..." else "إرسال رمز التحقق", fontWeight = FontWeight.ExtraBold)
                 }
             } else {
-                Text("أدخل رمز التحقق (OTP) الذي وصلك من سيريتل إلى ${syrState.phone} (صالح لمدة 10 دقائق):", color = RaqTextSecondary, fontSize = 13.sp)
+                Text("أدخل رمز التحقق الذي وصلك من سيريتل إلى ${syrState.phone} (صالح لمدة 10 دقائق):", color = RaqTextSecondary, fontSize = 13.sp)
                 OutlinedTextField(
                     value = otpInput,
                     onValueChange = { otpInput = it.filter { c -> c.isDigit() } },
-                    label = { Text("رمز التحقق سيريتل (OTP)") },
+                    label = { Text("رمز التحقق من سيريتل") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -1070,7 +1070,7 @@ fun SyriatelCashOtpBottomSheet(
                 ) {
                     Icon(Icons.Filled.Refresh, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("إعادة إرسال رمز التحقق (Resend OTP)", color = RaqCyan, fontWeight = FontWeight.Bold)
+                    Text("إعادة إرسال رمز التحقق", color = RaqCyan, fontWeight = FontWeight.Bold)
                 }
             }
         }
