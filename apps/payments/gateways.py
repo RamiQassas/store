@@ -1107,7 +1107,7 @@ class SyriatelCashGateway(BasePaymentGateway):
         """Creates a Syriatel Cash checkout transaction for a wallet deposit."""
         from django.urls import reverse
         from apps.common.models import Currency
-        from apps.payments.syriatel_cash import SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP, SyriatelCashError
+        from apps.payments.syriatel_cash import check_syriatel_daily_limit, SyriatelCashError
 
         store = getattr(deposit, "store", None)
         client = self.get_client(store=store)
@@ -1127,11 +1127,10 @@ class SyriatelCashGateway(BasePaymentGateway):
                 syp_amount = Decimal(str(deposit.amount)) * Decimal("15000")
 
         clean_syp = max(1, int(round(float(syp_amount))))
-        pm = getattr(deposit, "payment_method", None)
-        if clean_syp > SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP and not getattr(pm, "is_unlimited", False):
-            raise PaymentGatewayError(
-                f"الحد اليومي الأقصى للإنفاق عبر محفظة سيريتل كاش هو {SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP:,} ليرة سورية."
-            )
+        try:
+            check_syriatel_daily_limit(deposit.user, clean_syp)
+        except SyriatelCashError as err:
+            raise PaymentGatewayError(str(err)) from err
 
         try:
             tx_record = client.create_checkout_transaction(
@@ -1192,7 +1191,7 @@ class SyriatelCashGateway(BasePaymentGateway):
         """Creates a Syriatel Cash checkout transaction for a direct product or cart order."""
         from django.urls import reverse
         from apps.common.models import Currency
-        from apps.payments.syriatel_cash import SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP, SyriatelCashError
+        from apps.payments.syriatel_cash import check_syriatel_daily_limit, SyriatelCashError
 
         store = getattr(order, "store", None)
         client = self.get_client(store=store)
@@ -1224,10 +1223,10 @@ class SyriatelCashGateway(BasePaymentGateway):
         else:
             charge_amount = max(1, int(round(float(exact_amount * syp_rate))))
 
-        if charge_amount > SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP:
-            raise PaymentGatewayError(
-                f"الحد الأقصى للشراء عبر سيريتل كاش هو {SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP:,} ليرة سورية."
-            )
+        try:
+            check_syriatel_daily_limit(order.customer, charge_amount)
+        except SyriatelCashError as err:
+            raise PaymentGatewayError(str(err)) from err
 
         try:
             tx_record = client.create_checkout_transaction(

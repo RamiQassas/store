@@ -207,11 +207,11 @@ class PaymentMethod(TimeStampedModel):
                 min_val = max(min_val, Decimal("1.00"))
                 if not self.is_unlimited:
                     max_val = min(max_val, Decimal("50000.00"))
-            # For Syriatel Cash in SYP, enforce Syriatel's 550,000 SYP daily expenditure cap (Error -17) unless method is unlimited
+            # For Syriatel Cash in SYP, enforce 50,000 SYP daily expenditure cap (resets at 12:00 AM Syria time)
             elif gw_provider == "syriatel_cash" and str(currency.code).upper() == "SYP":
                 min_val = max(min_val, Decimal("1.00"))
                 if not self.is_unlimited:
-                    max_val = min(max_val, Decimal("550000.00"))
+                    max_val = min(max_val, Decimal("50000.00"))
         else:
             min_val = min_usd
             max_val = effective_max_usd

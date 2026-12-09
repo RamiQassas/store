@@ -338,14 +338,46 @@ class SyriatelCashEngineTests(TestCase):
         gw = gateway_for(gw_obj)
         self.assertIsInstance(gw, SyriatelCashGateway)
 
-        # Deposit exceeding Syriatel's 550,000 SYP daily expenditure limit (Error -17) should be blocked
+        # Deposit exceeding 50,000 SYP daily expenditure limit should be blocked
         big_dep = DepositRequest.objects.create(
             user=self.user,
             payment_method=pm,
             currency=self.syp,
-            amount=Decimal("600000.00"),
-            final_amount=Decimal("600000.00"),
+            amount=Decimal("60000.00"),
+            final_amount=Decimal("60000.00"),
             status=DepositRequest.Status.PENDING,
         )
         with self.assertRaises(PaymentGatewayError):
             gw.create_payment(big_dep)
+
+    def test_50k_daily_cumulative_limit_resets_at_damascus_midnight(self):
+        from datetime import datetime, timezone as dt_timezone
+        from apps.payments.syriatel_cash import check_syriatel_daily_limit
+
+        # 2026-12-09 20:30 UTC == 2026-12-09 23:30 Asia/Damascus (UTC+3)
+        before_midnight = datetime(2026, 12, 9, 20, 30, 0, tzinfo=dt_timezone.utc)
+        # 2026-12-09 21:05 UTC == 2026-12-10 00:05 Asia/Damascus (next Syria day!)
+        after_midnight = datetime(2026, 12, 9, 21, 5, 0, tzinfo=dt_timezone.utc)
+
+        SyriatelCashTransaction.objects.create(
+            config=self.config,
+            transaction_id="TX-DAMASCUS-DAY1",
+            user=self.user,
+            merchant_msisdn="0931111111",
+            customer_msisdn="0934567890",
+            amount=35000,
+            status=SyriatelCashTransaction.Status.PAID,
+            confirmed_at=before_midnight,
+        )
+
+        # Same Syria day: 35,000 + 20,000 = 55,000 > 50,000 -> blocked
+        with self.assertRaises(SyriatelCashError):
+            check_syriatel_daily_limit(self.user, 20000, now=before_midnight)
+
+        # Same Syria day: 35,000 + 15,000 = 50,000 -> allowed
+        rem = check_syriatel_daily_limit(self.user, 15000, now=before_midnight)
+        self.assertEqual(rem, 0)
+
+        # After 12:00 AM Syria time -> limit resets to full 50,000 SYP!
+        rem_next_day = check_syriatel_daily_limit(self.user, 50000, now=after_midnight)
+        self.assertEqual(rem_next_day, 0)

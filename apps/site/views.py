@@ -1581,8 +1581,8 @@ def deposits(request):
                 syp_curr = Currency.all_objects.filter(code__iexact="SYP", is_active=True).first()
                 base_usd = currency.to_base(amount, "deposit")
                 syr_syp_amount = syp_curr.from_base(base_usd, "deposit") if syp_curr else amount
-            if syr_syp_amount < Decimal("1") or syr_syp_amount > Decimal("550000"):
-                messages.error(request, "الحد اليومي للإنفاق والإيداع عبر سيريتل كاش هو 550,000 ليرة سورية (من 1 ل.س إلى 550,000 ل.س).")
+            if syr_syp_amount < Decimal("1") or syr_syp_amount > Decimal("50000"):
+                messages.error(request, "تم تجاوز الحد اليومي المسموح به (50,000 ليرة سورية يومياً).")
                 return redirect("dashboard_deposits")
 
         # --- Task 2 & 3: Limit Checks ---
@@ -8911,7 +8911,7 @@ def _build_app_gateways_payload(request, user=None):
                 max_syp = min(max_syp, 50000.0)
                 max_usd = round(max_syp / max(syp_buy_rate, 1.0), 2)
             elif gw.provider == "syriatel_cash" and not (pm and pm.is_unlimited):
-                max_syp = min(max_syp, 550000.0)
+                max_syp = min(max_syp, 50000.0)
                 max_usd = round(max_syp / max(syp_buy_rate, 1.0), 2)
 
             is_maint = bool(gw.is_maintenance_mode or (pm and pm.is_maintenance_mode))

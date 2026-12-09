@@ -395,7 +395,7 @@
     if (code === 'mtn_pay' && Math.round(cartTotalUsd * sypRate) > 50000) {
       return;
     }
-    if (code === 'syriatel_cash' && Math.round(cartTotalUsd * sypRate) > 550000) {
+    if (code === 'syriatel_cash' && Math.round(cartTotalUsd * sypRate) > 50000) {
       return;
     }
     document.getElementById('selected-cart-payment-method').value = id;

@@ -887,7 +887,7 @@
     }
     if (code === 'syriatel_cash') {
       const qty = Math.max(1, parseInt(document.getElementById('pdp-qty-input')?.value || '1', 10) || 1);
-      if (Math.round(currentUnitBasePrice * qty * sypExchangeRate) > 550000) {
+      if (Math.round(currentUnitBasePrice * qty * sypExchangeRate) > 50000) {
         return;
       }
     }

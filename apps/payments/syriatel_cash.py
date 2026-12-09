@@ -36,9 +36,13 @@ import logging
 import os
 import random
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from typing import Any, Callable, Dict, Optional, Tuple
+try:
+    from zoneinfo import ZoneInfo
+except Exception:
+    ZoneInfo = None
 
 import requests
 from django.conf import settings
@@ -53,7 +57,7 @@ logger = logging.getLogger(__name__)
 # 1. OFFICIAL SYRIATEL CASH ERROR CATALOG (Pages 2, 3, 4, 5)
 # ══════════════════════════════════════════════════════════════════════════════
 
-SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP = 550000
+SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP = 50000
 SYRIATEL_TOKEN_VALIDITY_SECONDS = 15 * 60          # 15 minutes (Page 2)
 SYRIATEL_TOKEN_SAFETY_BUFFER_SECONDS = 30          # Refresh 30s before 15m expiry
 SYRIATEL_OTP_VALIDITY_SECONDS = 10 * 60            # 10 minutes (Page 3)
@@ -61,6 +65,76 @@ SYRIATEL_RETRY_INTERVAL_SECONDS = 2 * 60           # Every 2 minutes (Page 5 Not
 SYRIATEL_MAX_INVALID_OTP_TRIES = 3                 # 3 different invalid OTPs -> -95 (Page 4)
 
 SYRIATEL_GSM_LOCAL_PREFIXES = ("093", "098", "099")
+
+
+def _get_damascus_tz():
+    if ZoneInfo is not None:
+        try:
+            return ZoneInfo("Asia/Damascus")
+        except Exception:
+            pass
+    return dt_timezone(timedelta(hours=3))
+
+
+def get_syriatel_damascus_day_bounds(now: Optional[datetime] = None) -> Tuple[datetime, datetime]:
+    """
+    Returns (start_of_day, end_of_day) in Asia/Damascus timezone, resetting daily at 12:00 AM Syria time.
+    """
+    damascus_tz = _get_damascus_tz()
+    ref = now or timezone.now()
+    if timezone.is_naive(ref):
+        ref = ref.replace(tzinfo=dt_timezone.utc)
+    local_now = ref.astimezone(damascus_tz)
+    day_start = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
+    day_end = day_start + timedelta(days=1)
+    return day_start, day_end
+
+
+def get_syriatel_daily_usage_syp(user, now: Optional[datetime] = None) -> int:
+    """
+    Returns total PAID Syriatel Cash amount (SYP) for `user` during the current Syria calendar day
+    (resets at 12:00 AM Asia/Damascus).
+    """
+    if not user or not getattr(user, "pk", None):
+        return 0
+    from django.db.models import Q, Sum
+    from apps.payments.models import SyriatelCashTransaction
+
+    day_start, day_end = get_syriatel_damascus_day_bounds(now=now)
+    agg = (
+        SyriatelCashTransaction.objects.filter(
+            user=user,
+            status=SyriatelCashTransaction.Status.PAID,
+        )
+        .filter(
+            Q(confirmed_at__gte=day_start, confirmed_at__lt=day_end)
+            | Q(confirmed_at__isnull=True, created_at__gte=day_start, created_at__lt=day_end)
+        )
+        .aggregate(total=Sum("amount"))
+    )
+    return int(agg.get("total") or 0)
+
+
+def check_syriatel_daily_limit(user, amount_syp: int, now: Optional[datetime] = None) -> int:
+    """
+    Enforces the strict 50,000 SYP daily limit per user (resets at 12:00 AM Syria time).
+    Returns remaining allowance after this transaction if allowed; otherwise raises SyriatelCashError.
+    """
+    amt = int(amount_syp or 0)
+    if amt > SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP:
+        raise SyriatelCashError.local(
+            "SYR-1012",
+            f"تم تجاوز الحد اليومي المسموح به ({SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP:,} ليرة سورية يومياً).",
+            action="daily_limit_exceeded",
+        )
+    used_today = get_syriatel_daily_usage_syp(user, now=now)
+    if used_today + amt > SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP:
+        raise SyriatelCashError.local(
+            "SYR-1012",
+            f"تم تجاوز الحد اليومي المسموح به ({SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP:,} ليرة سورية يومياً).",
+            action="daily_limit_exceeded",
+        )
+    return max(0, SYRIATEL_DAILY_EXPENDITURE_LIMIT_SYP - (used_today + amt))
 
 SYRIATEL_STAGE_BASE_URL = "https://merchants.syriatel.sy:1443/ePayment_external_Json_test/rs/ePaymentExternalModule"
 SYRIATEL_PROD_BASE_URL = "https://merchants.syriatel.sy:1443/ePayment_external_Json/rs/ePaymentExternalModule"
@@ -396,7 +470,7 @@ class SyriatelCashClient:
         self,
         config_obj,
         transport: Optional[Callable[[str, Dict[str, str], bytes], Tuple[int, Dict[str, str], bytes]]] = None,
-        timeout: int | Tuple[int, int] = (8, 15),
+        timeout: int | Tuple[int, int] = (10, 45),
     ):
         self.config = config_obj
         self.transport = transport
@@ -584,7 +658,7 @@ class SyriatelCashClient:
             resp_data = None
             if resp_bytes:
                 try:
-                    resp_data = json.loads(resp_bytes.decode("utf-8"))
+                    resp_data = json.loads(resp_bytes.decode("utf-8-sig"))
                 except Exception:
                     resp_data = None
 
@@ -904,6 +978,7 @@ class SyriatelCashClient:
 
         clean_amount_str = format_syriatel_amount(amount_syp)
         clean_amount_int = int(clean_amount_str)
+        check_syriatel_daily_limit(user, clean_amount_int)
 
         merchant_msisdn = normalize_digits(self.config.merchant_msisdn)
         if not merchant_msisdn:
@@ -967,6 +1042,8 @@ class SyriatelCashClient:
             msisdn_format=msisdn_fmt,
         )
         clean_amount_str = format_syriatel_amount(transaction_record.amount)
+        if not is_retry:
+            check_syriatel_daily_limit(transaction_record.user, int(clean_amount_str))
 
         # If customer changed phone number after a previous paymentRequest on a fresh attempt (not a network retry),
         # Syriatel rejects reusing the same transactionID with different parameters (-101).
