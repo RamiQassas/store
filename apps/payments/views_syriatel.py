@@ -3,6 +3,7 @@ import logging
 import os
 from decimal import Decimal
 
+import requests
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
@@ -282,9 +283,6 @@ def syriatel_payment_request_ajax(request, transaction_id: str):
         tx.refresh_from_db()
         return JsonResponse({
             "status": "error",
-            "error_source": exc.source,
-            "error_code": exc.error_code,
-            "action": exc.action,
             "delivery_uncertain": tx.delivery_uncertain,
             "transaction_id": tx.transaction_id,
             "message": str(exc),
@@ -333,9 +331,6 @@ def syriatel_payment_confirm_ajax(request, transaction_id: str):
         _, cancel_url = _build_syriatel_redirect_urls(tx)
         return JsonResponse({
             "status": "error",
-            "error_source": exc.source,
-            "error_code": exc.error_code,
-            "action": exc.action,
             "otp_tries_remaining": tx.otp_tries_remaining,
             "delivery_uncertain": tx.delivery_uncertain,
             "expired": tx.status == SyriatelCashTransaction.Status.EXPIRED,
@@ -377,8 +372,6 @@ def syriatel_resend_otp_ajax(request, transaction_id: str):
         tx.refresh_from_db()
         return JsonResponse({
             "status": "error",
-            "error_code": exc.error_code,
-            "action": exc.action,
             "delivery_uncertain": tx.delivery_uncertain,
             "message": str(exc),
         }, status=400)
@@ -420,10 +413,6 @@ def syriatel_transaction_status_ajax(request, transaction_id: str):
             "message": "انتهت مهلة الدفع (10 دقائق) وتم إغلاق العملية تلقائياً.",
         })
 
-    next_retry_in = 0
-    if tx.delivery_uncertain and tx.next_retry_at:
-        next_retry_in = max(0, int((tx.next_retry_at - timezone.now()).total_seconds()))
-
     return JsonResponse({
         "status": "ok",
         "is_paid": False,
@@ -431,8 +420,6 @@ def syriatel_transaction_status_ajax(request, transaction_id: str):
         "transaction_id": tx.transaction_id,
         "remaining_seconds": remaining_seconds,
         "delivery_uncertain": tx.delivery_uncertain,
-        "pending_retry_method": tx.pending_retry_method,
-        "next_retry_in_seconds": next_retry_in,
         "otp_tries_remaining": tx.otp_tries_remaining,
     })
 
@@ -555,7 +542,7 @@ def syriatel_admin_test_token_view(request):
             f"نجح الاتصال بواجهة getToken! رمز الجلسة فعال ({token[:6]}...) ومتبقي من صلاحيته (15 دقيقة): {rem} ثانية.",
         )
     except SyriatelCashError as exc:
-        messages.error(request, f"فشل استدعاء getToken (errorCode={exc.error_code}): {exc}")
+        messages.error(request, f"فشل استدعاء getToken: {exc.admin_message}")
     except Exception as exc:
         messages.error(request, f"تعذر الاتصال بخادم سيريتل كاش ({cfg.base_url}): {exc}")
 

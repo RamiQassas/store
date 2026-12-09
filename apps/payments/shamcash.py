@@ -487,7 +487,7 @@ class ShamCashClient:
 
         if not isinstance(raw_res, dict):
             raise ShamCashError(
-                "تلقت المنصة استجابة غير متوقعة من خوادم شام كاش، يرجى المحاولة بعد قليل.",
+                "تعذر إتمام الطلب حالياً، يرجى المحاولة بعد قليل.",
                 error_code=status_code,
                 raw_response={"text": str(raw_res)},
             )
@@ -501,9 +501,9 @@ class ShamCashClient:
             )
             if not arabic_msg:
                 if status_code == 403:
-                    arabic_msg = "تم رفض الاتصال مؤقتاً من جدار حماية شام كاش، يرجى المحاولة بعد قليل."
+                    arabic_msg = "خدمة الدفع غير متاحة مؤقتاً، يرجى المحاولة بعد قليل."
                 else:
-                    arabic_msg = "تعذر إتمام الطلب لدى بوابة شام كاش، يرجى التحقق من البيانات والمحاولة مجدداً."
+                    arabic_msg = "تعذر إتمام الطلب حالياً، يرجى التحقق من البيانات والمحاولة مجدداً."
             raise ShamCashError(
                 message=arabic_msg,
                 error_code=result_code or status_code,
@@ -599,7 +599,7 @@ class ShamCashClient:
         data = res.get("data") or {}
         if not data.get("paymentUrl"):
             logger.error(f"ShamCash createBill response missing paymentUrl: {res}")
-            raise ShamCashError("لم تتضمن استجابة شام كاش رابط الدفع (paymentUrl).", raw_response=res)
+            raise ShamCashError("تعذر تجهيز رابط الدفع حالياً، يرجى المحاولة لاحقاً.", raw_response=res)
 
         return data
 

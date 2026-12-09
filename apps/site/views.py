@@ -9617,7 +9617,6 @@ def api_app_syriatel_request(request):
         tx.refresh_from_db()
         return JsonResponse({
             "status": "error",
-            "error_code": exc.error_code,
             "delivery_uncertain": tx.delivery_uncertain,
             "message": str(exc),
         }, status=400)
@@ -9694,7 +9693,6 @@ def api_app_syriatel_confirm(request):
         tx.refresh_from_db()
         return JsonResponse({
             "status": "error",
-            "error_code": exc.error_code,
             "otp_tries_remaining": tx.otp_tries_remaining,
             "delivery_uncertain": tx.delivery_uncertain,
             "message": str(exc),
@@ -9747,7 +9745,7 @@ def api_app_syriatel_resend_otp(request):
             "remaining_seconds": rem_sec,
         })
     except SyriatelCashError as exc:
-        return JsonResponse({"status": "error", "error_code": exc.error_code, "message": str(exc)}, status=400)
+        return JsonResponse({"status": "error", "message": str(exc)}, status=400)
     except Exception as exc:
         logger.exception("Native Syriatel resendOTP error: %s", exc)
         return JsonResponse({"status": "error", "message": "تعذر إعادة إرسال رمز التحقق حالياً."}, status=500)

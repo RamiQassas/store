@@ -201,12 +201,12 @@ MTN_REMOTE_ERROR_TRANSLATIONS: Dict[str, str] = {
     "invoice expired": "انتهت صلاحية الفاتورة.",
     "invoice cancelled": "تم إلغاء الفاتورة.",
     "already refunded": "الفاتورة مستردة مسبقاً.",
-    "invalid signature": "التوقيع الرقمي غير صالح لدى خادم MTN.",
-    "unauthorized": "غير مصرح (Unauthorized).",
-    "forbidden": "ممنوع (Forbidden).",
-    "internal server error": "خطأ داخلي في خادم MTN.",
-    "timeout": "انتهت مهلة الطلب (Timeout).",
-    "bad request": "خطأ في صيغة الطلب (Bad Request).",
+    "invalid signature": "تعذر إتمام العملية حالياً، يرجى المحاولة لاحقاً.",
+    "unauthorized": "خدمة الدفع غير متاحة مؤقتاً، يرجى المحاولة لاحقاً.",
+    "forbidden": "خدمة الدفع غير متاحة مؤقتاً، يرجى المحاولة لاحقاً.",
+    "internal server error": "تعذر إتمام العملية حالياً، يرجى المحاولة لاحقاً.",
+    "timeout": "تعذر إتمام العملية حالياً، يرجى المحاولة مجدداً بعد قليل.",
+    "bad request": "تعذر إتمام العملية، يرجى التحقق من البيانات والمحاولة مجدداً.",
 }
 
 
@@ -270,15 +270,14 @@ class MTNPayError(Exception):
             remote_err = str(fallback_msg).strip()
 
         translated_remote = _translate_mtn_remote_error(remote_err)
-        display_remote = translated_remote or remote_err
 
         if spec:
             msg = spec["message_ar"]
-            if display_remote and display_remote not in msg:
-                msg = f"{msg} — {display_remote}"
+            if translated_remote and translated_remote not in msg:
+                msg = f"{msg} — {translated_remote}"
             action = spec["action"]
-        elif display_remote:
-            msg = display_remote
+        elif translated_remote:
+            msg = translated_remote
             action = "transaction_error"
         else:
             msg = "تعذر إتمام العملية عبر بوابة الدفع كاش موبايل. يرجى المحاولة لاحقاً."
@@ -360,7 +359,7 @@ class MTNCryptoEngine:
         if os.path.exists(key_file):
             with open(key_file, "r", encoding="utf-8") as f:
                 return f.read().strip()
-        raise MTNPayError.local("INT-1001", "المفتاح الخاص RSA 1024 للطرفية غير موجود على الخادم.", action="require_reactivation")
+        raise MTNPayError.local("INT-1001", "خدمة الدفع عبر كاش موبايل غير متاحة مؤقتاً، يرجى المحاولة لاحقاً أو اختيار وسيلة دفع أخرى.", action="require_reactivation")
 
     @classmethod
     def get_Activation_secret_from_env(cls, terminal_id: str, provided_secret: Optional[str] = None) -> str:
@@ -539,13 +538,13 @@ class MTNPaymentClient:
         if self.terminal.is_locked:
             raise MTNPayError.local(
                 "INT-1003",
-                f"الطرفية مقفلة حالياً في النظام (محاولات={self.terminal.activation_attempts}). يرجى مراجعة لوحة تحكم MTNPay أو التواصل مع الدعم.",
+                "خدمة الدفع عبر كاش موبايل غير متاحة مؤقتاً، يرجى المحاولة لاحقاً أو اختيار وسيلة دفع أخرى.",
                 action="terminal_blocked",
             )
         if not self.terminal.is_activated:
-            raise MTNPayError.local("INT-1004", "الطرفية غير مفعلة محلياً — يرجى تفعيل نقطة البيع أولاً.", action="not_activated")
+            raise MTNPayError.local("INT-1004", "خدمة الدفع عبر كاش موبايل غير متاحة حالياً، يرجى اختيار وسيلة دفع أخرى.", action="not_activated")
         if not self.terminal.is_payment_allowed:
-            raise MTNPayError.local("INT-1005", "عملية الدفع غير مفعلة في إعدادات الطرفية المحلية.", action="check_allowed_settings")
+            raise MTNPayError.local("INT-1005", "خدمة الدفع عبر كاش موبايل غير متاحة حالياً، يرجى اختيار وسيلة دفع أخرى.", action="check_allowed_settings")
 
         limits = self.terminal.limits_info
         min_limit = limits.get("Minimum")
@@ -846,7 +845,7 @@ class MTNPaymentClient:
             )
 
             if not sig_valid:
-                raise MTNPayError.local("INT-1008", "فشل التحقق من التوقيع الرقمي (X-Signature) للاستجابة الواردة من الخادم.", action="signature_invalid", raw_response=resp_data)
+                raise MTNPayError.local("INT-1008", "تعذر إتمام العملية حالياً، يرجى المحاولة لاحقاً.", action="signature_invalid", raw_response=resp_data)
 
             if not is_ok:
                 err_code = int(errno) if errno is not None else status_code

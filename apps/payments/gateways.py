@@ -1097,7 +1097,7 @@ class SyriatelCashGateway(BasePaymentGateway):
         except SyriatelCashError as exc:
             return {
                 "ok": False,
-                "message": str(exc),
+                "message": exc.admin_message,
                 "code": exc.error_code,
             }
         except Exception as exc:

@@ -105,14 +105,16 @@ class PaymeraClient:
         Paymera expects amount as integer in Syrian Liras without decimals or commas.
         """
         if not self.api_key:
-            raise PaymeraError("Paymera API Key is not configured.")
+            logger.error("Paymera API Key is not configured.")
+            raise PaymeraError("بوابة الدفع غير متاحة حالياً، يرجى اختيار وسيلة دفع أخرى.")
         if not self.terminal_id:
-            raise PaymeraError("Paymera Terminal ID is not configured.")
+            logger.error("Paymera Terminal ID is not configured.")
+            raise PaymeraError("بوابة الدفع غير متاحة حالياً، يرجى اختيار وسيلة دفع أخرى.")
 
         # Ensure amount is clean integer without decimals (Syrian Liras do not support fractions)
         clean_amount = float(amount)
         if clean_amount <= 0:
-            raise PaymeraError(f"Invalid payment amount: {clean_amount}")
+            raise PaymeraError("المبلغ المطلوب غير صالح.")
         final_amount = int(round(clean_amount))
         if final_amount <= 0:
             final_amount = 1
@@ -140,28 +142,20 @@ class PaymeraClient:
             resp = requests.post(url, json=payload, headers=self._get_headers(), timeout=self.timeout)
         except requests.RequestException as exc:
             logger.error(f"Paymera network error calling create-payment: {exc}")
-            raise PaymeraError(f"Failed to connect to Paymera: {exc}") from exc
+            raise PaymeraError("تعذر الاتصال ببوابة الدفع حالياً، يرجى المحاولة لاحقاً.") from exc
 
         try:
             data = resp.json()
         except ValueError:
             logger.error(f"Paymera returned non-JSON response ({resp.status_code}): {resp.text[:500]}")
-            if resp.status_code == 403:
-                raise PaymeraError(
-                    "بوابة بيميرا رفضت الاتصال (HTTP 403 Forbidden). "
-                    "يرجى التأكد من: "
-                    "1) صحة رقم نقطة البيع (Terminal ID) والمفتاح السري (API Key). "
-                    "2) اعتماد عنوان IP الخارجي لسيرفر المتجر لدى بيميرا (IP Whitelisting). "
-                    "3) تطابق وضع التشغيل والرابط (تجريبي egate-t.paymera.cc أو حقيقي egate.paymera.cc)."
-                )
-            raise PaymeraError(f"Paymera invalid response (HTTP {resp.status_code})")
+            raise PaymeraError("بوابة الدفع غير متاحة مؤقتاً، يرجى المحاولة لاحقاً أو اختيار وسيلة دفع أخرى.")
 
         error_code = data.get("ErrorCode")
         error_msg = data.get("ErrorMessage", "Unknown response")
 
         if error_code != 0:
             logger.error(f"Paymera create-payment failed with code {error_code}: {error_msg}")
-            raise PaymeraError(f"Paymera error ({error_code}): {error_msg}", error_code=error_code, raw_response=data)
+            raise PaymeraError("تعذر إنشاء عملية الدفع حالياً، يرجى المحاولة لاحقاً.", error_code=error_code, raw_response=data)
 
         payload_data = data.get("Data") or {}
         payment_id = payload_data.get("paymentId")
@@ -169,7 +163,7 @@ class PaymeraClient:
 
         if not payment_id or not redirect_url:
             logger.error(f"Paymera response missing paymentId or url: {data}")
-            raise PaymeraError("Paymera response missing paymentId or redirect url", raw_response=data)
+            raise PaymeraError("تعذر تجهيز رابط الدفع حالياً، يرجى المحاولة لاحقاً.", raw_response=data)
 
         logger.info(f"Paymera payment created successfully. payment_id={payment_id}")
         return {
@@ -194,20 +188,20 @@ class PaymeraClient:
             resp = requests.get(url, headers=self._get_headers(), timeout=self.timeout)
         except requests.RequestException as exc:
             logger.error(f"Paymera network error checking payment status: {exc}")
-            raise PaymeraError(f"Failed to connect to Paymera: {exc}") from exc
+            raise PaymeraError("تعذر التحقق من حالة الدفع حالياً، يرجى المحاولة لاحقاً.") from exc
 
         try:
             data = resp.json()
         except ValueError:
             logger.error(f"Paymera non-JSON response ({resp.status_code}): {resp.text}")
-            raise PaymeraError(f"Paymera invalid response (HTTP {resp.status_code})")
+            raise PaymeraError("تعذر التحقق من حالة الدفع حالياً، يرجى المحاولة لاحقاً.")
 
         error_code = data.get("ErrorCode")
         error_msg = data.get("ErrorMessage", "")
 
         if error_code != 0:
             logger.warning(f"Paymera get-payment-status returned error ({error_code}): {error_msg}")
-            raise PaymeraError(f"Paymera error ({error_code}): {error_msg}", error_code=error_code, raw_response=data)
+            raise PaymeraError("تعذر التحقق من حالة الدفع حالياً، يرجى المحاولة لاحقاً.", error_code=error_code, raw_response=data)
 
         payload_data = data.get("Data") or {}
         return {

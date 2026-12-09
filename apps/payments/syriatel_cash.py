@@ -69,94 +69,94 @@ SYRIATEL_ERROR_CATALOG: Dict[int, Dict[str, Any]] = {
         "action": "success",
     },
     -3: {
-        "message_ar": "المبلغ غير صالح (لا يجوز أن يكون سالباً أو يحتوي على فواصل أو رموز أو أحرف).",
+        "message_ar": "المبلغ المدخل غير صالح.",
         "action": "invalid_amount",
     },
     -4: {
-        "message_ar": "رقم هاتف العميل (سيريتل) غير صالح.",
+        "message_ar": "يرجى التأكد من إدخال رقم هاتف سيريتل صحيح.",
         "action": "invalid_customer_msisdn",
     },
     -6: {
-        "message_ar": "رقم هاتف العميل غير مفعل لدى سيريتل.",
+        "message_ar": "رقم الهاتف المدخل غير مفعل حالياً، يرجى التحقق منه.",
         "action": "customer_inactive",
     },
     -7: {
-        "message_ar": "رقم التاجر (merchantMSISDN) غير نشط لدى سيريتل.",
+        "message_ar": "تعذر إتمام الدفع عبر سيريتل كاش حالياً، يرجى المحاولة لاحقاً أو اختيار وسيلة دفع أخرى.",
         "action": "merchant_inactive",
     },
     -8: {
-        "message_ar": "رقم الهاتف المدخل لا يملك محفظة سيريتل كاش للعملاء.",
+        "message_ar": "رقم الهاتف المدخل لا يملك محفظة سيريتل كاش مفعلة.",
         "action": "customer_no_wallet",
     },
     -10: {
-        "message_ar": "رقم التاجر لا يملك محفظة تاجر مفعلة لدى سيريتل كاش.",
+        "message_ar": "تعذر إتمام الدفع عبر سيريتل كاش حالياً، يرجى المحاولة لاحقاً أو اختيار وسيلة دفع أخرى.",
         "action": "merchant_no_wallet",
     },
     -13: {
-        "message_ar": "لا يوجد رصيد كافٍ في محفظة سيريتل كاش الخاصة بك لتغطية المبلغ والعمولة.",
+        "message_ar": "لا يوجد رصيد كافٍ في محفظة سيريتل كاش الخاصة بك لإتمام العملية.",
         "action": "insufficient_balance",
     },
     -17: {
-        "message_ar": "سيتجاوز رقم العميل حد الإنفاق اليومي المسموح به في سيريتل كاش (550,000 ل.س).",
+        "message_ar": "تجاوز المبلغ الحد اليومي المسموح به في محفظة سيريتل كاش.",
         "action": "daily_limit_exceeded",
     },
     -95: {
-        "message_ar": "تم تجاوز الحد الأقصى لمحاولات رمز التحقق (إدخال 3 رموز خاطئة مختلفة لنفس العملية).",
+        "message_ar": "تم تجاوز الحد الأقصى لمحاولات رمز التحقق، يرجى بدء عملية جديدة.",
         "action": "otp_tries_exceeded",
     },
     -96: {
-        "message_ar": "رمز التحقق (OTP) غير صحيح.",
+        "message_ar": "رمز التحقق المدخل غير صحيح، يرجى التأكد والمحاولة مجدداً.",
         "action": "invalid_otp",
     },
     -97: {
-        "message_ar": "العملية غير صالحة أو منتهية الصلاحية.",
+        "message_ar": "العملية غير صالحة أو منتهية الصلاحية، يرجى المحاولة من جديد.",
         "action": "invalid_or_expired_transaction",
     },
     -98: {
-        "message_ar": "انتهت صلاحية العملية.",
+        "message_ar": "انتهت صلاحية العملية، يرجى بدء عملية جديدة.",
         "action": "expired_transaction",
     },
     -99: {
-        "message_ar": "واحد أو أكثر من الحقول المطلوبة فارغ (null).",
+        "message_ar": "يرجى التأكد من إدخال جميع البيانات المطلوبة والمحاولة مجدداً.",
         "action": "null_parameters",
     },
     -100: {
-        "message_ar": "حدث خطأ تقني عام لدى خادم سيريتل كاش. يرجى المحاولة لاحقاً.",
+        "message_ar": "تعذر إتمام العملية عبر سيريتل كاش حالياً، يرجى المحاولة لاحقاً.",
         "action": "technical_error",
     },
     -101: {
-        "message_ar": "معرف العملية (transactionID) مكرر مع معاملات مختلفة.",
+        "message_ar": "تعذر إتمام العملية حالياً، يرجى بدء عملية دفع جديدة.",
         "action": "duplicated_transaction_id",
     },
     -102: {
-        "message_ar": "عنوان IP الخاص بالخادم أو رقم التاجر (merchantMSISDN) غير معرّف لدى سيريتل.",
+        "message_ar": "خدمة الدفع عبر سيريتل كاش غير متاحة مؤقتاً، يرجى المحاولة لاحقاً أو اختيار وسيلة دفع أخرى.",
         "action": "ip_or_merchant_not_defined",
     },
     -103: {
-        "message_ar": "حدث خطأ تقني أثناء إضافة المبلغ لحساب التاجر. يستحق العميل استرداد المبلغ من طرف سيريتل.",
+        "message_ar": "تعذر إتمام العملية حالياً. في حال تم خصم المبلغ، يرجى التواصل مع الدعم الفني للمتابعة.",
         "action": "merchant_credit_error_refund_due",
     },
     -104: {
-        "message_ar": "انتهت صلاحية رمز التحقق (OTP).",
+        "message_ar": "انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد.",
         "action": "expired_otp",
     },
     -105: {
-        "message_ar": "الحساب غير نشط لدى سيريتل كاش.",
+        "message_ar": "الحساب غير نشط حالياً، يرجى التحقق من حالة المحفظة.",
         "action": "inactive_account",
     },
     -170: {
-        "message_ar": "رقم العميل غير مسموح له بالدفع خلال المرحلة التجريبية (Test Phase).",
+        "message_ar": "تعذر إتمام الدفع عبر سيريتل كاش لهذا الرقم حالياً، يرجى اختيار وسيلة دفع أخرى.",
         "action": "test_phase_restricted_gsm",
     },
     -500: {
-        "message_ar": "رمز الجلسة (Token) غير صالح أو منتهي الصلاحية.",
+        "message_ar": "تعذر إتمام العملية حالياً، يرجى المحاولة مرة أخرى.",
         "action": "invalid_token",
     },
 }
 
 
 class SyriatelCashError(Exception):
-    """Structured exception carrying Syriatel `errorCode`, `errorDesc`, Arabic message, and action."""
+    """Structured exception carrying Syriatel `errorCode`, `errorDesc`, safe Arabic customer message, and admin detail."""
 
     def __init__(
         self,
@@ -167,6 +167,7 @@ class SyriatelCashError(Exception):
         raw_response: Optional[dict] = None,
         source: str = "syriatel",
         local_code: Optional[str] = None,
+        admin_detail: str = "",
     ):
         super().__init__(message)
         self.error_code = error_code
@@ -175,6 +176,18 @@ class SyriatelCashError(Exception):
         self.raw_response = raw_response or {}
         self.source = source
         self.local_code = local_code
+        self.admin_detail = admin_detail or message
+
+    @property
+    def admin_message(self) -> str:
+        parts = [self.admin_detail or str(self)]
+        if self.error_code is not None:
+            parts.append(f"errorCode={self.error_code}")
+        if self.error_desc:
+            parts.append(f"errorDesc={self.error_desc}")
+        if self.local_code:
+            parts.append(f"local={self.local_code}")
+        return " | ".join(parts)
 
     @classmethod
     def local(
@@ -183,6 +196,7 @@ class SyriatelCashError(Exception):
         message: str,
         action: str = "local_validation",
         raw_response: Optional[dict] = None,
+        admin_detail: str = "",
     ) -> "SyriatelCashError":
         return cls(
             message=message,
@@ -192,6 +206,7 @@ class SyriatelCashError(Exception):
             raw_response=raw_response,
             source="local",
             local_code=local_code,
+            admin_detail=admin_detail or message,
         )
 
     @classmethod
@@ -204,26 +219,25 @@ class SyriatelCashError(Exception):
     ) -> "SyriatelCashError":
         spec = SYRIATEL_ERROR_CATALOG.get(error_code)
         clean_desc = str(error_desc or "").strip()
+        admin_detail = f"{method_name}: {clean_desc}" if (method_name and clean_desc) else (clean_desc or "")
 
-        # Method-specific disambiguation per PDF tables (Pages 2, 3, 4)
+        # Method-specific disambiguation (customer-safe Arabic; full detail kept in admin_detail)
         if method_name == "getToken" and error_code in (-100, -101, -102):
-            msg = "خطأ عام في المصادقة مع سيريتل كاش (يرجى التحقق من اسم المستخدم وكلمة المرور وعنوان IP)."
+            msg = "خدمة الدفع عبر سيريتل كاش غير متاحة مؤقتاً، يرجى المحاولة لاحقاً أو اختيار وسيلة دفع أخرى."
             action = "auth_general_error"
+            admin_detail = "فشل المصادقة مع سيريتل كاش (تحقق من اسم المستخدم وكلمة المرور وعنوان IP المعتمد)."
         elif method_name == "paymentRequest" and error_code == -98:
-            msg = "انتهت صلاحية العملية (مضى أكثر من 10 دقائق على بدء المحاولة)."
+            msg = "انتهت صلاحية العملية، يرجى بدء عملية دفع جديدة."
             action = "expired_transaction"
         elif method_name == "paymentConfirmation" and error_code == -98:
-            msg = "انتهت صلاحية العملية (مضى أكثر من يوم واحد)."
+            msg = "انتهت صلاحية العملية، يرجى بدء عملية دفع جديدة."
             action = "expired_transaction"
         elif spec:
             msg = spec["message_ar"]
             action = spec["action"]
-        elif clean_desc:
-            msg = f"تعذر إتمام العملية عبر سيريتل كاش: {clean_desc}"
-            action = "remote_error"
         else:
-            msg = f"تعذر إتمام العملية عبر سيريتل كاش (رمز الخطأ: {error_code})."
-            action = "unknown_error"
+            msg = "تعذر إتمام العملية عبر سيريتل كاش حالياً، يرجى المحاولة لاحقاً."
+            action = "remote_error" if clean_desc else "unknown_error"
 
         return cls(
             message=msg,
@@ -232,6 +246,7 @@ class SyriatelCashError(Exception):
             action=action,
             raw_response=raw_response,
             source="syriatel",
+            admin_detail=admin_detail or msg,
         )
 
 
@@ -569,8 +584,9 @@ class SyriatelCashClient:
                 )
                 raise SyriatelCashError.local(
                     "SYR-1009",
-                    f"استجابة غير صالحة من خادم سيريتل كاش (HTTP {status_code}).",
+                    "تعذر إتمام العملية عبر سيريتل كاش حالياً، يرجى المحاولة لاحقاً.",
                     action="invalid_json_response",
+                    admin_detail=f"استجابة غير صالحة من خادم سيريتل كاش (HTTP {status_code}).",
                 )
 
         except (
@@ -595,6 +611,7 @@ class SyriatelCashClient:
                 is_success=False,
                 duration_ms=duration_ms,
             )
+            retry_scheduled = False
             if transaction_record is not None and method_name in (
                 self.METHOD_PAYMENT_REQUEST,
                 self.METHOD_PAYMENT_CONFIRMATION,
@@ -606,10 +623,21 @@ class SyriatelCashClient:
                     params_without_token=retry_params_to_persist or {k: v for k, v in payload.items() if k != "token"},
                     is_already_retry=is_retry,
                 )
+                retry_scheduled = True
+
+            if retry_scheduled:
+                raise SyriatelCashError.local(
+                    "SYR-1010",
+                    "جاري التحقق من حالة العملية، يرجى الانتظار قليلاً أو المحاولة مجدداً بعد قليل.",
+                    action="connection_drop_retry_scheduled",
+                    admin_detail=f"انقطاع اتصال مع {url} أثناء {method_name} (تم جدولة إعادة المحاولة): {net_exc}",
+                ) from net_exc
+
             raise SyriatelCashError.local(
-                "SYR-1010",
-                "تعذر استلام استجابة الشبكة من سيريتل كاش. ستتم إعادة المحاولة تلقائياً بنفس معرف العملية كل دقيقتين وفق تعليمات سيريتل.",
-                action="connection_drop_retry_scheduled",
+                "SYR-1011",
+                "خدمة سيريتل كاش غير متاحة مؤقتاً حالياً، يرجى المحاولة لاحقاً أو اختيار وسيلة دفع أخرى.",
+                action="gateway_unavailable",
+                admin_detail=f"تعذر الاتصال بخادم سيريتل كاش ({url}) أثناء {method_name}: {net_exc}",
             ) from net_exc
 
         duration_ms = int((time.time() - start_ts) * 1000)
@@ -707,8 +735,9 @@ class SyriatelCashClient:
         if not username or not password:
             raise SyriatelCashError.local(
                 "SYR-1003",
-                "بيانات اعتماد التاجر لسيريتل كاش (username / password) غير مهيأة.",
+                "خدمة الدفع عبر سيريتل كاش غير متاحة حالياً، يرجى اختيار وسيلة دفع أخرى.",
                 action="missing_credentials",
+                admin_detail="بيانات اعتماد التاجر لسيريتل كاش (username / password) غير مهيأة.",
             )
 
         cache_key = self._token_cache_key()
@@ -852,8 +881,9 @@ class SyriatelCashClient:
         if not merchant_msisdn:
             raise SyriatelCashError.local(
                 "SYR-1004",
-                "رقم حساب التاجر (merchantMSISDN) غير مضبوط في إعدادات بوابة سيريتل كاش.",
+                "خدمة الدفع عبر سيريتل كاش غير متاحة حالياً، يرجى اختيار وسيلة دفع أخرى.",
                 action="merchant_not_configured",
+                admin_detail="رقم حساب التاجر (merchantMSISDN) غير مضبوط في إعدادات بوابة سيريتل كاش.",
             )
 
         tx_id = str(transaction_id or generate_syriatel_transaction_id()).strip()
@@ -1128,7 +1158,7 @@ class SyriatelCashClient:
         if not transaction_record.first_request_sent_at or not transaction_record.customer_msisdn:
             raise SyriatelCashError.local(
                 "SYR-1008",
-                "يجب إرسال طلب الدفع (paymentRequest) أولاً قبل إعادة إرسال رمز التحقق.",
+                "يرجى إدخال رقم هاتفك وإرسال رمز التحقق أولاً.",
                 action="request_not_sent_yet",
             )
 
