@@ -493,6 +493,12 @@ def syriatel_admin_save_config_view(request):
     extra = dict(cfg.extra_settings or {})
     if msisdn_format in ("auto", "local_09", "intl_963"):
         extra["msisdn_format"] = msisdn_format
+    extra["verify_ssl"] = request.POST.get("verify_ssl") in ("on", "1", "true", "True")
+    proxy_url = (request.POST.get("proxy_url") or "").strip()
+    if proxy_url:
+        extra["proxy_url"] = proxy_url
+    else:
+        extra.pop("proxy_url", None)
     cfg.extra_settings = extra
 
     if creds_changed:
@@ -512,6 +518,11 @@ def syriatel_admin_save_config_view(request):
         gw.api_key = cfg.username
         if password:
             gw.api_secret = password
+        gw_settings = dict(gw.settings or {})
+        gw_settings.update(extra)
+        if not proxy_url:
+            gw_settings.pop("proxy_url", None)
+        gw.settings = gw_settings
         gw.save()
 
     messages.success(request, "تم حفظ إعدادات التاجر لبوابة سيريتل كاش ومزامنتها بنجاح.")
@@ -539,12 +550,19 @@ def syriatel_admin_test_token_view(request):
         rem = cfg.token_remaining_seconds
         messages.success(
             request,
-            f"نجح الاتصال بواجهة getToken! رمز الجلسة فعال ({token[:6]}...) ومتبقي من صلاحيته (15 دقيقة): {rem} ثانية.",
+            f"نجح الاتصال بواجهة getToken ({client._resolve_endpoint_url('getToken')})! رمز الجلسة فعال ({token[:6]}...) ومتبقي من صلاحيته: {rem} ثانية.",
         )
     except SyriatelCashError as exc:
-        messages.error(request, f"فشل استدعاء getToken: {exc.admin_message}")
+        out_ip = ""
+        try:
+            proxies = {"http": client.proxy_url, "https": client.proxy_url} if client.proxy_url else None
+            out_ip = requests.get("https://api4.ipify.org", proxies=proxies, timeout=3).text.strip()
+        except Exception:
+            out_ip = ""
+        ip_note = f" | IP الصادر: {out_ip}" if out_ip else ""
+        messages.error(request, f"فشل استدعاء getToken ({client._resolve_endpoint_url('getToken')}){ip_note} — السبب: {exc.admin_message}")
     except Exception as exc:
-        messages.error(request, f"تعذر الاتصال بخادم سيريتل كاش ({cfg.base_url}): {exc}")
+        messages.error(request, f"تعذر الاتصال بخادم سيريتل كاش ({client._resolve_endpoint_url('getToken')}): {type(exc).__name__}: {exc}")
 
     return redirect("syriatel_admin_dashboard")
 

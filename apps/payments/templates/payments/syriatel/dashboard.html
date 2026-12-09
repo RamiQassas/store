@@ -139,6 +139,16 @@
         </button>
       </div>
     </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-white/10 items-center">
+      <label class="flex items-center gap-2.5 text-xs font-bold text-slate-300 cursor-pointer">
+        <input type="checkbox" name="verify_ssl" {% if config.extra_settings.verify_ssl != False %}checked{% endif %} class="w-4 h-4 accent-rose-500">
+        <span>التحقق من شهادة SSL (أوقف هذا الخيار فقط في بيئة الاختبار إذا كانت شهادة سيريتل ذاتية التوقيع)</span>
+      </label>
+      <div>
+        <label class="text-[11px] font-bold text-slate-400 block mb-1">رابط البروكسي (اختياري — اتركه فارغاً للاتصال المباشر من IP الخادم)</label>
+        <input type="text" name="proxy_url" value="{{ config.extra_settings.proxy_url|default:'' }}" placeholder="http://user:pass@ip:port" dir="ltr" class="syr-dash-input font-mono">
+      </div>
+    </div>
   </form>
 </div>
 
@@ -235,7 +245,7 @@
 </div>
 
 <!-- Technical API Audit Logs -->
-<details class="syr-dash-card overflow-hidden">
+<details class="syr-dash-card overflow-hidden" {% if logs and not logs.0.is_success %}open{% endif %}>
   <summary class="p-4 cursor-pointer flex items-center justify-between text-xs font-black text-slate-300 hover:text-white select-none">
     <span><i class="fas fa-terminal text-rose-400 ml-2"></i>سجل استدعاءات Syriatel Cash API (getToken / paymentRequest / paymentConfirmation / resendOTP)</span>
     <span class="text-[11px] text-slate-400">اضغط للعرض / الإخفاء</span>

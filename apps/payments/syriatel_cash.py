@@ -373,7 +373,7 @@ class SyriatelCashClient:
         self,
         config_obj,
         transport: Optional[Callable[[str, Dict[str, str], bytes], Tuple[int, Dict[str, str], bytes]]] = None,
-        timeout: int = 25,
+        timeout: int | Tuple[int, int] = (8, 15),
     ):
         self.config = config_obj
         self.transport = transport
@@ -568,14 +568,16 @@ class SyriatelCashClient:
                 if status_code in (408, 502, 503, 504, 520, 522, 524) or not resp_bytes:
                     raise requests.ConnectionError(f"HTTP {status_code}: response not delivered or invalid gateway response")
                 duration_ms = int((time.time() - start_ts) * 1000)
+                sanitized_req = self._sanitize_payload(payload)
+                sanitized_req["_url"] = url
                 SyriatelCashApiLog.objects.create(
                     method_name=method_name,
                     transaction_id=tx_id_str,
                     merchant_msisdn=merchant_str,
-                    request_payload_sanitized=self._sanitize_payload(payload),
+                    request_payload_sanitized=sanitized_req,
                     response_status_code=status_code,
                     response_error_code=None,
-                    response_error_desc="Invalid JSON response",
+                    response_error_desc=f"Invalid JSON response (HTTP {status_code}) from {url}: {resp_bytes[:180].decode('utf-8', errors='replace')}",
                     response_payload_sanitized={"raw_preview": resp_bytes[:300].decode("utf-8", errors="replace")},
                     is_retry=is_retry,
                     http_delivered=False,
@@ -586,7 +588,7 @@ class SyriatelCashClient:
                     "SYR-1009",
                     "تعذر إتمام العملية عبر سيريتل كاش حالياً، يرجى المحاولة لاحقاً.",
                     action="invalid_json_response",
-                    admin_detail=f"استجابة غير صالحة من خادم سيريتل كاش (HTTP {status_code}).",
+                    admin_detail=f"استجابة غير صالحة (HTTP {status_code}) من {url}",
                 )
 
         except (
@@ -597,14 +599,16 @@ class SyriatelCashClient:
             ConnectionError,
         ) as net_exc:
             duration_ms = int((time.time() - start_ts) * 1000)
+            sanitized_req = self._sanitize_payload(payload)
+            sanitized_req["_url"] = url
             SyriatelCashApiLog.objects.create(
                 method_name=method_name,
                 transaction_id=tx_id_str,
                 merchant_msisdn=merchant_str,
-                request_payload_sanitized=self._sanitize_payload(payload),
+                request_payload_sanitized=sanitized_req,
                 response_status_code=0,
                 response_error_code=None,
-                response_error_desc=f"HTTP response not delivered: {net_exc}",
+                response_error_desc=f"[{type(net_exc).__name__}] {url} -> {net_exc}",
                 response_payload_sanitized={},
                 is_retry=is_retry,
                 http_delivered=False,

@@ -1097,11 +1097,11 @@ class SyriatelCashGateway(BasePaymentGateway):
         except SyriatelCashError as exc:
             return {
                 "ok": False,
-                "message": exc.admin_message,
+                "message": f"{client._resolve_endpoint_url('getToken')} — {exc.admin_message}",
                 "code": exc.error_code,
             }
         except Exception as exc:
-            return {"ok": False, "message": f"تعذر الاتصال بخادم سيريتل كاش: {exc}"}
+            return {"ok": False, "message": f"تعذر الاتصال بخادم سيريتل كاش ({client._resolve_endpoint_url('getToken')}): {type(exc).__name__}: {exc}"}
 
     def create_payment(self, deposit, request=None):
         """Creates a Syriatel Cash checkout transaction for a wallet deposit."""
