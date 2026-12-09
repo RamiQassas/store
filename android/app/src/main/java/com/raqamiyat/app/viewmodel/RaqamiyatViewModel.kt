@@ -1048,8 +1048,8 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     fun confirmMtnOtp(otpCode: String) {
         val mtn = _uiState.value.pendingMtnState ?: return
         val cleanCode = otpCode.trim()
-        if (cleanCode.length < 4) {
-            _uiState.update { it.copy(pendingMtnState = mtn.copy(errorMessage = "يرجى إدخال رمز التحقق المرسل عبر SMS.")) }
+        if (cleanCode.length != 6 || !cleanCode.all { it.isDigit() }) {
+            _uiState.update { it.copy(pendingMtnState = mtn.copy(errorMessage = "يرجى إدخال رمز التحقق المكون من 6 أرقام.")) }
             return
         }
         _uiState.update { it.copy(pendingMtnState = mtn.copy(isBusy = true, errorMessage = "")) }
@@ -1122,9 +1122,9 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     fun confirmSyriatelOtp(otpCode: String) {
         val syr = _uiState.value.pendingSyriatelState ?: return
         val cleanCode = otpCode.trim()
-        if (cleanCode.length < 4) {
+        if (cleanCode.length != 6 || !cleanCode.all { it.isDigit() }) {
             _uiState.update {
-                it.copy(pendingSyriatelState = syr.copy(errorMessage = "يرجى إدخال رمز التحقق (OTP) المرسل من سيريتل."))
+                it.copy(pendingSyriatelState = syr.copy(errorMessage = "يرجى إدخال رمز التحقق المكون من 6 أرقام."))
             }
             return
         }

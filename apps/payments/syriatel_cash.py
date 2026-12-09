@@ -1159,10 +1159,10 @@ class SyriatelCashClient:
             raise SyriatelCashError.local("SYR-1006", "تم إلغاء هذه العملية مسبقاً.", action="cancelled")
 
         clean_otp = "".join(
-            ch for ch in str(otp_code or "").translate(_ARABIC_DIGITS_MAP).strip() if ch.isascii() and ch.isalnum()
+            ch for ch in str(otp_code or "").translate(_ARABIC_DIGITS_MAP).strip() if ch.isascii() and ch.isdigit()
         )
-        if not clean_otp:
-            raise SyriatelCashError.local("SYR-1007", "يرجى إدخال رمز التحقق المرسل إلى هاتفك.", action="invalid_otp")
+        if len(clean_otp) != 6:
+            raise SyriatelCashError.local("SYR-1007", "يرجى إدخال رمز التحقق المكون من 6 أرقام.", action="invalid_otp")
 
         # Check 10-minute OTP validity window locally if not already confirmed
         if (

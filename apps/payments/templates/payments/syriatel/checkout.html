@@ -466,8 +466,13 @@
           <strong id="syr-phone-display" class="font-mono" dir="ltr" style="color: #0f172a; background: #ffffff; padding: 0.18rem 0.55rem; border-radius: 8px; border: 1px solid #fecaca;">{{ display_phone }}</strong>
         </div>
 
-        <label class="gw-label" for="syr-otp-input">رمز التحقق المرسل من سيريتل</label>
-        <input type="text" id="syr-otp-input" class="gw-otp-field font-mono" placeholder="••••••" maxlength="8" dir="ltr" inputmode="numeric" autocomplete="one-time-code" oninput="enforceSyrOtpInput(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSyriatelPayment();}">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.35rem;">
+          <label class="gw-label" for="syr-otp-input" style="margin:0;">رمز التحقق المرسل من سيريتل (6 أرقام فقط)</label>
+          <button type="button" onclick="quickPasteSyrOtp()" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:8px; padding:0.22rem 0.6rem; font-family:inherit; font-size:0.74rem; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:0.3rem;">
+            <i class="fas fa-paste"></i><span>لصق سريع</span>
+          </button>
+        </div>
+        <input type="text" id="syr-otp-input" class="gw-otp-field font-mono" placeholder="••••••" maxlength="6" pattern="[0-9]{6}" dir="ltr" inputmode="numeric" autocomplete="one-time-code" oninput="enforceSyrOtpInput(this)" onpaste="handleSyrOtpPaste(event)" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmSyriatelPayment();}">
         <p class="gw-hint" style="text-align: center; margin-top: -0.35rem; margin-bottom: 0.85rem;">
           صلاحية الرمز <strong>10 دقائق</strong> • المحاولات المتبقية: <strong id="syr-tries-left" class="font-mono">{{ tx.otp_tries_remaining }}</strong> من 3
         </p>
@@ -562,13 +567,64 @@
       return digits;
     }
 
+    function extractSyrOtp6(raw) {
+      var map = {'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'};
+      var ascii = String(raw || '').replace(/[٠-٩۰-۹]/g, function(d) { return map[d] || d; });
+      var m = ascii.match(/\b(\d{6})\b/);
+      if (m) return m[1];
+      return ascii.replace(/[^0-9]/g, '').slice(0, 6);
+    }
+
     function enforceSyrOtpInput(el) {
       if (!el) return '';
-      var map = {'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
-      var ascii = (el.value || '').replace(/[٠-٩]/g, function(d) { return map[d] || d; });
-      var clean = ascii.replace(/[^0-9A-Za-z]/g, '').slice(0, 8);
+      var clean = extractSyrOtp6(el.value);
       if (el.value !== clean) el.value = clean;
       return clean;
+    }
+
+    function handleSyrOtpPaste(e) {
+      var text = (e.clipboardData || window.clipboardData) ? (e.clipboardData || window.clipboardData).getData('text') : '';
+      if (!text) return;
+      e.preventDefault();
+      var inp = document.getElementById('syr-otp-input');
+      if (inp) {
+        inp.value = extractSyrOtp6(text);
+      }
+    }
+
+    function quickPasteSyrOtp() {
+      var inp = document.getElementById('syr-otp-input');
+      if (!navigator.clipboard || !navigator.clipboard.readText) {
+        if (inp) inp.focus();
+        return;
+      }
+      navigator.clipboard.readText().then(function(text) {
+        var code = extractSyrOtp6(text);
+        if (code && inp) {
+          inp.value = code;
+          inp.focus();
+        } else {
+          showSyrFeedback('لم يتم العثور على رمز مكون من 6 أرقام في الحافظة.', 'error');
+        }
+      }).catch(function() {
+        if (inp) inp.focus();
+      });
+    }
+
+    var syrWebOtpAbort = null;
+    function startSyrWebOtpListener() {
+      if (!('OTPCredential' in window) || !navigator.credentials) return;
+      try {
+        if (syrWebOtpAbort) syrWebOtpAbort.abort();
+        syrWebOtpAbort = new AbortController();
+        navigator.credentials.get({ otp: { transport: ['sms'] }, signal: syrWebOtpAbort.signal })
+          .then(function(otp) {
+            if (otp && otp.code) {
+              var inp = document.getElementById('syr-otp-input');
+              if (inp) { inp.value = extractSyrOtp6(otp.code); inp.focus(); }
+            }
+          }).catch(function() {});
+      } catch (e) {}
     }
 
     function updateSyrStepper(step) {
@@ -700,6 +756,7 @@
           showSyrFeedback(data.message || 'تم إرسال رمز التحقق برسالة SMS إلى هاتفك.', 'ok');
           var otpInp = document.getElementById('syr-otp-input');
           if (otpInp) { otpInp.value = ''; otpInp.focus(); }
+          startSyrWebOtpListener();
           startResendCooldown(45);
         } else if (data.delivery_uncertain) {
           showSyrFeedback(data.message, 'warn');
@@ -718,8 +775,8 @@
     function confirmSyriatelPayment() {
       var otpInp = document.getElementById('syr-otp-input');
       var code = enforceSyrOtpInput(otpInp);
-      if (!code || code.length < 4) {
-        showSyrFeedback('يرجى إدخال رمز التحقق (OTP) المرسل إلى هاتفك.', 'error');
+      if (!code || code.length !== 6) {
+        showSyrFeedback('يرجى إدخال رمز التحقق المكون من 6 أرقام.', 'error');
         if (otpInp) otpInp.focus();
         return;
       }

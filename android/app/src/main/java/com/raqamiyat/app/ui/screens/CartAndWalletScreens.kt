@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -873,6 +874,20 @@ fun WalletAndGatewaysScreen(
     }
 }
 
+private fun extractSixDigitOtp(raw: String): String {
+    val normalized = buildString {
+        raw.forEach { ch ->
+            when (ch) {
+                in '٠'..'٩' -> append(('0'.code + (ch.code - '٠'.code)).toChar())
+                in '۰'..'۹' -> append(('0'.code + (ch.code - '۰'.code)).toChar())
+                else -> append(ch)
+            }
+        }
+    }
+    Regex("\\b(\\d{6})\\b").find(normalized)?.let { return it.groupValues[1] }
+    return normalized.filter { it in '0'..'9' }.take(6)
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // 3. INLINE NATIVE MTN CASH MOBILE SMS OTP SHEET
 // ═══════════════════════════════════════════════════════════════════════════
@@ -883,6 +898,7 @@ fun MtnCashOtpBottomSheet(
     savedPhones: List<String>,
     viewModel: RaqamiyatViewModel
 ) {
+    val clipboardManager = LocalClipboardManager.current
     var phoneInput by remember(mtnState.invoiceNumber) { mutableStateOf(mtnState.phone) }
     var otpInput by remember(mtnState.invoiceNumber) { mutableStateOf("") }
 
@@ -940,11 +956,20 @@ fun MtnCashOtpBottomSheet(
                     Text(if (mtnState.isBusy) "جاري إرسال الرمز..." else "إرسال رمز التحقق SMS", fontWeight = FontWeight.ExtraBold)
                 }
             } else {
-                Text("أدخل رمز التحقق (OTP) الذي وصلك في رسالة نصية إلى ${mtnState.phone}:", color = RaqTextSecondary, fontSize = 13.sp)
+                Text("أدخل رمز التحقق (6 أرقام) الذي وصلك في رسالة نصية إلى ${mtnState.phone}:", color = RaqTextSecondary, fontSize = 13.sp)
                 OutlinedTextField(
                     value = otpInput,
-                    onValueChange = { otpInput = it.filter { c -> c.isDigit() } },
-                    label = { Text("رمز التحقق SMS OTP") },
+                    onValueChange = { otpInput = extractSixDigitOtp(it) },
+                    label = { Text("رمز التحقق (6 أرقام فقط)") },
+                    trailingIcon = {
+                        TextButton(onClick = {
+                            val pasted = clipboardManager.getText()?.text.orEmpty()
+                            val extracted = extractSixDigitOtp(pasted)
+                            if (extracted.isNotEmpty()) otpInput = extracted
+                        }) {
+                            Text("لصق سريع", color = RaqCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
@@ -974,6 +999,7 @@ fun SyriatelCashOtpBottomSheet(
     savedPhones: List<String>,
     viewModel: RaqamiyatViewModel
 ) {
+    val clipboardManager = LocalClipboardManager.current
     var phoneInput by remember(syrState.transactionId) { mutableStateOf(syrState.phone) }
     var otpInput by remember(syrState.transactionId) { mutableStateOf("") }
 
@@ -1042,11 +1068,20 @@ fun SyriatelCashOtpBottomSheet(
                     Text(if (syrState.isBusy) "جاري إرسال رمز التحقق..." else "إرسال رمز التحقق", fontWeight = FontWeight.ExtraBold)
                 }
             } else {
-                Text("أدخل رمز التحقق الذي وصلك من سيريتل إلى ${syrState.phone} (صالح لمدة 10 دقائق):", color = RaqTextSecondary, fontSize = 13.sp)
+                Text("أدخل رمز التحقق (6 أرقام) الذي وصلك من سيريتل إلى ${syrState.phone} (صالح لمدة 10 دقائق):", color = RaqTextSecondary, fontSize = 13.sp)
                 OutlinedTextField(
                     value = otpInput,
-                    onValueChange = { otpInput = it.filter { c -> c.isDigit() } },
-                    label = { Text("رمز التحقق من سيريتل") },
+                    onValueChange = { otpInput = extractSixDigitOtp(it) },
+                    label = { Text("رمز التحقق من سيريتل (6 أرقام فقط)") },
+                    trailingIcon = {
+                        TextButton(onClick = {
+                            val pasted = clipboardManager.getText()?.text.orEmpty()
+                            val extracted = extractSixDigitOtp(pasted)
+                            if (extracted.isNotEmpty()) otpInput = extracted
+                        }) {
+                            Text("لصق سريع", color = RaqCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        }
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),

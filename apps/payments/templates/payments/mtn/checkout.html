@@ -659,8 +659,13 @@
             <strong id="mtn-phone-display" class="font-mono" dir="ltr" style="color: #0f172a; background: #ffffff; padding: 0.18rem 0.55rem; border-radius: 8px; border: 1px solid #dbeafe;">{{ invoice.customer_phone }}</strong>
           </div>
 
-          <label class="gw-label" for="mtn-otp-input">رمز التحقق SMS (6 أرقام فقط)</label>
-          <input type="text" id="mtn-otp-input" class="gw-otp-field font-mono" placeholder="••••••" maxlength="6" pattern="[0-9]{6}" dir="ltr" inputmode="numeric" autocomplete="one-time-code" oninput="enforceMtnOtpInput(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmMtnPhonePayment();}">
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.35rem;">
+            <label class="gw-label" for="mtn-otp-input" style="margin:0;">رمز التحقق (6 أرقام فقط)</label>
+            <button type="button" onclick="quickPasteMtnOtp()" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:8px; padding:0.22rem 0.6rem; font-family:inherit; font-size:0.74rem; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:0.3rem;">
+              <i class="fas fa-paste"></i><span>لصق سريع</span>
+            </button>
+          </div>
+          <input type="text" id="mtn-otp-input" class="gw-otp-field font-mono" placeholder="••••••" maxlength="6" pattern="[0-9]{6}" dir="ltr" inputmode="numeric" autocomplete="one-time-code" oninput="enforceMtnOtpInput(this)" onpaste="handleMtnOtpPaste(event)" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmMtnPhonePayment();}">
           <p class="gw-hint" style="text-align: center; margin-top: -0.45rem; margin-bottom: 0.9rem;">أدخل الـ 6 أرقام ثم اضغط <strong>Enter</strong> أو زر التأكيد.</p>
           <button type="button" id="mtn-btn-confirm" onclick="confirmMtnPhonePayment()" class="gw-btn gw-btn-success">
             <i class="fas fa-check-circle"></i>
@@ -782,8 +787,10 @@
     }
 
     function cleanOtpCode(raw) {
-      var map = {'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9'};
-      var ascii = (raw || '').replace(/[٠-٩]/g, function(d) { return map[d] || d; });
+      var map = {'٠':'0','١':'1','٢':'2','٣':'3','٤':'4','٥':'5','٦':'6','٧':'7','٨':'8','٩':'9','۰':'0','۱':'1','۲':'2','۳':'3','۴':'4','۵':'5','۶':'6','۷':'7','۸':'8','۹':'9'};
+      var ascii = String(raw || '').replace(/[٠-٩۰-۹]/g, function(d) { return map[d] || d; });
+      var m = ascii.match(/\b(\d{6})\b/);
+      if (m) return m[1];
       return ascii.replace(/[^0-9]/g, '').slice(0, 6);
     }
 
@@ -794,6 +801,51 @@
         el.value = digits;
       }
       return digits;
+    }
+
+    function handleMtnOtpPaste(e) {
+      var text = (e.clipboardData || window.clipboardData) ? (e.clipboardData || window.clipboardData).getData('text') : '';
+      if (!text) return;
+      e.preventDefault();
+      var inp = document.getElementById('mtn-otp-input');
+      if (inp) {
+        inp.value = cleanOtpCode(text);
+      }
+    }
+
+    function quickPasteMtnOtp() {
+      var inp = document.getElementById('mtn-otp-input');
+      if (!navigator.clipboard || !navigator.clipboard.readText) {
+        if (inp) inp.focus();
+        return;
+      }
+      navigator.clipboard.readText().then(function(text) {
+        var code = cleanOtpCode(text);
+        if (code && inp) {
+          inp.value = code;
+          inp.focus();
+        } else {
+          showFeedback('لم يتم العثور على رمز مكون من 6 أرقام في الحافظة.', 'error');
+        }
+      }).catch(function() {
+        if (inp) inp.focus();
+      });
+    }
+
+    var mtnWebOtpAbort = null;
+    function startMtnWebOtpListener() {
+      if (!('OTPCredential' in window) || !navigator.credentials) return;
+      try {
+        if (mtnWebOtpAbort) mtnWebOtpAbort.abort();
+        mtnWebOtpAbort = new AbortController();
+        navigator.credentials.get({ otp: { transport: ['sms'] }, signal: mtnWebOtpAbort.signal })
+          .then(function(otp) {
+            if (otp && otp.code) {
+              var inp = document.getElementById('mtn-otp-input');
+              if (inp) { inp.value = cleanOtpCode(otp.code); inp.focus(); }
+            }
+          }).catch(function() {});
+      } catch (e) {}
     }
 
     function updateStepper(step) {
@@ -956,6 +1008,7 @@
           showMtnFeedback('تم إرسال رمز التحقق عبر رسالة SMS إلى هاتفك.', false);
           var otpInput = document.getElementById('mtn-otp-input');
           if (otpInput) { otpInput.value = ''; otpInput.focus(); }
+          startMtnWebOtpListener();
         } else {
           showMtnFeedback(data.message || 'تعذر إرسال رمز التحقق، يرجى التحقق من الرقم.', true);
         }
