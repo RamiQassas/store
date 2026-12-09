@@ -130,7 +130,11 @@
       </div>
       <div>
         <label class="text-[11px] font-bold text-slate-300 block mb-1">رابط API الأساسي (Base URL)</label>
-        <input type="url" name="base_url" value="{{ config.base_url }}" placeholder="https://merchants.syriatel.sy/api" dir="ltr" class="syr-dash-input font-mono" required>
+        <input type="url" id="syr-base-url-input" name="base_url" value="{{ config.base_url }}" placeholder="https://merchants.syriatel.sy:1443/ePayment_external_Json_test/rs/ePaymentExternalModule" dir="ltr" class="syr-dash-input font-mono" required>
+        <div class="flex flex-wrap gap-1.5 mt-1.5">
+          <button type="button" onclick="document.getElementById('syr-base-url-input').value='https://merchants.syriatel.sy:1443/ePayment_external_Json_test/rs/ePaymentExternalModule'" class="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/35">بيئة الاختبار (Stage)</button>
+          <button type="button" onclick="document.getElementById('syr-base-url-input').value='https://merchants.syriatel.sy:1443/ePayment_external_Json/rs/ePaymentExternalModule'" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">البيئة الحقيقية (Live)</button>
+        </div>
       </div>
       <div>
         <button type="submit" class="syr-btn-red w-full">

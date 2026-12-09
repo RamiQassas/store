@@ -62,6 +62,29 @@ SYRIATEL_MAX_INVALID_OTP_TRIES = 3                 # 3 different invalid OTPs ->
 
 SYRIATEL_GSM_LOCAL_PREFIXES = ("093", "098", "099")
 
+SYRIATEL_STAGE_BASE_URL = "https://merchants.syriatel.sy:1443/ePayment_external_Json_test/rs/ePaymentExternalModule"
+SYRIATEL_PROD_BASE_URL = "https://merchants.syriatel.sy:1443/ePayment_external_Json/rs/ePaymentExternalModule"
+_LEGACY_SYRIATEL_PLACEHOLDER_URLS = {
+    "",
+    "https://merchants.syriatel.sy",
+    "https://merchants.syriatel.sy/api",
+    "http://merchants.syriatel.sy",
+    "http://merchants.syriatel.sy/api",
+}
+
+
+def normalize_syriatel_base_url(raw_url: str) -> str:
+    cleaned = str(raw_url or "").strip().rstrip("/")
+    if cleaned.lower() in _LEGACY_SYRIATEL_PLACEHOLDER_URLS:
+        env_url = (
+            getattr(settings, "SYRIATEL_CASH_BASE_URL", "")
+            or os.environ.get("SYRIATEL_CASH_BASE_URL", "")
+        ).strip().rstrip("/")
+        if env_url and env_url.lower() not in _LEGACY_SYRIATEL_PLACEHOLDER_URLS:
+            return env_url
+        return SYRIATEL_STAGE_BASE_URL
+    return cleaned
+
 
 SYRIATEL_ERROR_CATALOG: Dict[int, Dict[str, Any]] = {
     0: {
@@ -410,11 +433,11 @@ class SyriatelCashClient:
             or getattr(settings, "SYRIATEL_CASH_PASSWORD", "")
             or os.environ.get("SYRIATEL_CASH_PASSWORD", "")
         ).strip()
-        base_url = (
+        base_url = normalize_syriatel_base_url(
             (gw.base_url if gw and gw.base_url else "")
             or getattr(settings, "SYRIATEL_CASH_BASE_URL", "")
-            or os.environ.get("SYRIATEL_CASH_BASE_URL", "https://merchants.syriatel.sy/api")
-        ).strip()
+            or os.environ.get("SYRIATEL_CASH_BASE_URL", SYRIATEL_STAGE_BASE_URL)
+        )
         extra = (gw.settings if (gw and isinstance(gw.settings, dict)) else {}) or {}
 
         cfg = None
@@ -472,7 +495,7 @@ class SyriatelCashClient:
                 return ep
             return f"{(self.config.base_url or '').rstrip('/')}/{ep.lstrip('/')}"
 
-        base = (self.config.base_url or "https://merchants.syriatel.sy/api").strip().rstrip("/")
+        base = normalize_syriatel_base_url(self.config.base_url or SYRIATEL_STAGE_BASE_URL)
         if base.endswith(f"/{method_name}"):
             return base
         return f"{base}/{method_name}"
@@ -534,6 +557,7 @@ class SyriatelCashClient:
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json",
+            "User-Agent": "Mozilla/5.0",
         }
         body_bytes = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
         tx_id_str = str(payload.get("transactionID") or (transaction_record.transaction_id if transaction_record else "") or "")
