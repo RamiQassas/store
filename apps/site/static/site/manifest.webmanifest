@@ -1,7 +1,7 @@
 {
   "name": "رقميات | Raqamiyat Store",
   "short_name": "رقميات",
-  "description": "منصة رقميات المتكاملة للتجارة والمنتجات المادية والرقمية والمحفظة واستوديو التصوير الذكي.",
+  "description": "وجهتك الأولى لتسوق الأجهزة الذكية والإلكترونيات والمنتجات الرقمية بأسعار شفافة ودفع فوري وآمن.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -9,8 +9,8 @@
   "dir": "rtl",
   "lang": "ar",
   "background_color": "#060c18",
-  "theme_color": "#00d4ff",
-  "categories": ["shopping", "business", "productivity", "utilities"],
+  "theme_color": "#06b6d4",
+  "categories": ["shopping", "lifestyle", "utilities"],
   "icons": [
     {
       "src": "/static/site/img/icon-192.png",
@@ -39,25 +39,25 @@
   ],
   "shortcuts": [
     {
-      "name": "استوديو تصوير المنتجات 📸",
-      "short_name": "استوديو التصوير",
-      "description": "التقاط صور المنتجات المادية وعزلها بخلفية بيضاء وختم رقميات فوراً",
-      "url": "/control/camera-studio/",
-      "icons": [{ "src": "/static/site/img/app-icon.svg", "sizes": "any" }]
-    },
-    {
-      "name": "كتالوج المنتجات",
+      "name": "تصفح المنتجات والعروض",
       "short_name": "المنتجات",
-      "description": "تصفح وشراء المنتجات",
+      "description": "اكتشف أحدث الأجهزة والمنتجات الرقمية",
       "url": "/catalog/",
-      "icons": [{ "src": "/static/site/img/app-icon.svg", "sizes": "any" }]
+      "icons": [{ "src": "/static/site/img/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "لوحة التحكم",
-      "short_name": "التحكم",
-      "description": "إدارة المتجر والطلبات",
-      "url": "/control/",
-      "icons": [{ "src": "/static/site/img/app-icon.svg", "sizes": "any" }]
+      "name": "المحفظة والشحن السريع",
+      "short_name": "المحفظة",
+      "description": "شحن الرصيد ومتابعة معاملاتك بسهولة",
+      "url": "/dashboard/wallet/",
+      "icons": [{ "src": "/static/site/img/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "طلباتي ومشترياتي",
+      "short_name": "طلباتي",
+      "description": "متابعة حالة الطلبات والفواتير",
+      "url": "/dashboard/orders/",
+      "icons": [{ "src": "/static/site/img/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

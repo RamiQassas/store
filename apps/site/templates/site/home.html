@@ -17,26 +17,26 @@
             {% if is_tenant and STORE_LOGO %}
             <img src="{{ STORE_LOGO.url }}" alt="{{ STORE_NAME }}">
             {% else %}
-            <img src="{% static 'site/img/logo.png' %}?v=20261210" alt="شعار رقميات الرسمي">
+            <img src="{% static 'site/img/logo.png' %}?v=20261210_r" alt="شعار رقميات">
             {% endif %}
           </div>
           <div>
             <span class="rq-hero-eyebrow" style="margin-bottom: 0.25rem;">
               <i class="fas fa-bolt"></i>
-              <span>{% if is_tenant %}{{ STORE_NAME }}{% else %}منصة رقميات الرسمية | RAQAMIYAT{% endif %}</span>
+              <span>{% if is_tenant %}{{ STORE_NAME }}{% else %}متجر رقميات — عالم التقنية بين يديك{% endif %}</span>
             </span>
-            <div style="font-size: 0.76rem; color: #94a3b8; font-weight: 700;">الهوية الرقمية المعتمدة • دفع فوري عبر شام كاش وبيميرا</div>
+            <div style="font-size: 0.78rem; color: #94a3b8; font-weight: 700;">جودة أصلية مضمونة • تسليم فوري • دفع سهل عبر شام كاش وبيميرا</div>
           </div>
         </div>
         <h1 class="rq-hero-title">
           {% if is_tenant %}
             اكتشف أحدث إصدارات <span class="rq-hero-title-accent">{{ STORE_NAME }}</span>
           {% else %}
-            أجهزة وتقنية <span class="rq-hero-title-accent">بجودة أصلية</span> وتسليم فوري
+            أحدث التقنيات والأجهزة <span class="rq-hero-title-accent">بجودة أصلية</span> وتوصيل فوري
           {% endif %}
         </h1>
         <p class="rq-hero-desc">
-          منتجات منتقاة بعناية، أسعار واضحة، ودفع مرن وآمن عبر شام كاش أو بيميرا أو المحفظة الإلكترونية.
+          كل ما تحتاجه من أجهزة ذكية، إكسسوارات تقنية، وخدمات رقمية مختارة بعناية بأسعار واضحة ودفع آمن وسريع عبر شام كاش أو بيميرا أو محفظتك في رقميات.
         </p>
 
         <div class="rq-hero-actions">

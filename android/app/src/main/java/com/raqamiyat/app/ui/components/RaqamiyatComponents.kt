@@ -3,6 +3,7 @@ package com.raqamiyat.app.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -38,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.raqamiyat.app.R
 import com.raqamiyat.app.model.CurrencyFormatter
 import com.raqamiyat.app.model.GatewayModel
 import com.raqamiyat.app.model.ProductModel
@@ -169,20 +172,19 @@ fun RaqamiyatBrandLogo(modifier: Modifier = Modifier, compact: Boolean = false) 
     ) {
         Box(
             modifier = Modifier
-                .size(if (compact) 34.dp else 44.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(RaqGoldBright, RaqGold, RaqGoldDeep)
-                    )
-                ),
+                .size(if (compact) 36.dp else 46.dp)
+                .clip(CircleShape)
+                .background(RaqObsidian)
+                .border(1.2.dp, RaqCyan.copy(alpha = 0.55f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Filled.Bolt,
+            Image(
+                painter = painterResource(id = R.drawable.raqamiyat_icon),
                 contentDescription = "شعار رقميات",
-                tint = RaqObsidian,
-                modifier = Modifier.size(if (compact) 20.dp else 25.dp)
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(2.dp)
             )
         }
         Column {

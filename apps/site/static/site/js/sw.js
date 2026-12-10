@@ -6,7 +6,7 @@
  * - Background Sync for Offline Orders
  */
 
-const CACHE_VERSION = 'raqamiyat-v20261210-cyber-brand-v1';
+const CACHE_VERSION = 'raqamiyat-v20261210-r-emblem-v2';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const DYNAMIC_CACHE = `${CACHE_VERSION}-dynamic`;
 const IMAGE_CACHE = `${CACHE_VERSION}-images`;

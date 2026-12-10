@@ -13,34 +13,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 
-// Official Raqamiyat 1.0.0 Luxury Midnight-Sapphire & Champagne-Gold Palette
-val RaqObsidian = Color(0xFF070B16)
-val RaqDeepNavy = Color(0xFF0E1629)
-val RaqCardSurface = Color(0xFF141F38)
-val RaqCardElevated = Color(0xFF1C2B4B)
-val RaqBorderSubtle = Color(0xFF283C63)
+// Official Raqamiyat Cyber-Circuit Midnight-Navy & Electric-Cyan Palette
+val RaqObsidian = Color(0xFF050B16)
+val RaqDeepNavy = Color(0xFF0A1527)
+val RaqCardSurface = Color(0xFF0E1D36)
+val RaqCardElevated = Color(0xFF142848)
+val RaqBorderSubtle = Color(0xFF1D3B5E)
 
-val RaqGold = Color(0xFFF6B73C)
-val RaqGoldBright = Color(0xFFFDE68A)
-val RaqGoldDeep = Color(0xFFD98B16)
+val RaqGold = Color(0xFF06B6D4)
+val RaqGoldBright = Color(0xFF22D3EE)
+val RaqGoldDeep = Color(0xFF2563EB)
 
-val RaqCyan = Color(0xFF38BDF8)
-val RaqCyanDeep = Color(0xFF0284C7)
-val RaqEmerald = Color(0xFF10B981)
+val RaqCyan = Color(0xFF22D3EE)
+val RaqCyanDeep = Color(0xFF0891B2)
+val RaqEmerald = Color(0xFF14B8A6)
 val RaqCoralRed = Color(0xFFF43F5E)
 
 val RaqTextPrimary = Color(0xFFF8FAFC)
-val RaqTextSecondary = Color(0xFFBAC8DF)
-val RaqTextMuted = Color(0xFF7E92B2)
+val RaqTextSecondary = Color(0xFFCBD5E1)
+val RaqTextMuted = Color(0xFF8AA4C2)
 
 private val RaqamiyatDarkScheme = darkColorScheme(
     primary = RaqGold,
     onPrimary = RaqObsidian,
-    primaryContainer = Color(0xFF3B2A0A),
+    primaryContainer = Color(0xFF082F49),
     onPrimaryContainer = RaqGoldBright,
-    secondary = RaqCyan,
+    secondary = RaqEmerald,
     onSecondary = RaqObsidian,
-    secondaryContainer = Color(0xFF0C2D3E),
+    secondaryContainer = Color(0xFF0A2E36),
     onSecondaryContainer = RaqCyan,
     tertiary = RaqEmerald,
     background = RaqObsidian,

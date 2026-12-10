@@ -708,7 +708,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="24dp"
             android:gravity="center"
-            android:text="يمكنك تصفح الكتالوج المحفوظ محلياً أو إعادة المحاولة فور توفر الشبكة."
+            android:text="تحقق من اتصالك بالإنترنت لتستمتع بتجربة التسوق الكاملة، أو تصفّح المنتجات المحفوظة لديك الآن."
             android:textColor="#94A3B8"
             android:textSize="13sp" />
 
@@ -796,7 +796,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="26dp"
-                android:text="المنصة الرقمية العالمية للبطاقات والمدفوعات الفورية"
+                android:text="وجهتك الأذكى للإلكترونيات والمنتجات الرقمية"
                 android:textColor="#94A3B8"
                 android:textSize="11.5sp" />
 

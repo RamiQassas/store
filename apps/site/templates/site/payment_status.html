@@ -422,7 +422,7 @@
         {% if is_tenant and STORE_LOGO %}
         <img src="{{ STORE_LOGO }}" alt="{{ STORE_NAME }}" style="width: 58px; height: 58px; border-radius: 14px; object-fit: cover; border: 1px solid #cbd5e1;">
         {% else %}
-        <img src="/media/logo.jpg" alt="رقميات" style="width: 58px; height: 58px; border-radius: 14px; object-fit: cover; border: 1px solid #cbd5e1;" onerror="this.style.display='none'">
+        <img src="{% static 'site/img/logo.png' %}?v=20261210_r" alt="رقميات" style="width: 58px; height: 58px; border-radius: 50%; object-fit: contain; background: transparent;" onerror="this.style.display='none'">
         {% endif %}
         <div>
           <div style="font-size: 1.35rem; font-weight: 900; color: #0f172a;">{% if is_tenant %}{{ STORE_NAME }}{% else %}منصة ومتجر رقميات — RAQAMIYAT{% endif %}</div>

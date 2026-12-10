@@ -502,7 +502,7 @@
           {% if is_tenant and STORE_LOGO %}
             <img src="{{ STORE_LOGO }}" alt="{{ STORE_NAME }}" class="rc-brand-logo">
           {% else %}
-            <img src="/media/logo.jpg" alt="رقميات" class="rc-brand-logo" onerror="this.style.display='none'">
+            <img src="{% static 'site/img/logo.png' %}?v=20261210_r" alt="رقميات" class="rc-brand-logo" style="background: transparent; border-radius: 50%; object-fit: contain;" onerror="this.style.display='none'">
           {% endif %}
           <div>
             <div class="rc-brand-name">{% if is_tenant %}{{ STORE_NAME }}{% else %}منصة ومتجر رقميات — RAQAMIYAT{% endif %}</div>
