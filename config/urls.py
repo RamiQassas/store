@@ -285,7 +285,7 @@ def platform_logo_view(request, variant="horizontal"):
                 with open(p, "rb") as f:
                     content = f.read()
                 resp = HttpResponse(content, content_type=content_type)
-                resp["Cache-Control"] = "public, max-age=86400"
+                resp["Cache-Control"] = "public, max-age=300, must-revalidate"
                 resp["Access-Control-Allow-Origin"] = "*"
                 return resp
             except Exception:

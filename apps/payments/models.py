@@ -1117,7 +1117,7 @@ class ShamCashComplianceProfile(TimeStampedModel):
     establishment_contract_details = models.TextField(blank=True, default="شركة تجارية محدودة المسؤولية مرخصة أصولاً في الجمهورية العربية السورية لتقديم خدمات الدفع والتجارة الرقمية والحلول السحابية.", verbose_name="عقد التأسيس والترخيص")
     activity_description = models.TextField(blank=True, default="منصة إلكترونية لبيع البطاقات الرقمية، الأجهزة الذكية، وحلول المدفوعات والاشتراكات عبر الإنترنت.", verbose_name="وصف النشاط والخدمات")
     shamcash_account_number = models.CharField(max_length=120, default="0947991951", verbose_name="رقم الحساب التجاري الموثق لدى شام كاش")
-    logo_url = models.URLField(max_length=500, blank=True, default="https://store.raqamiyat.sy/static/site/img/logo.png", verbose_name="رابط شعار المنصة المعتمد لدى شام كاش")
+    logo_url = models.URLField(max_length=500, blank=True, default="https://raqamiyatapp.com/logo.png", verbose_name="رابط شعار المنصة المعتمد لدى شام كاش")
     
     general_manager_name = models.CharField(max_length=120, default="رامي قصاص", verbose_name="المدير العام / المسؤول الفعلي")
     authorized_signatory_name = models.CharField(max_length=120, default="رامي قصاص", verbose_name="المفوض بالتوقيع والتعامل")

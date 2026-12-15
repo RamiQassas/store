@@ -8482,15 +8482,15 @@ def api_app_version_info(request):
     platform_url = (getattr(settings, "SITE_URL", "https://raqamiyatapp.com") or "https://raqamiyatapp.com").rstrip("/")
     return JsonResponse({
         "status": "ok",
-        "version_code": 100,
-        "version_name": "1.0.0",
+        "version_code": 101,
+        "version_name": "1.0.1",
         "live_sync": True,
         "commit": get_local_commit_sha(),
         "apk_url": "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-Release.apk",
         "aab_url": "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-Release.aab",
         "local_apk_url": f"{platform_url}/download/app/?direct=1",
         "force_update": False,
-        "release_notes": "إصدار رقميات الرسمي 1.0.0: ربط حي ومباشر بقاعدة بيانات الموقع للرصيد وبوابات الدفع (شام كاش، كاش موبايل، سيريتل كاش، بيميرا)، تصميم احترافي وتأثيرات حركة سلسة، ومنع تحويل تصفح المنتجات من المتصفح إلى التطبيق.",
+        "release_notes": "إصدار رقميات الرسمي 1.0.1: اعتماد الشعار والأيقونة الجديدة لهوية رقميات بالكامل، وتحسين الأيقونة التكيفية لأجهزة أندرويد الحديثة مع الربط المباشر لبوابات الدفع.",
     })
 
 
