@@ -1061,7 +1061,7 @@ private fun HorizontalProductShowcase(
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 2. CATEGORIES SCREEN (Tab 2)
+// 2. CATEGORIES SCREEN — Apple Store Lineup Explorer
 // ═══════════════════════════════════════════════════════════════════════════
 @Composable
 fun CategoriesScreen(
@@ -1081,38 +1081,71 @@ fun CategoriesScreen(
             .fillMaxSize()
             .background(RaqObsidian)
     ) {
-        SectionHeaderRow(
-            title = "الأقسام والتصنيفات",
-            subtitle = "اختر القسم لاستعراض أحدث الأجهزة والمنتجات التقنية"
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = "التصنيفات",
+                color = RaqTextPrimary,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 28.sp,
+                letterSpacing = (-0.6).sp
+            )
+            Text(
+                text = "${filteredProducts.size} منتج متاح للتصفح",
+                color = RaqTextSecondary,
+                fontSize = 13.sp
+            )
+        }
 
+        // Sleek Capsule Category Tabs (Zero Clunky Default Chips)
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             item {
-                FilterChip(
-                    selected = activeCatId.isBlank(),
-                    onClick = { viewModel.selectCategoryInTab("") },
-                    label = { Text("الكل (${feed?.allProducts?.size ?: 0})") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = RaqGold,
-                        selectedLabelColor = RaqObsidian
+                val selected = activeCatId.isBlank()
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(RaqRadius.pill))
+                        .bounceClick { viewModel.selectCategoryInTab("") },
+                    shape = RoundedCornerShape(RaqRadius.pill),
+                    color = if (selected) RaqGold else RaqCardSurface
+                ) {
+                    Text(
+                        text = "الكل",
+                        color = if (selected) RaqOnPrimary else RaqTextPrimary,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
                     )
-                )
+                }
             }
             items(categories, key = { it.id }) { cat ->
-                FilterChip(
-                    selected = activeCatId == cat.id,
-                    onClick = { viewModel.selectCategoryInTab(cat.id) },
-                    label = { Text("${cat.name} (${cat.productCount})") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = RaqGold,
-                        selectedLabelColor = RaqObsidian
+                val selected = activeCatId == cat.id
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(RaqRadius.pill))
+                        .bounceClick { viewModel.selectCategoryInTab(cat.id) },
+                    shape = RoundedCornerShape(RaqRadius.pill),
+                    color = if (selected) RaqGold else RaqCardSurface
+                ) {
+                    Text(
+                        text = cat.name,
+                        color = if (selected) RaqOnPrimary else RaqTextPrimary,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
                     )
-                )
+                }
             }
         }
+
+        Spacer(modifier = Modifier.height(6.dp))
 
         if (filteredProducts.isEmpty()) {
             EmptyStateBox(
@@ -1123,9 +1156,9 @@ fun CategoriesScreen(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 108.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(filteredProducts, key = { it.id }) { prod ->
@@ -1145,13 +1178,14 @@ fun CategoriesScreen(
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 3. SEARCH, FILTER & SORT SCREEN (Tab 3)
+// 3. SEARCH, LIVE SUGGESTIONS, FILTER & SORT SCREEN
 // ═══════════════════════════════════════════════════════════════════════════
 @Composable
 fun SearchAndFilterScreen(
     uiState: RaqamiyatUiState,
     viewModel: RaqamiyatViewModel
 ) {
+    val context = LocalContext.current
     val allProducts = uiState.homeFeed?.allProducts.orEmpty()
     var showSortMenu by remember { mutableStateOf(false) }
 
@@ -1194,49 +1228,56 @@ fun SearchAndFilterScreen(
             .fillMaxSize()
             .background(RaqObsidian)
     ) {
-        // Search Input + Sort Trigger
+        // Editorial Search Title + Sort Trigger
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            OutlinedTextField(
-                value = uiState.searchQuery,
-                onValueChange = { viewModel.updateSearchQuery(it) },
-                placeholder = { Text("ابحث بالاسم، القسم، أو الكود...", fontSize = 13.sp) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = RaqGold) },
-                trailingIcon = {
-                    if (uiState.searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.updateSearchQuery("") }) {
-                            Icon(Icons.Filled.Close, contentDescription = "مسح")
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.weight(1f)
+            Text(
+                text = "البحث",
+                color = RaqTextPrimary,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 28.sp,
+                letterSpacing = (-0.6).sp
             )
 
             Box {
-                FilledTonalIconButton(
-                    onClick = { showSortMenu = true },
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.size(52.dp)
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(RaqRadius.pill))
+                        .bounceClick { showSortMenu = true },
+                    shape = RoundedCornerShape(RaqRadius.pill),
+                    color = RaqCardSurface
                 ) {
-                    Icon(Icons.Filled.SwapVert, contentDescription = "فرز", tint = RaqGold)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(Icons.Filled.SwapVert, contentDescription = "فرز", tint = RaqGold, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = uiState.sortOption.labelAr,
+                            color = RaqTextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
+                    }
                 }
                 DropdownMenu(
                     expanded = showSortMenu,
-                    onDismissRequest = { showSortMenu = false }
+                    onDismissRequest = { showSortMenu = false },
+                    containerColor = RaqDeepNavy
                 ) {
                     ProductSortOption.entries.forEach { opt ->
                         DropdownMenuItem(
                             text = {
                                 Text(
                                     opt.labelAr,
-                                    fontWeight = if (uiState.sortOption == opt) FontWeight.ExtraBold else FontWeight.Normal,
+                                    fontWeight = if (uiState.sortOption == opt) FontWeight.Bold else FontWeight.Normal,
                                     color = if (uiState.sortOption == opt) RaqGold else RaqTextPrimary
                                 )
                             },
@@ -1250,36 +1291,138 @@ fun SearchAndFilterScreen(
             }
         }
 
-        // Quick Filter Chips
+        // Sleek Borderless Search Input
+        TextField(
+            value = uiState.searchQuery,
+            onValueChange = { viewModel.updateSearchQuery(it) },
+            placeholder = { Text("ابحث عن هاتف، لابتوب، سماعة أو كود...", color = RaqTextMuted, fontSize = 14.sp) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = RaqTextMuted, modifier = Modifier.size(20.dp)) },
+            trailingIcon = {
+                if (uiState.searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { viewModel.updateSearchQuery("") }) {
+                        Icon(Icons.Filled.Close, contentDescription = "مسح", tint = RaqTextSecondary, modifier = Modifier.size(18.dp))
+                    }
+                }
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(RaqRadius.md),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = RaqCardElevated,
+                unfocusedContainerColor = RaqCardElevated,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                focusedTextColor = RaqTextPrimary,
+                unfocusedTextColor = RaqTextPrimary,
+                cursorColor = RaqGold
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Sleek Capsule Filter Tabs
         val filters = listOf(
             "all" to "الكل",
-            "in_stock" to "المتوفر فقط",
-            "offers" to "العروض 🔥",
-            "favorites" to "المفضلة ❤️ (${uiState.favoriteIds.size})"
+            "in_stock" to "المتوفر",
+            "offers" to "العروض",
+            "favorites" to "المفضلة (${uiState.favoriteIds.size})"
         )
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(filters, key = { it.first }) { (key, label) ->
-                FilterChip(
-                    selected = uiState.searchFilterType == key,
-                    onClick = { viewModel.updateSearchFilter(key) },
-                    label = { Text(label, fontSize = 12.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = RaqGold,
-                        selectedLabelColor = RaqObsidian
+                val selected = uiState.searchFilterType == key
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(RaqRadius.pill))
+                        .bounceClick { viewModel.updateSearchFilter(key) },
+                    shape = RoundedCornerShape(RaqRadius.pill),
+                    color = if (selected) RaqGold else RaqCardSurface
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) RaqOnPrimary else RaqTextPrimary,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 12.5.sp,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
-                )
+                }
             }
         }
 
-        Text(
-            text = "عدد النتائج: ${results.size} • الفرز: ${uiState.sortOption.labelAr}",
-            color = RaqTextSecondary,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp)
-        )
+        // Instant Visual Suggestions Strip while Typing (Thumbnails + Prices + Direct Jump)
+        if (uiState.searchQuery.trim().length >= 2 && results.isNotEmpty()) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                shape = RoundedCornerShape(RaqRadius.lg),
+                color = RaqCardSurface
+            ) {
+                Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                    Text(
+                        text = "اقتراحات فورية",
+                        color = RaqTextMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                    results.take(3).forEachIndexed { idx, prod ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { viewModel.openProduct(prod) }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(RaqStudioImageBg)
+                                    .padding(4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (prod.imageUrl.isNotBlank()) {
+                                    AsyncImage(
+                                        model = ImageRequest.Builder(context).data(prod.imageUrl).crossfade(true).build(),
+                                        contentDescription = prod.name,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(Icons.Filled.Devices, contentDescription = null, tint = RaqTextMuted, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(prod.name, color = RaqTextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(prod.categoryName, color = RaqTextMuted, fontSize = 11.sp, maxLines = 1)
+                            }
+                            Text(
+                                text = CurrencyFormatter.formatPrimary(prod.priceUsd, uiState.preferredCurrency, uiState.sypRate),
+                                color = RaqGold,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                        }
+                        if (idx < results.take(3).lastIndex) {
+                            HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 14.dp))
+                        }
+                    }
+                }
+            }
+        } else {
+            Text(
+                text = "${results.size} نتيجة",
+                color = RaqTextMuted,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp)
+            )
+        }
 
         if (results.isEmpty()) {
             EmptyStateBox(
@@ -1296,9 +1439,9 @@ fun SearchAndFilterScreen(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 108.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 items(results, key = { it.id }) { prod ->
@@ -1318,7 +1461,7 @@ fun SearchAndFilterScreen(
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 4. FULL NATIVE PRODUCT DETAIL & INSTANT CHECKOUT SCREEN (Section 6 & 8)
+// 4. PRODUCT DETAIL SCREEN — Apple Studio Product Showcase
 // ═══════════════════════════════════════════════════════════════════════════
 @Composable
 fun ProductDetailScreen(
@@ -1346,14 +1489,15 @@ fun ProductDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 110.dp)
+                .padding(bottom = 112.dp)
         ) {
-            // Immersive Hero Image Header with Radial Glow & Crossfade
+            // Pure Studio Product Image Gallery Canvas (Tap to Zoom)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(290.dp)
-                    .background(RaqDeepNavy)
+                    .height(330.dp)
+                    .background(RaqStudioImageBg)
+                    .clickable(enabled = product.imageUrl.isNotBlank()) { showZoomImageDialog = true }
             ) {
                 if (product.imageUrl.isNotBlank()) {
                     AsyncImage(
@@ -1362,267 +1506,235 @@ fun ProductDetailScreen(
                             .crossfade(true)
                             .build(),
                         contentDescription = product.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Box(
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(
-                                Brush.radialGradient(listOf(RaqGold.copy(alpha = 0.2f), RaqDeepNavy))
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.Bolt, contentDescription = null, tint = RaqGold, modifier = Modifier.size(68.dp))
-                    }
+                            .padding(horizontal = 28.dp, vertical = 44.dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.Devices,
+                        contentDescription = null,
+                        tint = RaqTextMuted,
+                        modifier = Modifier.size(64.dp).align(Alignment.Center)
+                    )
                 }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(RaqObsidian.copy(alpha = 0.55f), Color.Transparent, RaqObsidian)
-                            )
-                        )
-                )
-
-                // Top Bar inside Product Detail
+                // Floating Minimal Top Controls
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
-                        onClick = { viewModel.closeProductDetail() },
+                    Surface(
                         modifier = Modifier
+                            .size(40.dp)
                             .clip(CircleShape)
-                            .background(RaqCardSurface.copy(alpha = 0.88f))
+                            .bounceClick { viewModel.closeProductDetail() },
+                        shape = CircleShape,
+                        color = RaqCardSurface.copy(alpha = 0.92f)
                     ) {
-                        Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = RaqTextPrimary)
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = RaqTextPrimary, modifier = Modifier.size(20.dp))
+                        }
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (product.imageUrl.isNotBlank()) {
-                            IconButton(
-                                onClick = { showZoomImageDialog = true },
+                            Surface(
                                 modifier = Modifier
+                                    .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(RaqCardSurface.copy(alpha = 0.88f))
+                                    .bounceClick { showZoomImageDialog = true },
+                                shape = CircleShape,
+                                color = RaqCardSurface.copy(alpha = 0.92f)
                             ) {
-                                Icon(Icons.Filled.ZoomIn, contentDescription = "تكبير الصورة", tint = RaqGold)
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.ZoomIn, contentDescription = "تكبير الصورة", tint = RaqGold, modifier = Modifier.size(20.dp))
+                                }
                             }
                         }
-                        IconButton(
-                            onClick = { viewModel.toggleFavorite(product.id) },
+                        Surface(
                             modifier = Modifier
+                                .size(40.dp)
                                 .clip(CircleShape)
-                                .background(RaqCardSurface.copy(alpha = 0.88f))
+                                .bounceClick { viewModel.toggleFavorite(product.id) },
+                            shape = CircleShape,
+                            color = RaqCardSurface.copy(alpha = 0.92f)
                         ) {
-                            Icon(
-                                imageVector = if (isFav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                                contentDescription = "المفضلة",
-                                tint = if (isFav) RaqCoralRed else RaqTextPrimary
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (isFav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                    contentDescription = "المفضلة",
+                                    tint = if (isFav) RaqCoralRed else RaqTextPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
                 }
             }
 
+            // Editorial Content Body
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                // Badges Row
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    StatusChipBadge(product.categoryName, RaqCyan)
-                    StatusChipBadge(
-                        if (product.isOutOfStock) "غير متوفر حالياً" else product.deliveryTimeDisplay,
-                        if (product.isOutOfStock) RaqCoralRed else RaqEmerald
-                    )
-                    if (product.code.isNotBlank()) {
-                        StatusChipBadge("#${product.code}", RaqGold)
-                    }
-                }
-
-                Text(
-                    text = product.name,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = RaqTextPrimary
-                )
-
-                // Trust & Instant Delivery Micro-Badges Strip
+                // Eyebrow Category + Stock Indicator
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        color = RaqCardSurface,
-                        border = BorderStroke(1.dp, RaqEmerald.copy(alpha = 0.25f))
+                    Text(
+                        text = product.categoryName.ifBlank { "أجهزة رقميات" },
+                        color = RaqGold,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(Icons.Filled.Bolt, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("شحن سريع ومضمون", color = RaqTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        color = RaqCardSurface,
-                        border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.25f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = RaqGold, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("ضمان رسمي", color = RaqTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Surface(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
-                        color = RaqCardSurface,
-                        border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.25f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(Icons.Filled.Lock, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("دفع مشفّر", color = RaqTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-
-                // Animated Rolling Total Price Card
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    border = BorderStroke(1.2.dp, RaqGold.copy(alpha = 0.45f))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(listOf(RaqCardSurface, RaqCardElevated))
-                            )
-                    ) {
-                        Row(
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column {
-                                Text("السعر الإجمالي", color = RaqTextSecondary, fontSize = 12.sp)
-                                AnimatedBalanceText(
-                                    amountUsd = totalUsd,
-                                    preferredCurrency = uiState.preferredCurrency,
-                                    sypRate = uiState.sypRate,
-                                    color = RaqGoldBright,
-                                    fontSize = 26.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                                Text(
-                                    text = CurrencyFormatter.formatSecondary(totalUsd, uiState.preferredCurrency, uiState.sypRate),
-                                    color = RaqCyan,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(if (product.isOutOfStock) RaqCoralRed else RaqEmerald)
+                        )
+                        Text(
+                            text = if (product.isOutOfStock) "غير متوفر حالياً" else product.deliveryTimeDisplay.ifBlank { "متوفر الآن" },
+                            color = if (product.isOutOfStock) RaqCoralRed else RaqEmerald,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
 
-                            // Quantity Selector
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                // Product Title
+                Text(
+                    text = product.name,
+                    color = RaqTextPrimary,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 25.sp,
+                    lineHeight = 32.sp,
+                    letterSpacing = (-0.4).sp
+                )
+
+                // Clean Price + Quantity Stepper Row (Zero Boxy Borders)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        AnimatedBalanceText(
+                            amountUsd = totalUsd,
+                            preferredCurrency = uiState.preferredCurrency,
+                            sypRate = uiState.sypRate,
+                            color = RaqTextPrimary,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = CurrencyFormatter.formatSecondary(totalUsd, uiState.preferredCurrency, uiState.sypRate),
+                            color = RaqTextMuted,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    // Sleek Capsule Quantity Stepper
+                    Surface(
+                        shape = RoundedCornerShape(RaqRadius.pill),
+                        color = RaqCardSurface
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            IconButton(
+                                onClick = { if (quantity > 1) quantity-- },
+                                modifier = Modifier.size(32.dp)
                             ) {
-                                FilledTonalIconButton(
-                                    onClick = { if (quantity > 1) quantity-- },
-                                    modifier = Modifier.size(38.dp)
-                                ) {
-                                    Icon(Icons.Filled.Remove, contentDescription = "إنقاص")
-                                }
-                                Text(
-                                    text = quantity.toString(),
-                                    color = RaqTextPrimary,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 18.sp
-                                )
-                                FilledTonalIconButton(
-                                    onClick = { if (quantity < 50) quantity++ },
-                                    modifier = Modifier.size(38.dp)
-                                ) {
-                                    Icon(Icons.Filled.Add, contentDescription = "زيادة")
-                                }
+                                Icon(Icons.Filled.Remove, contentDescription = "إنقاص", tint = RaqTextPrimary, modifier = Modifier.size(18.dp))
+                            }
+                            Text(
+                                text = quantity.toString(),
+                                color = RaqTextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp
+                            )
+                            IconButton(
+                                onClick = { if (quantity < 50) quantity++ },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = "زيادة", tint = RaqGold, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
                 }
 
-                // Variants Selection with bounceClick & animated gold border
+                // Minimal Hairline Trust Promises Strip (Zero Boxes)
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.55f), thickness = 0.6.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        MinimalTrustItem(icon = Icons.Filled.Verified, label = "أصلي 100%", tint = RaqEmerald, modifier = Modifier.weight(1f))
+                        MinimalTrustItem(icon = Icons.Filled.Shield, label = "ضمان رسمي", tint = RaqGold, modifier = Modifier.weight(1f))
+                        MinimalTrustItem(icon = Icons.Filled.LocalShipping, label = "شحن موثوق", tint = RaqCyan, modifier = Modifier.weight(1f))
+                    }
+                    HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.55f), thickness = 0.6.dp)
+                }
+
+                // Apple-Style Option / Variant Selector
                 if (product.variants.size > 1) {
-                    Text("اختر الباقة / الفئة المطلوبة:", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary)
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        product.variants.forEach { v ->
-                            val active = selectedVariant?.id == v.id
-                            val vBg by animateColorAsState(
-                                targetValue = if (active) RaqGold.copy(alpha = 0.12f) else RaqCardSurface,
-                                animationSpec = tween(200),
-                                label = "varBg_${v.id}"
-                            )
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .bounceClick { selectedVariant = v },
-                                shape = RoundedCornerShape(16.dp),
-                                color = vBg,
-                                border = BorderStroke(if (active) 1.8.dp else 1.dp, if (active) RaqGold else RaqBorderSubtle)
-                            ) {
-                                Row(
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("اختر المواصفة", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            product.variants.forEach { v ->
+                                val active = selectedVariant?.id == v.id
+                                Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                        .clip(RoundedCornerShape(RaqRadius.md))
+                                        .bounceClick { selectedVariant = v },
+                                    shape = RoundedCornerShape(RaqRadius.md),
+                                    color = if (active) RaqGold.copy(alpha = 0.10f) else RaqCardSurface,
+                                    border = BorderStroke(
+                                        width = if (active) 1.8.dp else 1.dp,
+                                        color = if (active) RaqGold else RaqBorderSubtle
+                                    )
                                 ) {
                                     Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.weight(1f)
+                                        horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        RadioButton(
-                                            selected = active,
-                                            onClick = { selectedVariant = v },
-                                            colors = RadioButtonDefaults.colors(selectedColor = RaqGold)
+                                        Text(
+                                            text = v.name,
+                                            color = RaqTextPrimary,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 14.sp,
+                                            modifier = Modifier.weight(1f)
                                         )
-                                        Text(v.name, color = RaqTextPrimary, fontWeight = FontWeight.Bold)
+                                        Text(
+                                            text = CurrencyFormatter.formatPrimary(v.priceUsd, uiState.preferredCurrency, uiState.sypRate),
+                                            color = if (active) RaqGold else RaqTextSecondary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp
+                                        )
                                     }
-                                    Text(
-                                        text = CurrencyFormatter.formatPrimary(v.priceUsd, uiState.preferredCurrency, uiState.sypRate),
-                                        color = RaqGoldBright,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
                                 }
                             }
                         }
@@ -1631,34 +1743,32 @@ fun ProductDetailScreen(
 
                 // Dynamic Custom Form Schema Inputs (e.g. Device Specs, Notes, Phone)
                 if (product.formFields.isNotEmpty()) {
-                    Text("البيانات المطلوبة لتنفيذ الخدمة:", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary)
-                    product.formFields.forEach { field ->
-                        OutlinedTextField(
-                            value = formValues[field.name].orEmpty(),
-                            onValueChange = { formValues[field.name] = it },
-                            label = { Text(if (field.required) "${field.label} *" else field.label) },
-                            placeholder = { Text(field.placeholder) },
-                            singleLine = field.type != "textarea",
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("ملاحظات ومواصفات الطلب", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        product.formFields.forEach { field ->
+                            OutlinedTextField(
+                                value = formValues[field.name].orEmpty(),
+                                onValueChange = { formValues[field.name] = it },
+                                label = { Text(if (field.required) "${field.label} *" else field.label) },
+                                placeholder = { Text(field.placeholder) },
+                                singleLine = field.type != "textarea",
+                                shape = RoundedCornerShape(RaqRadius.md),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
 
-                // Description & Instructions
+                // Clean Editorial Description & Warranty (No Heavy Borders)
                 if (product.description.isNotBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = RaqCardSurface,
-                        border = BorderStroke(1.dp, RaqBorderSubtle)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text("وصف وتفاصيل المنتج", style = MaterialTheme.typography.titleMedium, color = RaqGold)
-                            Text(product.description, style = MaterialTheme.typography.bodyMedium, color = RaqTextSecondary)
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("نظرة عامة والمواصفات", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                        Text(
+                            text = product.description,
+                            color = RaqTextSecondary,
+                            fontSize = 14.sp,
+                            lineHeight = 22.sp
+                        )
                     }
                 }
 
@@ -1671,8 +1781,8 @@ fun ProductDetailScreen(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("معلومات إضافية والضمان", style = MaterialTheme.typography.titleMedium, color = RaqGold)
-                            Text(product.instructions, style = MaterialTheme.typography.bodyMedium, color = RaqTextSecondary)
+                            Text("التوصيل والضمان", color = RaqGold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text(product.instructions, color = RaqTextSecondary, fontSize = 13.5.sp, lineHeight = 20.sp)
                         }
                     }
                 }
@@ -1684,8 +1794,8 @@ fun ProductDetailScreen(
                         .take(6)
                 }
                 if (related.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("منتجات مشابهة قد تعجبك", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary)
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("منتجات مشابهة", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(related, key = { "rel_${it.id}" }) { rel ->
                                 RaqamiyatProductCard(
@@ -1705,62 +1815,69 @@ fun ProductDetailScreen(
             }
         }
 
-        // Bottom Sticky Action Bar (Add to Cart + Instant Buy)
+        // Sleek Bottom Sticky Purchase Bar
         Surface(
             modifier = Modifier.align(Alignment.BottomCenter),
-            color = RaqDeepNavy,
-            border = BorderStroke(1.dp, RaqBorderSubtle)
+            color = RaqDeepNavy
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        val missingReq = product.formFields.firstOrNull { it.required && formValues[it.name].isNullOrBlank() }
-                        if (missingReq != null) {
-                            viewModel.showToast("يرجى إدخال: ${missingReq.label}")
-                            return@OutlinedButton
-                        }
-                        val joined = formValues.entries.joinToString(" | ") { "${it.key}: ${it.value}" }
-                        viewModel.addToCart(product, selectedVariant, quantity, joined, openCartImmediately = false)
-                    },
-                    enabled = !product.isOutOfStock,
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.5.dp, RaqGold),
+            Column {
+                HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.55f), thickness = 0.6.dp)
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .height(52.dp)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(Icons.Filled.AddShoppingCart, contentDescription = null, tint = RaqGoldBright)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("أضف للسلة", color = RaqGoldBright, fontWeight = FontWeight.Bold)
-                }
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(RaqRadius.pill))
+                            .bounceClick(enabled = !product.isOutOfStock) {
+                                val missingReq = product.formFields.firstOrNull { it.required && formValues[it.name].isNullOrBlank() }
+                                if (missingReq != null) {
+                                    viewModel.showToast("يرجى إدخال: ${missingReq.label}")
+                                    return@bounceClick
+                                }
+                                val joined = formValues.entries.joinToString(" | ") { "${it.key}: ${it.value}" }
+                                viewModel.addToCart(product, selectedVariant, quantity, joined, openCartImmediately = false)
+                            },
+                        shape = RoundedCornerShape(RaqRadius.pill),
+                        color = RaqCardElevated
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Filled.AddShoppingCart, contentDescription = null, tint = RaqTextPrimary, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("أضف للسلة", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                    }
 
-                Button(
-                    onClick = {
-                        val missingReq = product.formFields.firstOrNull { it.required && formValues[it.name].isNullOrBlank() }
-                        if (missingReq != null) {
-                            viewModel.showToast("يرجى إدخال الحقل المطلوب: ${missingReq.label}")
-                            return@Button
-                        }
-                        showDirectBuySheet = true
-                    },
-                    enabled = !product.isOutOfStock && !uiState.isCheckoutBusy,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqObsidian),
-                    modifier = Modifier
-                        .weight(1.2f)
-                        .height(52.dp)
-                ) {
-                    Icon(Icons.Filled.Bolt, contentDescription = null)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = if (product.isOutOfStock) "غير متوفر" else "شراء فوري الآن",
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    Button(
+                        onClick = {
+                            val missingReq = product.formFields.firstOrNull { it.required && formValues[it.name].isNullOrBlank() }
+                            if (missingReq != null) {
+                                viewModel.showToast("يرجى إدخال الحقل المطلوب: ${missingReq.label}")
+                                return@Button
+                            }
+                            showDirectBuySheet = true
+                        },
+                        enabled = !product.isOutOfStock && !uiState.isCheckoutBusy,
+                        shape = RoundedCornerShape(RaqRadius.pill),
+                        colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
+                        modifier = Modifier
+                            .weight(1.25f)
+                            .height(52.dp)
+                    ) {
+                        Text(
+                            text = if (product.isOutOfStock) "غير متوفر" else "شراء الآن",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                    }
                 }
             }
         }
