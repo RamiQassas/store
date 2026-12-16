@@ -721,7 +721,7 @@ fun EmptyStateBox(
 }
 
 @Composable
-fun OfflineNoticeBanner(onRetry: () -> Unit) {
+fun OfflineStatusBanner(onRetry: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
