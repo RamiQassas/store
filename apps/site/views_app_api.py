@@ -305,21 +305,26 @@ def _send_password_reset_otp_and_link_email(request, user, otp_token, active_sto
     base_url = f"{request.scheme}://{request.get_host()}" if active_store else settings.SITE_URL
     token = default_token_generator.make_token(user)
     reset_url = urljoin(base_url, reverse("site_reset_password")) + f"?token={token}&uid={user.id}"
-    subject = f"{otp_token.code} رمز استعادة كلمة المرور | {store_name}"
+    subject = f"{otp_token.code} — رمز استعادة كلمة المرور | {store_name}"
     html_content = (
-        f'<div dir="rtl" style="font-family:\'Segoe UI\',Tahoma,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;background:#ffffff;color:#1e293b;">'
-        f'<h2 style="color:#06b6d4;text-align:center;margin:0 0 18px;font-weight:900;">{store_brand}</h2>'
+        f'<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8" />'
+        f'<script type="application/ld+json">{{"@context":"http://schema.org","@type":"EmailMessage","description":"رمز استعادة كلمة المرور في {store_name} هو {otp_token.code}"}}</script>'
+        f'</head><body style="margin:0;padding:16px;background:#f4f6fa;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Tahoma,sans-serif;">'
+        f'<span style="display:none!important;visibility:hidden;font-size:1px;max-height:0;opacity:0;overflow:hidden;">رمز استعادة كلمة المرور الخاص بك: {otp_token.code} — صالح لمدة 10 دقائق</span>'
+        f'<div dir="rtl" style="max-width:480px;margin:0 auto;padding:28px 24px;border:1px solid #e2e8f0;border-radius:24px;background:#ffffff;color:#0f172a;">'
+        f'<h2 style="color:#0284c7;text-align:center;margin:0 0 18px;font-weight:900;">{store_brand}</h2>'
         f"<p>مرحباً <strong>{user.display_name}</strong>،</p>"
-        f"<p>طلبت استعادة كلمة المرور لحسابك. أدخل رمز التحقق التالي داخل تطبيق رقميات لتعيين كلمة مرور جديدة فوراً:</p>"
-        f'<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;padding:22px;text-align:center;margin:22px 0;">'
-        f'<div style="font-size:13px;color:#64748b;margin-bottom:8px;">رمز استعادة كلمة المرور (6 أرقام):</div>'
-        f'<div style="font-size:38px;font-weight:900;color:#0f172a;letter-spacing:10px;font-family:monospace;">{otp_token.code}</div>'
-        f'<div style="font-size:12px;color:#94a3b8;margin-top:10px;">صالح لمدة 10 دقائق فقط — لا تشاركه مع أي شخص.</div>'
+        f"<p>أدخل رمز الاستعادة التالي داخل تطبيق رقميات لتعيين كلمة مرور جديدة:</p>"
+        f'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;padding:24px 18px;text-align:center;margin:20px 0;">'
+        f'<div style="font-size:13px;color:#64748b;margin-bottom:10px;">رمز استعادة كلمة المرور (6 أرقام):</div>'
+        f'<div style="display:inline-block;padding:14px 28px;background:#0f172a;color:#ffffff;border-radius:14px;font-size:34px;font-weight:900;letter-spacing:8px;font-family:monospace;user-select:all;-webkit-user-select:all;">{otp_token.code}</div>'
+        f'<div style="font-size:12px;color:#64748b;margin-top:12px;">يمكنك نسخ الرمز مباشرة من إشعار جيميل أو بالضغط المطوّل عليه.</div>'
+        f'<div style="font-size:11px;color:#94a3b8;margin-top:6px;">صالح لمدة 10 دقائق فقط — لا تشاركه مع أي شخص.</div>'
         f"</div>"
-        f'<p style="font-size:13px;color:#475569;text-align:center;">أو يمكنك إعادة تعيين كلمة المرور عبر المتصفح بالضغط على الزر التالي:</p>'
-        f'<div style="text-align:center;margin:16px 0;"><a href="{reset_url}" style="display:inline-block;padding:12px 24px;background:#06b6d4;color:#ffffff;text-decoration:none;border-radius:12px;font-weight:bold;">إعادة تعيين كلمة المرور عبر الموقع</a></div>'
+        f'<p style="font-size:13px;color:#475569;text-align:center;">أو عبر المتصفح بالضغط هنا:</p>'
+        f'<div style="text-align:center;margin:14px 0;"><a href="{reset_url}" style="display:inline-block;padding:12px 24px;background:#0284c7;color:#ffffff;text-decoration:none;border-radius:50px;font-weight:bold;">إعادة تعيين كلمة المرور</a></div>'
         f'<hr style="border:0;border-top:1px solid #f1f5f9;margin:20px 0;">'
-        f'<p style="font-size:11px;color:#94a3b8;text-align:center;">إذا لم تطلب هذا الرمز، يمكنك تجاهل هذا البريد بأمان.<br>© 2026 {store_name}</p></div>'
+        f'<p style="font-size:11px;color:#94a3b8;text-align:center;">إذا لم تطلب هذا الرمز، يمكنك تجاهل هذا البريد بأمان.<br>© 2026 {store_name}</p></div></body></html>'
     )
     threading.Thread(
         target=send_brevo_email,

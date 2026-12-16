@@ -383,9 +383,9 @@ fun WalletAndGatewaysScreen(
     var rechargeCardPin by remember { mutableStateOf("") }
 
     val quickAmounts = if (depositCurrency == "SYP") {
-        listOf("50000", "100000", "250000", "500000")
+        uiState.walletState.quickAmountsSyp.ifEmpty { listOf("10000", "25000", "50000", "100000") }
     } else {
-        listOf("5", "10", "25", "50")
+        uiState.walletState.quickAmountsUsd.ifEmpty { listOf("5", "10", "25", "50", "100") }
     }
 
     Column(
@@ -906,6 +906,15 @@ fun MtnCashOtpBottomSheet(
     var otpInput by remember(mtnState.invoiceNumber) { mutableStateOf("") }
     val mtnAccent = Color(0xFFF59E0B)
 
+    SmsOtpUserConsentListener(active = mtnState.step == 2) { detected ->
+        otpInput = detected
+        viewModel.showToast("تم التقاط رمز التأكيد من الرسالة تلقائياً ✓")
+    }
+    ClipboardResumeOtpDetector(active = mtnState.step == 2, currentCode = otpInput) { detected ->
+        otpInput = detected
+        viewModel.showToast("تم لصق رمز التأكيد تلقائياً ✓")
+    }
+
     ModalBottomSheet(
         onDismissRequest = { viewModel.dismissMtnSheet() },
         containerColor = RaqDeepNavy,
@@ -1135,6 +1144,15 @@ fun SyriatelCashOtpBottomSheet(
     var phoneInput by remember(syrState.transactionId) { mutableStateOf(syrState.phone) }
     var otpInput by remember(syrState.transactionId) { mutableStateOf("") }
     val syrAccent = Color(0xFFE11D48)
+
+    SmsOtpUserConsentListener(active = syrState.step == 2) { detected ->
+        otpInput = detected
+        viewModel.showToast("تم التقاط رمز التأكيد من رسالة سيريتل تلقائياً ✓")
+    }
+    ClipboardResumeOtpDetector(active = syrState.step == 2, currentCode = otpInput) { detected ->
+        otpInput = detected
+        viewModel.showToast("تم لصق رمز التأكيد تلقائياً ✓")
+    }
 
     ModalBottomSheet(
         onDismissRequest = { viewModel.dismissSyriatelSheet() },

@@ -666,11 +666,10 @@ private fun HomeLiveGatewayPill(
     }
     Surface(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
             .bounceClick(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = RaqCardSurface,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.4f))
+        shape = RoundedCornerShape(20.dp),
+        color = RaqCardSurface
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -744,11 +743,11 @@ private fun PromoBannerCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(172.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .height(176.dp)
+            .clip(RoundedCornerShape(28.dp))
             .bounceClick(onClick = onClick),
-        shape = RoundedCornerShape(22.dp),
-        border = BorderStroke(1.2.dp, accent.copy(alpha = 0.5f))
+        shape = RoundedCornerShape(28.dp),
+        shadowElevation = 4.dp
     ) {
         Box(
             modifier = Modifier
@@ -821,11 +820,10 @@ private fun QuickServicePill(
 ) {
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(20.dp))
             .bounceClick(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = RaqCardSurface,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
+        shape = RoundedCornerShape(20.dp),
+        color = RaqCardSurface
     ) {
         Column(
             modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
@@ -866,12 +864,11 @@ private fun CategoryChipCard(
     val context = LocalContext.current
     Surface(
         modifier = Modifier
-            .width(122.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .width(116.dp)
+            .clip(RoundedCornerShape(22.dp))
             .bounceClick(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        color = RaqCardSurface,
-        border = BorderStroke(1.dp, RaqBorderSubtle)
+        shape = RoundedCornerShape(22.dp),
+        color = RaqCardSurface
     ) {
         Column(
             modifier = Modifier.padding(12.dp),

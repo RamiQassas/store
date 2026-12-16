@@ -102,6 +102,9 @@ dependencies {
     // Encrypted Session & Token Storage (AES256-GCM)
     implementation 'androidx.security:security-crypto:1.1.0-alpha06'
 
+    // Google SMS User Consent API (1-tap automatic SMS OTP fill without READ_SMS permission)
+    implementation 'com.google.android.gms:play-services-auth-api-phone:18.0.2'
+
     // Core AndroidX, Custom Tabs & Legacy Interop
     implementation 'androidx.appcompat:appcompat:1.6.1'
     implementation 'com.google.android.material:material:1.11.0'

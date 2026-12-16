@@ -145,6 +145,8 @@ data class WalletState(
     val walletCurrency: String = "USD",
     val sypRate: Double = 15000.0,
     val gateways: List<GatewayModel> = emptyList(),
+    val quickAmountsUsd: List<String> = listOf("5", "10", "25", "50", "100"),
+    val quickAmountsSyp: List<String> = listOf("10000", "25000", "50000", "100000"),
     val savedMtnPhones: List<String> = emptyList(),
     val savedSyriatelPhones: List<String> = emptyList(),
     val recentTransactions: List<WalletTransactionModel> = emptyList()

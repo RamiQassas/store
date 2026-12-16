@@ -76,22 +76,39 @@ def v3_send_otp_email(user, otp_token):
     purpose_text = "لتفعيل حسابك" if otp_token.purpose == OTPToken.Purpose.REGISTRATION else \
                    "لتسجيل الدخول" if otp_token.purpose == OTPToken.Purpose.LOGIN else \
                    "لإتمام العملية"
-    
-    html_content = f"""
-    <div dir="rtl" style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; color: #1e293b; background-color: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0;">
-        <div style="text-align: center; margin-bottom: 30px;">
-            <h2 style="color: #06b6d4; margin: 0; font-size: 24px; font-weight: 900;">{store_brand}</h2>
+
+    html_content = f"""<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<script type="application/ld+json">
+{{
+  "@context": "http://schema.org",
+  "@type": "EmailMessage",
+  "description": "رمز التحقق الخاص بك في {store_name} هو {otp_token.code}"
+}}
+</script>
+</head>
+<body style="margin:0;padding:16px;background-color:#f4f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Tahoma,sans-serif;">
+    <span style="display:none!important;visibility:hidden;mso-hide:all;font-size:1px;color:#f4f6fa;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">
+        رمز التحقق الخاص بك: {otp_token.code} — صالح لمدة 10 دقائق ({store_name})
+    </span>
+    <div dir="rtl" style="max-width:480px;margin:0 auto;padding:28px 24px;color:#0f172a;background-color:#ffffff;border-radius:24px;border:1px solid #e2e8f0;">
+        <div style="text-align:center;margin-bottom:22px;">
+            <h2 style="color:#0284c7;margin:0;font-size:24px;font-weight:900;">{store_brand}</h2>
         </div>
-        <div style="background-color: #f8fafc; padding: 30px; border-radius: 12px; text-align: center;">
-            <p style="font-size: 16px; margin-bottom: 10px; color: #64748b;">رمز التحقق الخاص بك {purpose_text}:</p>
-            <h1 style="font-size: 42px; font-weight: 900; color: #0f172a; margin: 0; letter-spacing: 10px;">{otp_token.code}</h1>
-            <p style="font-size: 12px; margin-top: 20px; color: #94a3b8;">هذا الرمز صالح لمدة 10 دقائق فقط. لا تشارك هذا الرمز مع أي شخص.</p>
+        <div style="background-color:#f8fafc;padding:26px 20px;border-radius:18px;text-align:center;border:1px solid #e2e8f0;">
+            <p style="font-size:15px;margin:0 0 12px;color:#475569;">رمز التحقق الخاص بك {purpose_text}:</p>
+            <div style="display:inline-block;padding:14px 28px;background:#0f172a;color:#ffffff;border-radius:14px;font-size:34px;font-weight:900;letter-spacing:8px;font-family:monospace;user-select:all;-webkit-user-select:all;">{otp_token.code}</div>
+            <p style="font-size:12px;margin:14px 0 0;color:#64748b;">يمكنك نسخ الرمز مباشرة من إشعار البريد أو بالضغط المطوّل على الرقم أعلاه.</p>
+            <p style="font-size:11px;margin:8px 0 0;color:#94a3b8;">صالح لمدة 10 دقائق فقط — لا تشاركه مع أي شخص.</p>
         </div>
-        <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid #f1f5f9; text-align: center;">
-            <p style="font-size: 12px; color: #94a3b8; line-height: 1.6;">إذا لم تطلب هذا الرمز، يمكنك تجاهل هذا البريد الإلكتروني.<br>© 2026 {store_name} - جميع الحقوق محفوظة.</p>
+        <div style="margin-top:22px;padding-top:16px;border-top:1px solid #f1f5f9;text-align:center;">
+            <p style="font-size:11px;color:#94a3b8;line-height:1.6;margin:0;">إذا لم تطلب هذا الرمز، يمكنك تجاهل هذا البريد بأمان.<br>© 2026 {store_name}</p>
         </div>
     </div>
-    """
+</body>
+</html>"""
     import threading
     threading.Thread(
         target=send_brevo_email,
@@ -9162,6 +9179,17 @@ def api_app_wallet_info(request):
     mtn_pay_on = any(g["code"] == "mtn_pay" and not g["is_unavailable"] for g in gateways)
     syriatel_cash_on = any(g["code"] == "syriatel_cash" and not g["is_unavailable"] for g in gateways)
 
+    quick_amounts_data = {"USD": [5, 10, 25, 50, 100], "SYP": [10000, 25000, 50000, 100000]}
+    try:
+        from apps.common.models import KYCSettings
+        qa = KYCSettings.get_settings().get_quick_amounts()
+        if isinstance(qa, dict) and qa:
+            quick_amounts_data = qa
+    except Exception:
+        pass
+    quick_usd = [str(v) for v in (quick_amounts_data.get("USD") or [5, 10, 25, 50, 100])]
+    quick_syp = [str(v) for v in (quick_amounts_data.get("SYP") or [10000, 25000, 50000, 100000])]
+
     if not is_auth:
         google_ctx = {}
         try:
@@ -9175,6 +9203,9 @@ def api_app_wallet_info(request):
             "syp_buy_rate": syp_buy_rate,
             "syp_sell_rate": syp_sell_rate,
             "gateways": gateways,
+            "quick_amounts": quick_amounts_data,
+            "quick_amounts_usd": quick_usd,
+            "quick_amounts_syp": quick_syp,
             "shamcash_enabled": shamcash_on,
             "paymera_enabled": paymera_on,
             "mtn_pay_enabled": mtn_pay_on,
@@ -9227,6 +9258,9 @@ def api_app_wallet_info(request):
         "mtn_pay_enabled": mtn_pay_on,
         "syriatel_cash_enabled": syriatel_cash_on,
         "gateways": gateways,
+        "quick_amounts": quick_amounts_data,
+        "quick_amounts_usd": quick_usd,
+        "quick_amounts_syp": quick_syp,
         "saved_mtn_phones": _get_saved_mtn_phones_for_user(user),
         "saved_syriatel_phones": get_saved_syriatel_phones_for_user(user),
         "recent_transactions": recent_ops,

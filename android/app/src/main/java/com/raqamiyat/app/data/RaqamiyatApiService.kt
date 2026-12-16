@@ -417,6 +417,28 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
             root.has("balance_syp") -> root.optDouble("balance_syp", 0.0)
             else -> resolvedBalanceUsd * rate
         }
+        val quickUsd = buildList {
+            val qArr = root.optJSONArray("quick_amounts_usd")
+                ?: root.optJSONObject("quick_amounts")?.optJSONArray("USD")
+            if (qArr != null) {
+                for (i in 0 until qArr.length()) {
+                    val v = qArr.optString(i).trim()
+                    if (v.isNotEmpty()) add(v)
+                }
+            }
+        }.ifEmpty { listOf("5", "10", "25", "50", "100") }
+
+        val quickSyp = buildList {
+            val qArr = root.optJSONArray("quick_amounts_syp")
+                ?: root.optJSONObject("quick_amounts")?.optJSONArray("SYP")
+            if (qArr != null) {
+                for (i in 0 until qArr.length()) {
+                    val v = qArr.optString(i).trim()
+                    if (v.isNotEmpty()) add(v)
+                }
+            }
+        }.ifEmpty { listOf("10000", "25000", "50000", "100000") }
+
         return WalletState(
             isAuthenticated = root.optBoolean("is_authenticated", false),
             balanceUsd = resolvedBalanceUsd,
@@ -424,6 +446,8 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
             walletCurrency = root.optString("wallet_currency", "USD"),
             sypRate = rate,
             gateways = parseGatewaysArray(root.optJSONArray("gateways")),
+            quickAmountsUsd = quickUsd,
+            quickAmountsSyp = quickSyp,
             savedMtnPhones = phones,
             savedSyriatelPhones = syriatelPhones,
             recentTransactions = txs

@@ -226,14 +226,13 @@ fun RaqamiyatBrandLogo(modifier: Modifier = Modifier, compact: Boolean = false) 
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(if (compact) 36.dp else 46.dp)
-                .clip(CircleShape)
-                .background(RaqObsidian)
-                .border(1.2.dp, RaqCyan.copy(alpha = 0.55f), CircleShape),
+                .size(if (compact) 34.dp else 44.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(RaqCardElevated),
             contentAlignment = Alignment.Center
         ) {
             Image(
@@ -242,7 +241,7 @@ fun RaqamiyatBrandLogo(modifier: Modifier = Modifier, compact: Boolean = false) 
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(2.dp)
+                    .padding(3.dp)
             )
         }
         Column {
@@ -250,15 +249,20 @@ fun RaqamiyatBrandLogo(modifier: Modifier = Modifier, compact: Boolean = false) 
                 text = "رقميات",
                 color = RaqTextPrimary,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = if (compact) 17.sp else 20.sp
+                fontSize = if (compact) 17.sp else 20.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
             if (!compact) {
                 Text(
                     text = "RAQAMIYAT",
-                    color = RaqGold,
-                    fontWeight = FontWeight.Bold,
+                    color = RaqTextMuted,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 10.sp,
-                    letterSpacing = 1.4.sp
+                    letterSpacing = 1.4.sp,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }
@@ -384,14 +388,11 @@ fun RaqamiyatProductCard(
 
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(24.dp))
             .bounceClick(onClick = onCardClick),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(24.dp),
         color = RaqCardSurface,
-        border = BorderStroke(
-            width = 0.8.dp,
-            color = if (product.isFeatured) RaqGold.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.07f)
-        )
+        shadowElevation = 2.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             // Artwork & Badges
@@ -611,11 +612,11 @@ fun GatewaySelectorCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(22.dp))
             .bounceClick(enabled = !gateway.isBlocked, onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
         color = bgColor,
-        border = BorderStroke(if (isSelected) 1.8.dp else 1.dp, borderColor)
+        border = if (isSelected) BorderStroke(1.6.dp, borderColor) else null
     ) {
         Row(
             modifier = Modifier

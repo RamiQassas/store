@@ -816,10 +816,7 @@ fun AccountHubScreen(
                 AccountMenuTile(Icons.Filled.Notifications, "مركز الإشعارات والتنبيهات", "تنبيهات الطلبات والعروض الجديدة", RaqCyan) {
                     viewModel.setNotificationsScreen(true)
                 }
-                AccountMenuTile(Icons.Filled.AutoAwesome, "جولة الترحيب التعريفية", "إعادة عرض شاشة الترحيب ومزايا التطبيق", RaqGoldBright) {
-                    viewModel.reopenOnboardingGuide()
-                }
-                AccountMenuTile(Icons.Filled.PrivacyTip, "سياسة الخصوصية وحماية البيانات", "ضوابط التشفير وحماية معلومات المستخدمين", RaqEmerald) {
+                AccountMenuTile(Icons.Filled.PrivacyTip, "سياسة الخصوصية وحماية البيانات", "ضوابط حماية معلومات المستخدمين", RaqEmerald) {
                     viewModel.setLegalDoc("privacy")
                 }
                 AccountMenuTile(Icons.Filled.Gavel, "الشروط والأحكام", "القواعد المنظمة لاستخدام متجر رقميات", RaqCyan) {
@@ -1101,6 +1098,21 @@ fun AuthFullScreen(
 
     LaunchedEffect(resetState?.pendingUid, otpState?.pendingUid) {
         scrollState.scrollTo(0)
+    }
+
+    ClipboardResumeOtpDetector(
+        active = otpState != null,
+        currentCode = otpCode
+    ) { detected ->
+        otpCode = detected
+        viewModel.showToast("تم التقاط رمز التحقق من البريد تلقائياً ✓")
+    }
+    ClipboardResumeOtpDetector(
+        active = resetState != null,
+        currentCode = resetOtpCode
+    ) { detected ->
+        resetOtpCode = detected
+        viewModel.showToast("تم التقاط رمز الاستعادة من البريد تلقائياً ✓")
     }
 
     Column(
