@@ -11,6 +11,8 @@ import com.raqamiyat.app.BuildConfig
 import com.raqamiyat.app.data.RaqamiyatApiService
 import com.raqamiyat.app.model.*
 import com.raqamiyat.app.security.SecureSessionStorage
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -54,6 +56,7 @@ data class RaqamiyatUiState(
     val showAuthScreen: Boolean = false,
     val authMode: String = "login", // login, register, forgot
     val pendingOtpState: PendingOtpVerificationState? = null,
+    val pendingPasswordResetState: PendingPasswordResetState? = null,
     val isAuthBusy: Boolean = false,
     val showEditProfileDialog: Boolean = false,
     val showChangePasswordDialog: Boolean = false,
@@ -114,6 +117,23 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     private val _effects = MutableSharedFlow<UiEffect>(extraBufferCapacity = 8)
     val effects: SharedFlow<UiEffect> = _effects.asSharedFlow()
 
+    private val safeCoroutineHandler = CoroutineExceptionHandler { _, _ ->
+        _uiState.update {
+            it.copy(
+                isAuthBusy = false,
+                isCheckoutBusy = false,
+                isWalletBusy = false,
+                isOrdersLoading = false,
+                isOrderDetailLoading = false,
+                isOrderActionBusy = false,
+                isHomeLoading = false
+            )
+        }
+    }
+
+    private fun safeLaunch(block: suspend CoroutineScope.() -> Unit) =
+        viewModelScope.launch(safeCoroutineHandler, block = block)
+
     init {
         loadCachedFeedInstant()
         refreshAll(silent = false)
@@ -133,7 +153,8 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun loadCachedFeedInstant() {
-        val raw = storage.readCacheJson("home_feed_cache_v4.json")
+        val raw = storage.readCacheJson("home_feed_cache_v5.json")
+            .ifBlank { storage.readCacheJson("home_feed_cache_v4.json") }
         if (raw.isNotBlank()) {
             try {
                 val parsed = api.parseHomeFeedJson(JSONObject(raw))
@@ -141,10 +162,31 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                     it.copy(
                         homeFeed = parsed,
                         sypRate = parsed.sypRate,
+                        walletState = if (it.walletState.gateways.isEmpty() && parsed.gateways.isNotEmpty()) {
+                            it.walletState.copy(gateways = parsed.gateways, sypRate = parsed.sypRate)
+                        } else {
+                            it.walletState
+                        },
                         isHomeLoading = false
                     )
                 }
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
+            }
+        }
+        val rawWallet = storage.readCacheJson("wallet_cache_v5.json")
+        if (rawWallet.isNotBlank()) {
+            try {
+                val cachedW = api.parseWalletJson(JSONObject(rawWallet))
+                _uiState.update {
+                    it.copy(
+                        walletState = it.walletState.copy(
+                            gateways = cachedW.gateways,
+                            sypRate = cachedW.sypRate
+                        ),
+                        sypRate = cachedW.sypRate
+                    )
+                }
+            } catch (_: Throwable) {
             }
         }
     }
@@ -170,6 +212,18 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                 authMode = authMode
             )
         }
+    }
+
+    fun completeOnboardingWithGoogle(selectedCurrency: String) {
+        storage.setPreferredCurrency(selectedCurrency)
+        storage.setOnboardingCompleted(true)
+        _uiState.update {
+            it.copy(
+                showOnboarding = false,
+                preferredCurrency = storage.getPreferredCurrency()
+            )
+        }
+        launchGoogleLogin()
     }
 
     fun reopenOnboardingGuide() {
@@ -215,6 +269,14 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     fun handleSystemBack(): Boolean {
         val s = _uiState.value
         return when {
+            s.showEditProfileDialog -> {
+                _uiState.update { it.copy(showEditProfileDialog = false) }
+                true
+            }
+            s.showChangePasswordDialog -> {
+                _uiState.update { it.copy(showChangePasswordDialog = false) }
+                true
+            }
             s.pendingMtnState != null -> {
                 _uiState.update { it.copy(pendingMtnState = null) }
                 true
@@ -225,6 +287,10 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             }
             s.fallbackWebUrl != null -> {
                 _uiState.update { it.copy(fallbackWebUrl = null, fallbackWebTitle = "") }
+                true
+            }
+            s.pendingPasswordResetState != null -> {
+                _uiState.update { it.copy(pendingPasswordResetState = null) }
                 true
             }
             s.pendingOtpState != null -> {
@@ -287,10 +353,10 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
 
-        viewModelScope.launch {
+        safeLaunch {
             val res = api.requestJson("/api/app/home/")
             if (res.isOk) {
-                storage.saveCacheJson("home_feed_cache_v4.json", res.rawText)
+                storage.saveCacheJson("home_feed_cache_v5.json", res.rawText)
                 val parsed = api.parseHomeFeedJson(res.json)
                 _uiState.update {
                     val defCat = it.selectedCategoryId.ifBlank { parsed.categories.firstOrNull()?.id.orEmpty() }
@@ -300,6 +366,10 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                         homeError = "",
                         homeFeed = parsed,
                         sypRate = parsed.sypRate,
+                        walletState = it.walletState.copy(
+                            gateways = parsed.gateways,
+                            sypRate = parsed.sypRate
+                        ),
                         selectedCategoryId = defCat
                     )
                 }
@@ -328,7 +398,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun refreshSessionAndProfile() {
-        viewModelScope.launch {
+        safeLaunch {
             val res = api.requestJson("/api/app/profile/")
             if (res.isOk && res.json.optBoolean("is_authenticated", false)) {
                 val prof = api.parseProfileJson(res.json)
@@ -378,9 +448,10 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun refreshWallet() {
-        viewModelScope.launch {
+        safeLaunch {
             val res = api.requestJson("/api/app/wallet/")
             if (res.httpCode == 200) {
+                storage.saveCacheJson("wallet_cache_v5.json", res.rawText)
                 val w = api.parseWalletJson(res.json)
                 if (w.isAuthenticated) {
                     storage.saveQuickUserSnapshot(
@@ -392,6 +463,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update {
                     it.copy(
                         walletState = w,
+                        homeFeed = it.homeFeed?.copy(gateways = w.gateways),
                         sypRate = w.sypRate,
                         isAuthenticated = w.isAuthenticated || it.isAuthenticated
                     )
@@ -401,7 +473,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun refreshNotifications() {
-        viewModelScope.launch {
+        safeLaunch {
             val res = api.requestJson("/api/app/notifications/")
             if (res.httpCode == 200) {
                 val arr = res.json.optJSONArray("notifications") ?: JSONArray()
@@ -426,13 +498,13 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun markNotificationsRead() {
-        viewModelScope.launch {
+        safeLaunch {
             api.requestJson("/api/app/notifications/mark-read/", method = "POST", bodyJson = JSONObject())
         }
     }
 
     private fun fetchLegalPages() {
-        viewModelScope.launch {
+        safeLaunch {
             val res = api.requestJson("/api/app/legal/")
             if (res.isOk) {
                 val j = res.json
@@ -453,7 +525,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun checkAppUpdate() {
-        viewModelScope.launch {
+        safeLaunch {
             val res = api.requestJson("/api/app/version/")
             if (res.httpCode == 200) {
                 val remoteCode = res.json.optInt("version_code", 0)
@@ -497,7 +569,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         if (found != null) {
             _uiState.update { it.copy(selectedProduct = found) }
         } else {
-            viewModelScope.launch {
+            safeLaunch {
                 val res = api.requestJson("/api/app/home/")
                 if (res.isOk) {
                     val parsed = api.parseHomeFeedJson(res.json)
@@ -667,7 +739,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         _uiState.update { it.copy(couponState = it.couponState.copy(code = code, isChecking = true, message = "")) }
-        viewModelScope.launch {
+        safeLaunch {
             val cartArr = JSONArray()
             for (ci in items) {
                 cartArr.put(
@@ -795,7 +867,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         body.put("idempotency_key", idem)
         _uiState.update { it.copy(isCheckoutBusy = true) }
 
-        viewModelScope.launch {
+        safeLaunch {
             val res = api.requestJson(
                 path = "/api/app/orders/create/",
                 method = "POST",
@@ -809,7 +881,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                     openAuthScreen("login")
                 }
                 showToast(res.errorMessage)
-                return@launch
+                return@safeLaunch
             }
 
             if (clearCartOnSuccess) {
@@ -943,7 +1015,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         }
 
         _uiState.update { it.copy(isWalletBusy = true) }
-        viewModelScope.launch {
+        safeLaunch {
             val res = api.requestJson(
                 path = "/api/app/payments/deposit/",
                 method = "POST",
@@ -953,7 +1025,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             _uiState.update { it.copy(isWalletBusy = false) }
             if (!res.isOk) {
                 showToast(res.errorMessage)
-                return@launch
+                return@safeLaunch
             }
 
             val mode = res.json.optString("payment_mode").ifBlank { res.json.optString("mode") }
@@ -1013,13 +1085,13 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun submitMtnPhone(phone: String) {
         val mtn = _uiState.value.pendingMtnState ?: return
-        val cleanPhone = phone.trim()
+        val cleanPhone = DigitNormalizer.phoneChars(phone.trim())
         if (cleanPhone.length < 8) {
             _uiState.update { it.copy(pendingMtnState = mtn.copy(errorMessage = "يرجى إدخال رقم هاتف كاش موبايل صحيح.")) }
             return
         }
         _uiState.update { it.copy(pendingMtnState = mtn.copy(phone = cleanPhone, isBusy = true, errorMessage = "")) }
-        viewModelScope.launch {
+        safeLaunch {
             val body = JSONObject()
                 .put("invoice_number", mtn.invoiceNumber)
                 .put("phone", cleanPhone)
@@ -1047,13 +1119,13 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun confirmMtnOtp(otpCode: String) {
         val mtn = _uiState.value.pendingMtnState ?: return
-        val cleanCode = otpCode.trim()
-        if (cleanCode.length != 6 || !cleanCode.all { it.isDigit() }) {
+        val cleanCode = DigitNormalizer.digitsOnly(otpCode.trim(), 6)
+        if (cleanCode.length != 6) {
             _uiState.update { it.copy(pendingMtnState = mtn.copy(errorMessage = "يرجى إدخال رمز التحقق المكون من 6 أرقام.")) }
             return
         }
         _uiState.update { it.copy(pendingMtnState = mtn.copy(isBusy = true, errorMessage = "")) }
-        viewModelScope.launch {
+        safeLaunch {
             val body = JSONObject()
                 .put("invoice_number", mtn.invoiceNumber)
                 .put("phone", mtn.phone)
@@ -1084,7 +1156,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun submitSyriatelPhone(phone: String) {
         val syr = _uiState.value.pendingSyriatelState ?: return
-        val cleanPhone = phone.trim()
+        val cleanPhone = DigitNormalizer.phoneChars(phone.trim())
         if (cleanPhone.length < 10) {
             _uiState.update {
                 it.copy(pendingSyriatelState = syr.copy(errorMessage = "يرجى إدخال رقم سيريتل كاش صحيح مكون من 10 أرقام (093 / 098 / 099)."))
@@ -1092,7 +1164,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         _uiState.update { it.copy(pendingSyriatelState = syr.copy(phone = cleanPhone, isBusy = true, errorMessage = "", infoMessage = "")) }
-        viewModelScope.launch {
+        safeLaunch {
             val body = JSONObject()
                 .put("transaction_id", syr.transactionId)
                 .put("phone", cleanPhone)
@@ -1121,15 +1193,15 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun confirmSyriatelOtp(otpCode: String) {
         val syr = _uiState.value.pendingSyriatelState ?: return
-        val cleanCode = otpCode.trim()
-        if (cleanCode.length != 6 || !cleanCode.all { it.isDigit() }) {
+        val cleanCode = DigitNormalizer.digitsOnly(otpCode.trim(), 6)
+        if (cleanCode.length != 6) {
             _uiState.update {
                 it.copy(pendingSyriatelState = syr.copy(errorMessage = "يرجى إدخال رمز التحقق المكون من 6 أرقام."))
             }
             return
         }
         _uiState.update { it.copy(pendingSyriatelState = syr.copy(isBusy = true, errorMessage = "")) }
-        viewModelScope.launch {
+        safeLaunch {
             val body = JSONObject()
                 .put("transaction_id", syr.transactionId)
                 .put("OTP", cleanCode)
@@ -1155,7 +1227,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     fun resendSyriatelOtp() {
         val syr = _uiState.value.pendingSyriatelState ?: return
         _uiState.update { it.copy(pendingSyriatelState = syr.copy(isBusy = true, errorMessage = "")) }
-        viewModelScope.launch {
+        safeLaunch {
             val body = JSONObject().put("transaction_id", syr.transactionId)
             val res = api.requestJson("/api/app/payments/syriatel/resend-otp/", method = "POST", bodyJson = body)
             if (res.isOk) {
@@ -1181,7 +1253,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun redeemRechargeCard(pinCode: String) {
-        val clean = pinCode.trim()
+        val clean = DigitNormalizer.toAsciiDigits(pinCode).trim()
         if (clean.length < 6) {
             showToast("يرجى إدخال كود بطاقة شحن رقميات بشكل صحيح.")
             return
@@ -1191,7 +1263,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         _uiState.update { it.copy(isWalletBusy = true) }
-        viewModelScope.launch {
+        safeLaunch {
             val res = api.requestJson(
                 path = "/api/app/wallet/redeem-card/",
                 method = "POST",
@@ -1207,28 +1279,55 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     fun verifyPendingShamCashOnResume() {
         val depId = _uiState.value.pendingShamCashDepositId
         val ordId = _uiState.value.pendingShamCashOrderId
-        if (depId.isBlank()) return
+        if (depId.isBlank() && ordId.isBlank()) return
 
-        viewModelScope.launch {
+        safeLaunch {
             repeat(4) { attempt ->
-                val res = api.requestJson("/api/app/payments/deposit/$depId/status/")
-                if (res.httpCode == 200) {
-                    val st = res.json.optString("deposit_status")
-                    if (st == "approved" || st == "completed") {
-                        _uiState.update { it.copy(pendingShamCashDepositId = "", pendingShamCashOrderId = "") }
-                        showToast("تم التحقق من عملية الدفع عبر شام كاش وتأكيدها بنجاح! ✅")
-                        refreshWallet()
-                        refreshOrders()
-                        val resolvedOrder = ordId.ifBlank { res.json.optString("order_id") }
-                        if (resolvedOrder.isNotBlank()) {
-                            _uiState.update { it.copy(showWalletScreen = false, activeTab = BottomNavTab.ORDERS) }
-                            openOrderDetail(resolvedOrder)
+                if (depId.isNotBlank()) {
+                    val res = api.requestJson("/api/app/payments/deposit/$depId/status/")
+                    if (res.httpCode == 200) {
+                        val st = res.json.optString("deposit_status")
+                        if (st == "approved" || st == "completed") {
+                            _uiState.update { it.copy(pendingShamCashDepositId = "", pendingShamCashOrderId = "") }
+                            showToast("تم التحقق من عملية الدفع عبر شام كاش وتأكيدها بنجاح! ✅")
+                            refreshWallet()
+                            refreshOrders()
+                            val resolvedOrder = ordId.ifBlank { res.json.optString("order_id") }
+                            if (resolvedOrder.isNotBlank()) {
+                                _uiState.update { it.copy(showWalletScreen = false, activeTab = BottomNavTab.ORDERS) }
+                                openOrderDetail(resolvedOrder)
+                            }
+                            return@safeLaunch
+                        } else if (st == "rejected" || st == "cancelled") {
+                            _uiState.update { it.copy(pendingShamCashDepositId = "", pendingShamCashOrderId = "") }
+                            showToast("لم تكتمل عملية الدفع عبر شام كاش.")
+                            return@safeLaunch
                         }
-                        return@launch
-                    } else if (st == "rejected" || st == "cancelled") {
-                        _uiState.update { it.copy(pendingShamCashDepositId = "", pendingShamCashOrderId = "") }
-                        showToast("لم تكتمل عملية الدفع عبر شام كاش.")
-                        return@launch
+                    }
+                } else if (ordId.isNotBlank()) {
+                    api.requestJson(
+                        path = "/api/app/orders/$ordId/action/",
+                        method = "POST",
+                        bodyJson = JSONObject().put("action", "sync")
+                    )
+                    val ordRes = api.requestJson("/api/app/orders/$ordId/")
+                    val ordObj = ordRes.json.optJSONObject("order")
+                    if (ordRes.httpCode == 200 && ordObj != null) {
+                        val isPaid = ordObj.optBoolean("is_paid", false)
+                        val ordStatus = ordObj.optString("status")
+                        if (isPaid || ordStatus == "completed" || ordStatus == "processing") {
+                            _uiState.update { it.copy(pendingShamCashDepositId = "", pendingShamCashOrderId = "") }
+                            showToast("تم التحقق من عملية الدفع عبر شام كاش وتأكيد الطلب بنجاح! ✅")
+                            refreshWallet()
+                            refreshOrders()
+                            _uiState.update { it.copy(showWalletScreen = false, activeTab = BottomNavTab.ORDERS) }
+                            openOrderDetail(ordId)
+                            return@safeLaunch
+                        } else if (ordStatus == "cancelled" || ordStatus == "failed") {
+                            _uiState.update { it.copy(pendingShamCashDepositId = "", pendingShamCashOrderId = "") }
+                            showToast("لم تكتمل عملية الدفع عبر شام كاش.")
+                            return@safeLaunch
+                        }
                     }
                 }
                 if (attempt < 3) delay(2200)
@@ -1240,7 +1339,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     fun refreshOrders() {
         if (!_uiState.value.isAuthenticated) return
         _uiState.update { it.copy(isOrdersLoading = true) }
-        viewModelScope.launch {
+        safeLaunch {
             val res = api.requestJson("/api/app/orders/")
             _uiState.update {
                 it.copy(
@@ -1253,7 +1352,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun openOrderDetail(orderId: String) {
         _uiState.update { it.copy(isOrderDetailLoading = true) }
-        viewModelScope.launch {
+        safeLaunch {
             val res = api.requestJson("/api/app/orders/$orderId/")
             val detail = if (res.isOk) api.parseOrderDetailJson(res.json) else null
             _uiState.update {
@@ -1275,7 +1374,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     fun performOrderAction(orderId: String, action: String, refundReason: String = "") {
         if (_uiState.value.isOrderActionBusy) return
         _uiState.update { it.copy(isOrderActionBusy = true) }
-        viewModelScope.launch {
+        safeLaunch {
             val body = JSONObject().put("action", action)
             if (refundReason.isNotBlank()) body.put("reason", refundReason.trim())
             val res = api.requestJson("/api/app/orders/$orderId/action/", method = "POST", bodyJson = body)
@@ -1291,11 +1390,32 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     // ─── Native Authentication, Registration, OTP, Forgot PW & Profile ──
     fun openAuthScreen(mode: String = "login") {
-        _uiState.update { it.copy(showAuthScreen = true, authMode = mode, pendingOtpState = null) }
+        _uiState.update {
+            it.copy(
+                showAuthScreen = true,
+                authMode = mode,
+                pendingOtpState = null,
+                pendingPasswordResetState = null
+            )
+        }
     }
 
     fun closeAuthScreen() {
-        _uiState.update { it.copy(showAuthScreen = false, pendingOtpState = null) }
+        _uiState.update {
+            it.copy(
+                showAuthScreen = false,
+                pendingOtpState = null,
+                pendingPasswordResetState = null
+            )
+        }
+    }
+
+    fun cancelEmailOtp() {
+        _uiState.update { it.copy(pendingOtpState = null) }
+    }
+
+    fun cancelPasswordResetOtp() {
+        _uiState.update { it.copy(pendingPasswordResetState = null) }
     }
 
     fun loginNative(identifier: String, password: String) {
@@ -1304,13 +1424,34 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         _uiState.update { it.copy(isAuthBusy = true) }
-        viewModelScope.launch {
+        safeLaunch {
             val body = JSONObject()
                 .put("username", identifier.trim())
                 .put("password", password)
             val res = api.requestJson("/api/app/auth/login/", method = "POST", bodyJson = body)
             _uiState.update { it.copy(isAuthBusy = false) }
-            if (res.isOk && res.json.optBoolean("is_authenticated", false)) {
+            if (!res.isOk) {
+                showToast(res.errorMessage)
+                return@safeLaunch
+            }
+            if (res.json.optBoolean("requires_otp", false)) {
+                val msg = res.json.optString("message", "تم إرسال رمز التحقق (OTP) إلى بريدك الإلكتروني.")
+                _uiState.update {
+                    it.copy(
+                        showAuthScreen = true,
+                        pendingPasswordResetState = null,
+                        pendingOtpState = PendingOtpVerificationState(
+                            pendingUid = res.json.optString("pending_uid"),
+                            email = res.json.optString("email", identifier.trim()),
+                            purpose = res.json.optString("purpose", "login").lowercase(),
+                            infoMessage = msg
+                        )
+                    )
+                }
+                showToast(msg)
+            } else if (res.json.optBoolean("is_authenticated", false)) {
+                val tok = res.json.optString("app_auth_token")
+                if (tok.isNotBlank()) storage.saveAuthToken(tok)
                 onAuthenticatedSuccess(res.json.optString("message", "أهلاً بك مجدداً في رقميات! ✨"))
             } else {
                 showToast(res.errorMessage)
@@ -1338,13 +1479,14 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             showToast("تأكيد كلمة المرور غير متطابق.")
             return
         }
+        val cleanPhone = DigitNormalizer.phoneChars(phone.trim())
         _uiState.update { it.copy(isAuthBusy = true) }
-        viewModelScope.launch {
+        safeLaunch {
             val body = JSONObject().apply {
                 put("first_name", firstName.trim())
                 put("last_name", lastName.trim())
-                put("email", email.trim())
-                put("phone", phone.trim())
+                put("email", email.trim().lowercase())
+                put("phone", cleanPhone)
                 put("password", password)
                 put("confirm_password", confirmPassword)
                 put("preferred_currency", _uiState.value.preferredCurrency)
@@ -1353,20 +1495,26 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             _uiState.update { it.copy(isAuthBusy = false) }
             if (!res.isOk) {
                 showToast(res.errorMessage)
-                return@launch
+                return@safeLaunch
             }
-            if (res.json.optBoolean("requires_otp", false)) {
+            if (res.json.optBoolean("requires_otp", true)) {
+                val msg = res.json.optString("message", "تم إرسال رمز التحقق (6 أرقام) إلى بريدك الإلكتروني.")
                 _uiState.update {
                     it.copy(
+                        showAuthScreen = true,
+                        pendingPasswordResetState = null,
                         pendingOtpState = PendingOtpVerificationState(
                             pendingUid = res.json.optString("pending_uid"),
-                            email = res.json.optString("email", email.trim()),
-                            purpose = res.json.optString("purpose", "REGISTRATION"),
-                            infoMessage = res.json.optString("message", "تم إرسال رمز التحقق إلى بريدك الإلكتروني.")
+                            email = res.json.optString("email", email.trim().lowercase()),
+                            purpose = res.json.optString("purpose", "registration").lowercase(),
+                            infoMessage = msg
                         )
                     )
                 }
+                showToast(msg)
             } else {
+                val tok = res.json.optString("app_auth_token")
+                if (tok.isNotBlank()) storage.saveAuthToken(tok)
                 onAuthenticatedSuccess(res.json.optString("message", "تم إنشاء حسابك بنجاح! 🎉"))
             }
         }
@@ -1374,21 +1522,24 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun verifyEmailOtp(code: String) {
         val otp = _uiState.value.pendingOtpState ?: return
-        if (code.trim().length < 4) {
-            showToast("يرجى إدخال رمز التحقق المكون من الأرقام المرسلة لبريدك.")
+        val cleanCode = DigitNormalizer.digitsOnly(code.trim(), 6)
+        if (cleanCode.length != 6) {
+            showToast("يرجى إدخال رمز التحقق المكون من 6 أرقام المرسل إلى بريدك الإلكتروني.")
             return
         }
         _uiState.update { it.copy(isAuthBusy = true) }
-        viewModelScope.launch {
+        safeLaunch {
             val body = JSONObject()
                 .put("pending_uid", otp.pendingUid)
                 .put("email", otp.email)
-                .put("purpose", otp.purpose)
+                .put("purpose", otp.purpose.lowercase())
                 .put("action", "verify")
-                .put("code", code.trim())
+                .put("code", cleanCode)
             val res = api.requestJson("/api/app/auth/verify-otp/", method = "POST", bodyJson = body)
             _uiState.update { it.copy(isAuthBusy = false) }
             if (res.isOk) {
+                val tok = res.json.optString("app_auth_token")
+                if (tok.isNotBlank()) storage.saveAuthToken(tok)
                 onAuthenticatedSuccess(res.json.optString("message", "تم تفعيل حسابك بنجاح! 🎉"))
             } else {
                 showToast(res.errorMessage)
@@ -1399,34 +1550,119 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     fun resendEmailOtp() {
         val otp = _uiState.value.pendingOtpState ?: return
         _uiState.update { it.copy(isAuthBusy = true) }
-        viewModelScope.launch {
+        safeLaunch {
             val body = JSONObject()
                 .put("pending_uid", otp.pendingUid)
                 .put("email", otp.email)
-                .put("purpose", otp.purpose)
+                .put("purpose", otp.purpose.lowercase())
                 .put("action", "resend")
             val res = api.requestJson("/api/app/auth/verify-otp/", method = "POST", bodyJson = body)
             _uiState.update { it.copy(isAuthBusy = false) }
-            showToast(if (res.isOk) res.json.optString("message", "تمت إعادة إرسال الرمز.") else res.errorMessage)
+            if (res.isOk) {
+                val msg = res.json.optString("message", "تمت إعادة إرسال رمز التحقق إلى بريدك الإلكتروني.")
+                _uiState.update {
+                    it.copy(pendingOtpState = it.pendingOtpState?.copy(infoMessage = msg))
+                }
+                showToast(msg)
+            } else {
+                showToast(res.errorMessage)
+            }
         }
     }
 
     fun requestPasswordReset(email: String) {
-        if (email.isBlank()) {
-            showToast("يرجى إدخال البريد الإلكتروني المسجل.")
+        val cleanEmail = email.trim().lowercase()
+        if (cleanEmail.isBlank() || !cleanEmail.contains("@")) {
+            showToast("يرجى إدخال البريد الإلكتروني المسجل بشكل صحيح.")
             return
         }
         _uiState.update { it.copy(isAuthBusy = true) }
-        viewModelScope.launch {
+        safeLaunch {
             val res = api.requestJson(
                 "/api/app/auth/forgot-password/",
                 method = "POST",
-                bodyJson = JSONObject().put("email", email.trim())
+                bodyJson = JSONObject().put("email", cleanEmail)
             )
             _uiState.update { it.copy(isAuthBusy = false) }
-            showToast(if (res.isOk) res.json.optString("message") else res.errorMessage)
-            if (res.isOk) {
+            if (!res.isOk) {
+                showToast(res.errorMessage)
+                return@safeLaunch
+            }
+            val msg = res.json.optString("message", "تم إرسال رمز استعادة كلمة المرور إلى بريدك الإلكتروني.")
+            if (res.json.optBoolean("requires_reset_otp", true)) {
+                _uiState.update {
+                    it.copy(
+                        showAuthScreen = true,
+                        pendingOtpState = null,
+                        pendingPasswordResetState = PendingPasswordResetState(
+                            pendingUid = res.json.optString("pending_uid"),
+                            email = res.json.optString("email", cleanEmail),
+                            infoMessage = msg
+                        )
+                    )
+                }
+                showToast(msg)
+            } else {
+                showToast(msg)
                 _uiState.update { it.copy(authMode = "login") }
+            }
+        }
+    }
+
+    fun confirmPasswordReset(code: String, newPw: String, confirmPw: String) {
+        val rst = _uiState.value.pendingPasswordResetState ?: return
+        val cleanCode = DigitNormalizer.digitsOnly(code.trim(), 6)
+        if (cleanCode.length != 6) {
+            showToast("يرجى إدخال رمز الاستعادة المكون من 6 أرقام المرسل لبريدك.")
+            return
+        }
+        if (newPw.length < 8) {
+            showToast("كلمة المرور الجديدة يجب أن تتكون من 8 خانات على الأقل.")
+            return
+        }
+        if (newPw != confirmPw) {
+            showToast("تأكيد كلمة المرور الجديدة غير متطابق.")
+            return
+        }
+        _uiState.update { it.copy(isAuthBusy = true) }
+        safeLaunch {
+            val body = JSONObject()
+                .put("pending_uid", rst.pendingUid)
+                .put("email", rst.email)
+                .put("action", "reset")
+                .put("code", cleanCode)
+                .put("new_password", newPw)
+                .put("confirm_password", confirmPw)
+            val res = api.requestJson("/api/app/auth/reset-password/", method = "POST", bodyJson = body)
+            _uiState.update { it.copy(isAuthBusy = false) }
+            if (res.isOk) {
+                val tok = res.json.optString("app_auth_token")
+                if (tok.isNotBlank()) storage.saveAuthToken(tok)
+                onAuthenticatedSuccess(res.json.optString("message", "تم تعيين كلمة المرور الجديدة وتسجيل دخولك بنجاح! 🎉"))
+            } else {
+                showToast(res.errorMessage)
+            }
+        }
+    }
+
+    fun resendPasswordResetOtp() {
+        val rst = _uiState.value.pendingPasswordResetState ?: return
+        _uiState.update { it.copy(isAuthBusy = true) }
+        safeLaunch {
+            val body = JSONObject()
+                .put("pending_uid", rst.pendingUid)
+                .put("email", rst.email)
+                .put("action", "resend")
+            val res = api.requestJson("/api/app/auth/reset-password/", method = "POST", bodyJson = body)
+            _uiState.update { it.copy(isAuthBusy = false) }
+            if (res.isOk) {
+                val msg = res.json.optString("message", "تمت إعادة إرسال رمز الاستعادة إلى بريدك الإلكتروني.")
+                _uiState.update {
+                    it.copy(pendingPasswordResetState = it.pendingPasswordResetState?.copy(infoMessage = msg))
+                }
+                showToast(msg)
+            } else {
+                showToast(res.errorMessage)
             }
         }
     }
@@ -1434,33 +1670,54 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     private var pendingGoogleSso: Boolean = false
 
     fun launchGoogleLogin() {
+        val appTid = java.util.UUID.randomUUID().toString()
         pendingGoogleSso = true
-        _effects.tryEmit(UiEffect.LaunchGoogleSso("${RaqamiyatApiService.BASE_URL}/auth/app-sso-handoff/?start=google"))
+        storage.savePendingGoogleTid(appTid)
+        _effects.tryEmit(
+            UiEffect.LaunchGoogleSso("${RaqamiyatApiService.BASE_URL}/auth/app-sso-handoff/?start=google&app_tid=$appTid")
+        )
     }
 
     fun checkPendingGoogleSsoOnResume() {
-        if (!pendingGoogleSso || _uiState.value.isAuthenticated) return
-        viewModelScope.launch {
-            repeat(3) { attempt ->
-                val res = api.requestJson("/api/app/session/")
+        val savedTid = storage.getPendingGoogleTid()
+        if ((!pendingGoogleSso && savedTid.isBlank()) || _uiState.value.isAuthenticated) return
+        safeLaunch {
+            repeat(4) { attempt ->
+                val encodedTid = if (savedTid.isNotBlank()) {
+                    java.net.URLEncoder.encode(savedTid, "UTF-8")
+                } else {
+                    ""
+                }
+                val path = if (encodedTid.isNotBlank()) {
+                    "/api/app/session/?app_tid=$encodedTid&app_poll=1"
+                } else {
+                    "/api/app/session/?app_poll=1"
+                }
+                val res = api.requestJson(path)
                 if (res.httpCode == 200 && res.json.optBoolean("is_authenticated", false)) {
                     val tok = res.json.optString("app_auth_token")
                     if (tok.isNotBlank()) storage.saveAuthToken(tok)
                     pendingGoogleSso = false
+                    storage.clearPendingGoogleTid()
                     onAuthenticatedSuccess("تم تسجيل الدخول عبر حساب Google بنجاح! ✨")
-                    return@launch
+                    return@safeLaunch
                 }
-                if (attempt < 2) kotlinx.coroutines.delay(900)
+                if (attempt < 3) delay(900)
             }
         }
     }
 
     private fun onAuthenticatedSuccess(welcomeMsg: String) {
+        pendingGoogleSso = false
+        storage.clearPendingGoogleTid()
+        storage.setOnboardingCompleted(true)
         _uiState.update {
             it.copy(
                 isAuthenticated = true,
+                showOnboarding = false,
                 showAuthScreen = false,
-                pendingOtpState = null
+                pendingOtpState = null,
+                pendingPasswordResetState = null
             )
         }
         showToast(welcomeMsg)
@@ -1472,11 +1729,11 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun updatePersonalProfile(firstName: String, lastName: String, phone: String) {
         _uiState.update { it.copy(isAuthBusy = true) }
-        viewModelScope.launch {
+        safeLaunch {
             val body = JSONObject()
                 .put("first_name", firstName.trim())
                 .put("last_name", lastName.trim())
-                .put("phone", phone.trim())
+                .put("phone", DigitNormalizer.phoneChars(phone.trim()))
             val res = api.requestJson("/api/app/profile/", method = "POST", bodyJson = body)
             _uiState.update { it.copy(isAuthBusy = false, showEditProfileDialog = false) }
             if (res.isOk) {
@@ -1490,8 +1747,8 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun changePasswordNative(currentPw: String, newPw: String, confirmPw: String) {
-        if (newPw.length < 10) {
-            showToast("كلمة المرور الجديدة يجب أن تكون 10 خانات على الأقل.")
+        if (newPw.length < 8) {
+            showToast("كلمة المرور الجديدة يجب أن تكون 8 خانات على الأقل.")
             return
         }
         if (newPw != confirmPw) {
@@ -1499,7 +1756,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         _uiState.update { it.copy(isAuthBusy = true) }
-        viewModelScope.launch {
+        safeLaunch {
             val body = JSONObject()
                 .put("current_password", currentPw)
                 .put("new_password", newPw)
@@ -1511,7 +1768,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun logoutNative() {
-        viewModelScope.launch {
+        safeLaunch {
             api.requestJson("/api/app/auth/logout/", method = "POST", bodyJson = JSONObject())
             try {
                 CookieManager.getInstance().removeAllCookies(null)
@@ -1599,25 +1856,30 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         when {
             rawUri.startsWith("raqamiyat://auth") -> {
                 pendingGoogleSso = false
+                storage.clearPendingGoogleTid()
                 val tokenParam = android.net.Uri.parse(rawUri).getQueryParameter("token")
                 if (!tokenParam.isNullOrBlank()) {
-                    viewModelScope.launch {
-                        val exchRes = api.requestJson("/auth/app-sso-exchange/?token=$tokenParam&format=json")
+                    safeLaunch {
+                        val encTok = java.net.URLEncoder.encode(tokenParam, "UTF-8")
+                        val exchRes = api.requestJson("/auth/app-sso-exchange/?token=$encTok&format=json")
                         val tok1 = exchRes.json.optString("app_auth_token")
                         if (tok1.isNotBlank()) {
                             storage.saveAuthToken(tok1)
                         } else {
-                            val sessRes = api.requestJson("/api/app/session/?token=$tokenParam")
+                            val sessRes = api.requestJson("/api/app/session/?token=$encTok")
                             val tok2 = sessRes.json.optString("app_auth_token")
                             if (tok2.isNotBlank()) storage.saveAuthToken(tok2)
                         }
                         onAuthenticatedSuccess("تم تسجيل الدخول عبر حساب Google بنجاح! ✨")
                     }
                 } else {
-                    onAuthenticatedSuccess("تم تسجيل الدخول بنجاح!")
+                    checkPendingGoogleSsoOnResume()
                 }
             }
-            rawUri.contains("/payments/shamcash/redirect") || rawUri.contains("/payments/status") -> {
+            rawUri.contains("/payments/shamcash/redirect") ||
+                rawUri.contains("/payments/status") ||
+                rawUri.contains("/dashboard/deposits") ||
+                rawUri.contains("/dashboard/wallet") -> {
                 verifyPendingShamCashOnResume()
                 refreshWallet()
                 refreshOrders()

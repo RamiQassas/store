@@ -222,6 +222,8 @@ class User(AbstractUser):
         return full_name if full_name else self.email
 
     def save(self, *args, **kwargs):
+        if self.phone is not None and not str(self.phone).strip():
+            self.phone = None
         if not self.uid:
             # Generate a unique 8-digit numeric UID
             import random

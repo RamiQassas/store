@@ -79,8 +79,11 @@ class MainActivity : ComponentActivity() {
         // Start Background Notification Channel & Poller
         AppNotificationSync(this).startContinuousBackgroundSync()
 
-        // Handle initial Deep Link / App Link if launched via URL
-        intent?.dataString?.let { viewModel.handleIncomingDeepLink(it) }
+        // Handle initial Deep Link / App Link if launched via URL (clear afterwards to prevent rotation replay)
+        intent?.dataString?.let {
+            viewModel.handleIncomingDeepLink(it)
+            intent?.data = null
+        }
 
         lifecycleScope.launch {
             viewModel.effects.collectLatest { effect ->
@@ -113,8 +116,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        intent.dataString?.let {
+            viewModel.handleIncomingDeepLink(it)
+            intent.data = null
+        }
         setIntent(intent)
-        intent.dataString?.let { viewModel.handleIncomingDeepLink(it) }
     }
 
     override fun onResume() {
@@ -130,12 +136,32 @@ class MainActivity : ComponentActivity() {
      */
     private fun openShamCashNativeApp(rawUrl: String) {
         try {
-            if (rawUrl.startsWith("intent://")) {
-                val parsed = Intent.parseUri(rawUrl, Intent.URI_INTENT_SCHEME)
-                startActivity(parsed)
+            if (rawUrl.startsWith("raqamiyat://", ignoreCase = true)) {
+                viewModel.closeFallbackWebPage()
+                viewModel.handleIncomingDeepLink(rawUrl)
                 return
             }
+            if (rawUrl.startsWith("intent://", ignoreCase = true)) {
+                val parsed = Intent.parseUri(rawUrl, Intent.URI_INTENT_SCHEME).apply {
+                    addCategory(Intent.CATEGORY_BROWSABLE)
+                    component = null
+                    selector = null
+                }
+                if (parsed.resolveActivity(packageManager) != null) {
+                    startActivity(parsed)
+                    return
+                }
+                val fallbackUrl = parsed.getStringExtra("browser_fallback_url").orEmpty()
+                if (fallbackUrl.startsWith("https://", ignoreCase = true)) {
+                    openGoogleSsoCustomTab(fallbackUrl)
+                    return
+                }
+            }
             val uri = Uri.parse(rawUrl)
+            val scheme = uri.scheme?.lowercase().orEmpty()
+            if (scheme !in setOf("shamcash", "https")) {
+                return
+            }
             // Try explicit ShamCash package first if installed
             val shamIntent = Intent(Intent.ACTION_VIEW, uri).apply {
                 setPackage("com.shamcash.app")
@@ -145,12 +171,17 @@ class MainActivity : ComponentActivity() {
                 startActivity(shamIntent)
                 return
             }
-            // Fallback to generic scheme handler (shamcash:// or Custom Tab)
+            if (scheme == "https") {
+                openGoogleSsoCustomTab(rawUrl)
+                return
+            }
+            // Fallback to generic scheme handler (shamcash://)
             val fallback = Intent(Intent.ACTION_VIEW, uri).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             startActivity(fallback)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             Toast.makeText(
                 this,
                 "يرجى التأكد من تثبيت تطبيق شام كاش (ShamCash) على هاتفك لإتمام الدفع المباشر.",
@@ -177,23 +208,44 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun isTrustedUpdateHost(host: String?): Boolean {
+        val h = host?.lowercase()?.trim().orEmpty()
+        return h == "raqamiyatapp.com" ||
+            h == "www.raqamiyatapp.com" ||
+            h == "github.com" ||
+            h.endsWith(".githubusercontent.com")
+    }
+
     private fun downloadAndInstallApk(apkUrl: String, versionName: String) {
+        val parsedUri = runCatching { Uri.parse(apkUrl.trim()) }.getOrNull()
+        if (parsedUri == null || !parsedUri.scheme.equals("https", ignoreCase = true) || !isTrustedUpdateHost(parsedUri.host)) {
+            Toast.makeText(this, "رابط التحديث غير موثوق.", Toast.LENGTH_SHORT).show()
+            return
+        }
         Toast.makeText(this, "جاري تحميل تحديث رقميات ($versionName)...", Toast.LENGTH_SHORT).show()
         lifecycleScope.launch(Dispatchers.IO) {
+            var conn: HttpURLConnection? = null
             try {
                 val outDir = File(cacheDir, "updates").apply { mkdirs() }
+                val tmpFile = File(outDir, "Raqamiyat-Update.apk.tmp")
                 val apkFile = File(outDir, "Raqamiyat-Update.apk")
-                val conn = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
+                conn = (URL(apkUrl.trim()).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 20000
                     readTimeout = 45000
                     instanceFollowRedirects = true
                     connect()
                 }
-                if (conn.responseCode in 200..299) {
+                val finalHost = conn.url?.host
+                if (conn.responseCode in 200..299 && conn.url?.protocol.equals("https", ignoreCase = true) && isTrustedUpdateHost(finalHost)) {
                     conn.inputStream.use { input ->
-                        FileOutputStream(apkFile).use { output ->
+                        FileOutputStream(tmpFile).use { output ->
                             input.copyTo(output)
                         }
+                    }
+                    if (apkFile.exists()) apkFile.delete()
+                    if (!tmpFile.renameTo(apkFile)) {
+                        tmpFile.copyTo(apkFile, overwrite = true)
+                        tmpFile.delete()
                     }
                     withContext(Dispatchers.Main) {
                         val contentUri = FileProvider.getUriForFile(
@@ -207,10 +259,19 @@ class MainActivity : ComponentActivity() {
                         }
                         startActivity(installIntent)
                     }
+                } else {
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(this@MainActivity, "تعذر التحقق من حزمة التحديث حالياً.", Toast.LENGTH_SHORT).show()
+                    }
                 }
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(this@MainActivity, "تعذر تحميل التحديث تلقائياً، حاول لاحقاً.", Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                try {
+                    conn?.disconnect()
+                } catch (_: Throwable) {
                 }
             }
         }
@@ -241,6 +302,10 @@ private fun RaqamiyatMainShell(
             uiState.showWalletScreen ||
             uiState.selectedOrderDetail != null ||
             uiState.showAuthScreen ||
+            uiState.pendingOtpState != null ||
+            uiState.pendingPasswordResetState != null ||
+            uiState.showEditProfileDialog ||
+            uiState.showChangePasswordDialog ||
             uiState.showNotificationsScreen ||
             uiState.activeLegalDoc != null ||
             uiState.fallbackWebUrl != null ||
@@ -253,10 +318,20 @@ private fun RaqamiyatMainShell(
 
     // 1. First-Time Install & First-Use Welcome Onboarding Tour
     if (uiState.showOnboarding) {
+        val onboardingGateways = if (uiState.walletState.gateways.isNotEmpty()) {
+            uiState.walletState.gateways
+        } else {
+            uiState.homeFeed?.gateways.orEmpty()
+        }
         OnboardingScreen(
             initialCurrency = uiState.preferredCurrency,
+            liveGateways = onboardingGateways,
+            isGatewaysLoading = uiState.isHomeLoading && onboardingGateways.isEmpty(),
             onFinish = { cur, openAuth, mode ->
                 viewModel.completeOnboarding(cur, openAuth, mode)
+            },
+            onGoogleQuickSignIn = { cur ->
+                viewModel.completeOnboardingWithGoogle(cur)
             }
         )
         return

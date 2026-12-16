@@ -53,33 +53,57 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
         method: String = "GET",
         bodyJson: JSONObject? = null,
         idempotencyKey: String? = null,
-        timeoutMs: Int = 18000
+        timeoutMs: Int = 25000
     ): ApiResult = withContext(Dispatchers.IO) {
-        val fullUrl = if (path.startsWith("http")) path else "$BASE_URL$path"
-        val conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = timeoutMs
-            readTimeout = timeoutMs
-            setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("X-Requested-With", "XMLHttpRequest")
-            val token = storage.getAuthToken()
-            if (token.isNotBlank()) {
-                setRequestProperty("X-App-Auth-Token", token)
-            }
-            if (!idempotencyKey.isNullOrBlank()) {
-                setRequestProperty("X-Idempotency-Key", idempotencyKey)
-            }
-            try {
-                val cookie = CookieManager.getInstance().getCookie(BASE_URL)
-                if (!cookie.isNullOrBlank()) {
-                    setRequestProperty("Cookie", cookie)
-                }
-            } catch (_: Exception) {
-            }
-        }
+        executeRequestOnce(path, method, bodyJson, idempotencyKey, timeoutMs, forceClose = false)
+            ?: executeRequestOnce(path, method, bodyJson, idempotencyKey, timeoutMs, forceClose = true)
+            ?: ApiResult(
+                httpCode = 0,
+                json = JSONObject()
+                    .put("status", "error")
+                    .put("message", "تعذر الاتصال بالخادم، يرجى التحقق من اتصال الإنترنت والمحاولة مجدداً."),
+                rawText = ""
+            )
+    }
 
-        try {
+    private fun executeRequestOnce(
+        path: String,
+        method: String,
+        bodyJson: JSONObject?,
+        idempotencyKey: String?,
+        timeoutMs: Int,
+        forceClose: Boolean
+    ): ApiResult? {
+        val fullUrl = if (path.startsWith("http")) path else "$BASE_URL$path"
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(fullUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = method
+                connectTimeout = timeoutMs
+                readTimeout = timeoutMs
+                useCaches = false
+                setRequestProperty("User-Agent", USER_AGENT)
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("X-Requested-With", "XMLHttpRequest")
+                if (forceClose) {
+                    setRequestProperty("Connection", "close")
+                }
+                val token = storage.getAuthToken()
+                if (token.isNotBlank()) {
+                    setRequestProperty("X-App-Auth-Token", token)
+                }
+                if (!idempotencyKey.isNullOrBlank()) {
+                    setRequestProperty("X-Idempotency-Key", idempotencyKey)
+                }
+                try {
+                    val cookie = CookieManager.getInstance().getCookie(BASE_URL)
+                    if (!cookie.isNullOrBlank()) {
+                        setRequestProperty("Cookie", cookie)
+                    }
+                } catch (_: Throwable) {
+                }
+            }
+
             if (method == "POST" && bodyJson != null) {
                 conn.doOutput = true
                 conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
@@ -101,26 +125,58 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                     }
                     cm.flush()
                 }
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
             }
 
             val stream = if (code in 200..399) conn.inputStream else conn.errorStream
             val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
             val parsed = try {
                 JSONObject(raw)
-            } catch (_: Exception) {
+            } catch (_: Throwable) {
                 JSONObject().put("status", "error").put("message", "تعذر قراءة استجابة الخادم ($code)")
             }
 
-            // Persist refreshed app_auth_token whenever returned
             val refreshedToken = parsed.optString("app_auth_token").trim()
             if (refreshedToken.isNotEmpty()) {
                 storage.saveAuthToken(refreshedToken)
             }
 
             ApiResult(code, parsed, raw)
+        } catch (e: java.io.EOFException) {
+            if (!forceClose) null else ApiResult(
+                0,
+                JSONObject().put("status", "error").put("message", "انقطع الاتصال مؤقتاً، يرجى المحاولة مرة أخرى."),
+                ""
+            )
+        } catch (e: java.net.ProtocolException) {
+            if (!forceClose) null else ApiResult(
+                0,
+                JSONObject().put("status", "error").put("message", "حدث خطأ في اتصال الشبكة، يرجى المحاولة مجدداً."),
+                ""
+            )
+        } catch (e: java.net.SocketTimeoutException) {
+            ApiResult(
+                0,
+                JSONObject().put("status", "error").put("message", "انتهت مهلة الاتصال بالخادم، يرجى التحقق من سرعة الإنترنت والمحاولة مجدداً."),
+                ""
+            )
+        } catch (e: java.net.UnknownHostException) {
+            ApiResult(
+                0,
+                JSONObject().put("status", "error").put("message", "لا يوجد اتصال بالإنترنت حالياً، يرجى التحقق من الشبكة."),
+                ""
+            )
+        } catch (_: Throwable) {
+            ApiResult(
+                0,
+                JSONObject().put("status", "error").put("message", "تعذر الاتصال بالخادم حالياً، يرجى المحاولة بعد لحظات."),
+                ""
+            )
         } finally {
-            conn.disconnect()
+            try {
+                conn?.disconnect()
+            } catch (_: Throwable) {
+            }
         }
     }
 

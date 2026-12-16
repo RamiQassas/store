@@ -42,6 +42,10 @@ class UserManager(BaseUserManager):
         extra_fields.setdefault("daily_deposit_limit", kyc_settings.unverified_daily_deposit_limit)
         extra_fields.setdefault("daily_withdrawal_limit", kyc_settings.unverified_daily_withdrawal_limit)
         
+        if "phone" in extra_fields:
+            raw_p = extra_fields.get("phone")
+            extra_fields["phone"] = str(raw_p).strip() if (raw_p is not None and str(raw_p).strip()) else None
+
         user = self.model(email=email, **extra_fields)
         user.set_password(password)
         user.save(using=self._db)

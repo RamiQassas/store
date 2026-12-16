@@ -79,6 +79,14 @@ def _serialize_product_card(request, p, syp_buy_rate):
     }
 
 
+def _normalize_digits(raw):
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    arabic_map = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+    return text.translate(arabic_map)
+
+
 def _parse_json_body(request):
     try:
         if request.body:
@@ -104,10 +112,27 @@ def api_app_home_feed(request):
 
     store = getattr(request, "store", None)
     store_key = str(store.id) if store else "main"
-    cache_key = f"api_app_home_feed_v4_{store_key}"
+    user = _get_app_user(request)
+    # Always build gateways live (never stale-cached) so gateway additions, disabling, logo or name edits sync instantly
+    live_gateways = _build_app_gateways_payload(request, user=user if (user and user.is_authenticated) else None)
+    active_gw_names = [g["name"] for g in live_gateways if g.get("type") in ("gateway", "api_gateway") and not g.get("is_unavailable")]
+    dynamic_gw_banner_title = " • ".join(active_gw_names[:4]) if active_gw_names else "محفظة رقميات الفورية"
+
+    cache_key = f"api_app_home_feed_v5_{store_key}"
     cached = cache.get(cache_key)
     if cached and request.GET.get("nocache") != "1":
-        return JsonResponse(cached)
+        fresh_payload = dict(cached)
+        fresh_payload["gateways"] = live_gateways
+        fresh_banners = []
+        for b in cached.get("banners", []):
+            if isinstance(b, dict) and b.get("id") == "promo_gateways":
+                b_copy = dict(b)
+                b_copy["title"] = dynamic_gw_banner_title
+                fresh_banners.append(b_copy)
+            else:
+                fresh_banners.append(b)
+        fresh_payload["banners"] = fresh_banners
+        return JsonResponse(fresh_payload)
 
     _, syp_buy_rate, syp_sell_rate = _get_app_syp_currency_and_rates(store)
     store_filter = {"store": store} if store else {"store__isnull": True}
@@ -242,15 +267,14 @@ def api_app_home_feed(request):
         {
             "id": "promo_gateways",
             "tag": "بوابات دفع رسمية",
-            "title": "شام كاش • كاش موبايل • بيميرا",
+            "title": dynamic_gw_banner_title,
             "subtitle": "اشحن محفظتك أو ادفع مباشرة بالدولار والليرة السورية بأمان تام",
             "action_type": "wallet",
             "action_target": "",
         },
     ])
 
-    user = _get_app_user(request)
-    gateways = _build_app_gateways_payload(request, user=user if (user and user.is_authenticated) else None)
+    gateways = live_gateways
 
     payload = {
         "status": "success",
@@ -271,11 +295,51 @@ def api_app_home_feed(request):
     return JsonResponse(payload)
 
 
+def _send_password_reset_otp_and_link_email(request, user, otp_token, active_store=None):
+    import threading
+    from urllib.parse import urljoin
+    from apps.site.views import send_brevo_email
+
+    store_name = active_store.name if active_store else "رقميات"
+    store_brand = active_store.name if active_store else "رقميات | RAQAMIYAT"
+    base_url = f"{request.scheme}://{request.get_host()}" if active_store else settings.SITE_URL
+    token = default_token_generator.make_token(user)
+    reset_url = urljoin(base_url, reverse("site_reset_password")) + f"?token={token}&uid={user.id}"
+    subject = f"{otp_token.code} رمز استعادة كلمة المرور | {store_name}"
+    html_content = (
+        f'<div dir="rtl" style="font-family:\'Segoe UI\',Tahoma,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;background:#ffffff;color:#1e293b;">'
+        f'<h2 style="color:#06b6d4;text-align:center;margin:0 0 18px;font-weight:900;">{store_brand}</h2>'
+        f"<p>مرحباً <strong>{user.display_name}</strong>،</p>"
+        f"<p>طلبت استعادة كلمة المرور لحسابك. أدخل رمز التحقق التالي داخل تطبيق رقميات لتعيين كلمة مرور جديدة فوراً:</p>"
+        f'<div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:14px;padding:22px;text-align:center;margin:22px 0;">'
+        f'<div style="font-size:13px;color:#64748b;margin-bottom:8px;">رمز استعادة كلمة المرور (6 أرقام):</div>'
+        f'<div style="font-size:38px;font-weight:900;color:#0f172a;letter-spacing:10px;font-family:monospace;">{otp_token.code}</div>'
+        f'<div style="font-size:12px;color:#94a3b8;margin-top:10px;">صالح لمدة 10 دقائق فقط — لا تشاركه مع أي شخص.</div>'
+        f"</div>"
+        f'<p style="font-size:13px;color:#475569;text-align:center;">أو يمكنك إعادة تعيين كلمة المرور عبر المتصفح بالضغط على الزر التالي:</p>'
+        f'<div style="text-align:center;margin:16px 0;"><a href="{reset_url}" style="display:inline-block;padding:12px 24px;background:#06b6d4;color:#ffffff;text-decoration:none;border-radius:12px;font-weight:bold;">إعادة تعيين كلمة المرور عبر الموقع</a></div>'
+        f'<hr style="border:0;border-top:1px solid #f1f5f9;margin:20px 0;">'
+        f'<p style="font-size:11px;color:#94a3b8;text-align:center;">إذا لم تطلب هذا الرمز، يمكنك تجاهل هذا البريد بأمان.<br>© 2026 {store_name}</p></div>'
+    )
+    threading.Thread(
+        target=send_brevo_email,
+        kwargs={
+            "to_email": user.email,
+            "to_name": user.get_full_name() or user.display_name or user.email,
+            "subject": subject,
+            "html_content": html_content,
+            "store": active_store,
+        },
+        daemon=True,
+    ).start()
+    return True
+
+
 @csrf_exempt
 def api_app_auth_register(request):
     """
     Native Android Registration endpoint integrated with Raqamiyat's exact User, Wallet,
-    and Email OTP verification pipeline.
+    and mandatory Email OTP verification pipeline.
     """
     if request.method != "POST":
         return JsonResponse({"status": "error", "message": "Method not allowed"}, status=405)
@@ -285,13 +349,70 @@ def api_app_auth_register(request):
     from apps.wallets.services import get_or_create_wallet
 
     data = _parse_json_body(request)
+    raw_first = str(data.get("first_name") or "").strip()
+    raw_last = str(data.get("last_name") or "").strip()
+    raw_email = str(data.get("email") or "").strip().lower()
+    raw_phone = _normalize_digits(data.get("phone")).replace(" ", "").replace("-", "")
+    raw_pw = str(data.get("password") or "")
+    raw_confirm = str(data.get("confirm_password") or raw_pw)
+
+    UserModel = get_user_model()
+    store = getattr(request, "store", None)
+    store_filter = {"store": store} if store else {"store__isnull": True}
+
+    # Ensure legacy blank-string phone records never block optional-phone registrations
+    with bypass_tenant_filter():
+        UserModel.all_objects.filter(phone="").update(phone=None)
+        existing_unverified = (
+            UserModel.all_objects.filter(email__iexact=raw_email, email_verified=False, **store_filter).first()
+            if raw_email
+            else None
+        )
+
+    # If user previously started registration for this email in the app/web and never completed OTP,
+    # resume smoothly by updating their details and sending a fresh 6-digit OTP code.
+    if existing_unverified is not None:
+        has_orders = Order.all_objects.filter(customer=existing_unverified).exists()
+        existing_wallet = get_or_create_wallet(existing_unverified)
+        has_balance = (existing_wallet.available_balance or Decimal("0")) > Decimal("0")
+        if not has_orders and not has_balance:
+            if not raw_first:
+                return JsonResponse({"status": "error", "message": "يرجى إدخال الاسم الأول."}, status=400)
+            if len(raw_pw) < 8:
+                return JsonResponse({"status": "error", "message": "كلمة المرور قصيرة جداً، يجب ألا تقل عن 8 خانات."}, status=400)
+            if raw_pw != raw_confirm:
+                return JsonResponse({"status": "error", "message": "كلمتا المرور غير متطابقتين."}, status=400)
+            if raw_phone:
+                with bypass_tenant_filter():
+                    phone_clash = UserModel.all_objects.filter(phone=raw_phone, **store_filter).exclude(pk=existing_unverified.pk).exists()
+                if phone_clash:
+                    return JsonResponse({"status": "error", "message": "رقم الهاتف هذا مسجل مسبقاً."}, status=400)
+
+            existing_unverified.first_name = raw_first[:150]
+            existing_unverified.last_name = raw_last[:150]
+            existing_unverified.phone = raw_phone or None
+            existing_unverified.set_password(raw_pw)
+            existing_unverified.save()
+
+            otp = v3_generate_otp(existing_unverified, OTPToken.Purpose.REGISTRATION)
+            v3_send_otp_email(existing_unverified, otp)
+            return JsonResponse({
+                "status": "success",
+                "requires_otp": True,
+                "is_authenticated": False,
+                "pending_uid": str(existing_unverified.id),
+                "email": existing_unverified.email,
+                "purpose": OTPToken.Purpose.REGISTRATION,
+                "message": f"تم إرسال رمز التحقق المكون من 6 أرقام إلى بريدك الإلكتروني ({existing_unverified.email}).",
+            })
+
     form_input = {
-        "first_name": str(data.get("first_name") or "").strip(),
-        "last_name": str(data.get("last_name") or "").strip(),
-        "email": str(data.get("email") or "").strip().lower(),
-        "phone": str(data.get("phone") or "").strip(),
-        "password": str(data.get("password") or ""),
-        "confirm_password": str(data.get("confirm_password") or data.get("password") or ""),
+        "first_name": raw_first,
+        "last_name": raw_last,
+        "email": raw_email,
+        "phone": raw_phone,
+        "password": raw_pw,
+        "confirm_password": raw_confirm,
     }
 
     form = RegisterForm(form_input)
@@ -306,17 +427,17 @@ def api_app_auth_register(request):
             "message": " | ".join(errors) if errors else "يرجى التحقق من البيانات المدخلة.",
         }, status=400)
 
-    UserModel = get_user_model()
-    store = getattr(request, "store", None)
     try:
         with transaction.atomic():
+            cleaned_phone = form.cleaned_data.get("phone") or None
             user = UserModel.objects.create_user(
                 email=form.cleaned_data["email"],
                 password=form.cleaned_data["password"],
-                phone=form.cleaned_data["phone"],
+                phone=cleaned_phone,
                 first_name=form.cleaned_data["first_name"],
                 last_name=form.cleaned_data["last_name"],
                 store=store,
+                email_verified=False,
             )
             wallet = get_or_create_wallet(user)
             pref_curr = str(data.get("preferred_currency") or "USD").strip().upper()
@@ -325,31 +446,31 @@ def api_app_auth_register(request):
                 wallet.currency = curr_obj
                 wallet.save(update_fields=["currency"])
 
-            otp = v3_generate_otp(user, OTPToken.Purpose.REGISTRATION)
-            otp_sent = v3_send_otp_email(user, otp)
-            if otp_sent:
+            if getattr(user, "otp_exempt", False):
+                user.backend = "apps.stores.auth_backend.TenantModelBackend"
+                login(request, user, backend="apps.stores.auth_backend.TenantModelBackend")
                 return JsonResponse({
                     "status": "success",
-                    "requires_otp": True,
-                    "pending_uid": str(user.id),
-                    "email": user.email,
-                    "purpose": OTPToken.Purpose.REGISTRATION,
-                    "message": f"تم إنشاء حسابك وإرسال رمز التحقق إلى {user.email}.",
+                    "requires_otp": False,
+                    "is_authenticated": True,
+                    "app_auth_token": _issue_app_auth_token(user),
+                    "message": "تم إنشاء حسابك وتسجيل دخولك بنجاح!",
                 })
 
-            # If email gateway is temporarily unreachable, still allow authenticated entry
-            user.backend = "apps.stores.auth_backend.TenantModelBackend"
-            login(request, user, backend="apps.stores.auth_backend.TenantModelBackend")
+            otp = v3_generate_otp(user, OTPToken.Purpose.REGISTRATION)
+            v3_send_otp_email(user, otp)
             return JsonResponse({
                 "status": "success",
-                "requires_otp": False,
-                "is_authenticated": True,
-                "app_auth_token": _issue_app_auth_token(user),
-                "message": "تم إنشاء حسابك وتسجيل دخولك بنجاح!",
+                "requires_otp": True,
+                "is_authenticated": False,
+                "pending_uid": str(user.id),
+                "email": user.email,
+                "purpose": OTPToken.Purpose.REGISTRATION,
+                "message": f"تم إنشاء حسابك وإرسال رمز التحقق (6 أرقام) إلى {user.email}.",
             })
     except Exception as exc:
         logger.exception("Native register error: %s", exc)
-        return JsonResponse({"status": "error", "message": str(exc) or "تعذر إنشاء الحساب حالياً."}, status=400)
+        return JsonResponse({"status": "error", "message": "تعذر إنشاء الحساب، يرجى التحقق من البيانات والمحاولة مجدداً."}, status=400)
 
 
 @csrf_exempt
@@ -374,33 +495,53 @@ def api_app_auth_verify_otp(request):
     data = _parse_json_body(request)
     uid = str(data.get("pending_uid") or data.get("uid") or "").strip()
     email = str(data.get("email") or "").strip().lower()
-    purpose = str(data.get("purpose") or OTPToken.Purpose.REGISTRATION).strip()
-    action = str(data.get("action") or "verify").strip()
-    code = str(data.get("code") or "").strip()
+    raw_purpose = str(data.get("purpose") or OTPToken.Purpose.REGISTRATION).strip().lower()
+    valid_purposes = {c[0] for c in OTPToken.Purpose.choices}
+    purpose = raw_purpose if raw_purpose in valid_purposes else OTPToken.Purpose.REGISTRATION
+    action = str(data.get("action") or "verify").strip().lower()
+    code = "".join(ch for ch in _normalize_digits(data.get("code")) if ch.isdigit())
+
+    active_store = getattr(request, "store", None)
+    store_filter = {"store": active_store} if active_store else {"store__isnull": True}
 
     UserModel = get_user_model()
     with bypass_tenant_filter():
         user = (
             UserModel.all_objects.filter(id=uid).first()
             if uid
-            else UserModel.all_objects.filter(email=email).first()
+            else (
+                UserModel.all_objects.filter(email__iexact=email, **store_filter).first()
+                or UserModel.all_objects.filter(email__iexact=email).first()
+            )
         )
     if not user:
         return JsonResponse({"status": "error", "message": "الحساب غير موجود."}, status=404)
 
     if action == "resend":
+        last_otp = OTPToken.objects.filter(user=user, purpose=purpose).order_by("-created_at").first()
+        if last_otp and (timezone.now() - last_otp.created_at).total_seconds() < 25:
+            rem = int(25 - (timezone.now() - last_otp.created_at).total_seconds())
+            return JsonResponse({"status": "error", "message": f"يرجى الانتظار {max(1, rem)} ثانية قبل إعادة إرسال الرمز."}, status=429)
         otp = v3_generate_otp(user, purpose)
+        if purpose == OTPToken.Purpose.PASSWORD_RESET:
+            _send_password_reset_otp_and_link_email(request, user, otp, active_store=active_store)
+            return JsonResponse({"status": "success", "message": "تمت إعادة إرسال رمز استعادة كلمة المرور إلى بريدك الإلكتروني."})
         if v3_send_otp_email(user, otp):
             return JsonResponse({"status": "success", "message": "تمت إعادة إرسال رمز التحقق إلى بريدك الإلكتروني."})
         return JsonResponse({"status": "error", "message": "تعذر إرسال الرمز حالياً، حاول بعد لحظات."}, status=400)
 
-    if not code:
-        return JsonResponse({"status": "error", "message": "يرجى إدخال رمز التحقق المرسل لبريدك."}, status=400)
+    if len(code) != 6:
+        return JsonResponse({"status": "error", "message": "يرجى إدخال رمز التحقق المكون من 6 أرقام كاملاً."}, status=400)
 
     if user.otp_lockout_until and user.otp_lockout_until > timezone.now():
         return JsonResponse({"status": "error", "message": "تم إيقاف التحقق مؤقتاً لتجاوز المحاولات، حاول بعد 15 دقيقة."}, status=429)
 
-    if v3_verify_otp_logic(user, code, purpose):
+    verified = v3_verify_otp_logic(user, code, purpose)
+    if not verified and purpose in (OTPToken.Purpose.REGISTRATION, OTPToken.Purpose.LOGIN):
+        alt_purpose = OTPToken.Purpose.LOGIN if purpose == OTPToken.Purpose.REGISTRATION else OTPToken.Purpose.REGISTRATION
+        verified = v3_verify_otp_logic(user, code, alt_purpose)
+
+    if verified:
         user.otp_failed_attempts = 0
         user.otp_lockout_until = None
         user.otp_resend_count = 0
@@ -414,7 +555,6 @@ def api_app_auth_verify_otp(request):
         except Exception:
             pass
 
-        active_store = getattr(request, "store", None)
         user.backend = "apps.stores.auth_backend.TenantModelBackend"
         login(request, user, backend="apps.stores.auth_backend.TenantModelBackend")
         request.session["session_scope"] = str(active_store.pk) if active_store else "main"
@@ -447,43 +587,145 @@ def api_app_auth_verify_otp(request):
 
 @csrf_exempt
 def api_app_auth_forgot_password(request):
-    """Sends official password reset email link to the user's registered email address."""
+    """
+    Initiates native in-app password reset by sending a 6-digit PASSWORD_RESET OTP code
+    (plus backup web reset link) to the user's registered email address.
+    """
     if request.method != "POST":
         return JsonResponse({"status": "error", "message": "Method not allowed"}, status=405)
 
-    from urllib.parse import urljoin
-    from apps.site.views import send_brevo_email
+    from apps.site.views import v3_generate_otp
 
     data = _parse_json_body(request)
     email = str(data.get("email") or "").strip().lower()
     if not email:
         return JsonResponse({"status": "error", "message": "يرجى إدخال البريد الإلكتروني المسجل."}, status=400)
 
+    active_store = getattr(request, "store", None)
+    store_filter = {"store": active_store} if active_store else {"store__isnull": True}
     UserModel = get_user_model()
-    user = UserModel.objects.filter(email=email, is_active=True).first()
+    with bypass_tenant_filter():
+        user = (
+            UserModel.all_objects.filter(email__iexact=email, is_active=True, **store_filter).first()
+            or UserModel.all_objects.filter(email__iexact=email, is_active=True, store__isnull=True).first()
+        )
     if not user:
         return JsonResponse({"status": "error", "message": "هذا البريد الإلكتروني غير مسجل لدينا."}, status=404)
 
-    token = default_token_generator.make_token(user)
-    active_store = getattr(request, "store", None)
-    store_name = active_store.name if active_store else "رقميات"
-    base_url = f"{request.scheme}://{request.get_host()}" if active_store else settings.SITE_URL
-    reset_url = urljoin(base_url, reverse("site_reset_password")) + f"?token={token}&uid={user.id}"
-    subject = f"استعادة كلمة المرور | {store_name}"
-    html_content = (
-        f'<div dir="rtl" style="font-family:sans-serif;max-width:500px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:16px;">'
-        f'<h2 style="color:#d97706;text-align:center;">{store_name} | Raqamiyat</h2>'
-        f"<p>مرحباً {user.display_name}،</p>"
-        f"<p>طلبت استعادة كلمة المرور لحسابك من تطبيق رقميات. اضغط على الزر أدناه لتعيين كلمة مرور جديدة:</p>"
-        f'<div style="text-align:center;margin:26px 0;"><a href="{reset_url}" style="display:inline-block;padding:14px 28px;background:#f59e0b;color:#050811;text-decoration:none;border-radius:12px;font-weight:bold;">تعيين كلمة مرور جديدة</a></div>'
-        f'<p style="font-size:12px;color:#64748b;text-align:center;">الرابط صالح لمدة محدودة لحماية حسابك.</p></div>'
+    last_otp = OTPToken.objects.filter(user=user, purpose=OTPToken.Purpose.PASSWORD_RESET).order_by("-created_at").first()
+    if last_otp and not last_otp.is_used and (timezone.now() - last_otp.created_at).total_seconds() < 20:
+        otp = last_otp
+    else:
+        otp = v3_generate_otp(user, OTPToken.Purpose.PASSWORD_RESET)
+        _send_password_reset_otp_and_link_email(request, user, otp, active_store=active_store)
+
+    return JsonResponse({
+        "status": "success",
+        "requires_reset_otp": True,
+        "pending_uid": str(user.id),
+        "email": user.email,
+        "purpose": OTPToken.Purpose.PASSWORD_RESET,
+        "message": f"تم إرسال رمز استعادة كلمة المرور (6 أرقام) إلى بريدك الإلكتروني {user.email}.",
+    })
+
+
+@csrf_exempt
+def api_app_auth_reset_password(request):
+    """
+    Completes 100% Native In-App Password Reset using the 6-digit Email OTP code,
+    sets the new password, verifies email, and signs the user directly into the app.
+    """
+    if request.method != "POST":
+        return JsonResponse({"status": "error", "message": "Method not allowed"}, status=405)
+
+    from apps.site.views import (
+        _get_app_syp_currency_and_rates,
+        _is_app_admin,
+        _issue_app_auth_token,
+        _wallet_balances_dict,
+        v3_generate_otp,
+        v3_verify_otp_logic,
     )
-    if send_brevo_email(user.email, user.display_name, subject, html_content, store=active_store):
-        return JsonResponse({
-            "status": "success",
-            "message": "تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني بنجاح.",
-        })
-    return JsonResponse({"status": "error", "message": "تعذر إرسال البريد حالياً، يرجى المحاولة لاحقاً."}, status=500)
+    from apps.wallets.services import get_or_create_wallet
+
+    data = _parse_json_body(request)
+    uid = str(data.get("pending_uid") or data.get("uid") or "").strip()
+    email = str(data.get("email") or "").strip().lower()
+    action = str(data.get("action") or "reset").strip().lower()
+    code = "".join(ch for ch in _normalize_digits(data.get("code")) if ch.isdigit())
+    new_pw = str(data.get("new_password") or data.get("password") or "")
+    confirm_pw = str(data.get("confirm_password") or new_pw)
+
+    active_store = getattr(request, "store", None)
+    store_filter = {"store": active_store} if active_store else {"store__isnull": True}
+    UserModel = get_user_model()
+    with bypass_tenant_filter():
+        user = (
+            UserModel.all_objects.filter(id=uid, is_active=True).first()
+            if uid
+            else (
+                UserModel.all_objects.filter(email__iexact=email, is_active=True, **store_filter).first()
+                or UserModel.all_objects.filter(email__iexact=email, is_active=True).first()
+            )
+        )
+    if not user:
+        return JsonResponse({"status": "error", "message": "الحساب غير موجود."}, status=404)
+
+    if action == "resend":
+        last_otp = OTPToken.objects.filter(user=user, purpose=OTPToken.Purpose.PASSWORD_RESET).order_by("-created_at").first()
+        if last_otp and (timezone.now() - last_otp.created_at).total_seconds() < 25:
+            rem = int(25 - (timezone.now() - last_otp.created_at).total_seconds())
+            return JsonResponse({"status": "error", "message": f"يرجى الانتظار {max(1, rem)} ثانية قبل إعادة إرسال الرمز."}, status=429)
+        otp = v3_generate_otp(user, OTPToken.Purpose.PASSWORD_RESET)
+        _send_password_reset_otp_and_link_email(request, user, otp, active_store=active_store)
+        return JsonResponse({"status": "success", "message": f"تمت إعادة إرسال رمز الاستعادة إلى {user.email}."})
+
+    if len(code) != 6:
+        return JsonResponse({"status": "error", "message": "يرجى إدخال رمز الاستعادة المكون من 6 أرقام."}, status=400)
+    if len(new_pw) < 8 or not new_pw.strip():
+        return JsonResponse({"status": "error", "message": "كلمة المرور الجديدة يجب أن تتكون من 8 خانات على الأقل."}, status=400)
+    if new_pw != confirm_pw:
+        return JsonResponse({"status": "error", "message": "تأكيد كلمة المرور غير متطابق."}, status=400)
+
+    if user.otp_lockout_until and user.otp_lockout_until > timezone.now():
+        return JsonResponse({"status": "error", "message": "تم إيقاف التحقق مؤقتاً لتجاوز المحاولات، حاول بعد 15 دقيقة."}, status=429)
+
+    if not v3_verify_otp_logic(user, code, OTPToken.Purpose.PASSWORD_RESET):
+        user.otp_failed_attempts = (user.otp_failed_attempts or 0) + 1
+        if user.otp_failed_attempts >= 5:
+            user.otp_lockout_until = timezone.now() + timedelta(minutes=15)
+            user.otp_failed_attempts = 0
+        user.save(update_fields=["otp_failed_attempts", "otp_lockout_until"])
+        return JsonResponse({"status": "error", "message": "رمز استعادة كلمة المرور غير صحيح أو منتهي الصلاحية."}, status=400)
+
+    user.set_password(new_pw)
+    user.otp_failed_attempts = 0
+    user.otp_lockout_until = None
+    user.otp_resend_count = 0
+    user.email_verified = True
+    user.save(update_fields=["password", "otp_failed_attempts", "otp_lockout_until", "otp_resend_count", "email_verified"])
+
+    user.backend = "apps.stores.auth_backend.TenantModelBackend"
+    login(request, user, backend="apps.stores.auth_backend.TenantModelBackend")
+    request.session["session_scope"] = str(active_store.pk) if active_store else "main"
+    request.session["last_activity"] = timezone.now().timestamp()
+
+    wallet = get_or_create_wallet(user)
+    syp_curr, syp_buy_rate, _ = _get_app_syp_currency_and_rates(active_store)
+    bal = _wallet_balances_dict(wallet, syp_curr, syp_buy_rate)
+    is_admin = _is_app_admin(user, active_store)
+    resp = {
+        "status": "success",
+        "is_authenticated": True,
+        "app_auth_token": _issue_app_auth_token(user),
+        "username": user.username,
+        "email": user.email,
+        "full_name": user.display_name,
+        "is_admin": is_admin,
+        "message": "تم تعيين كلمة المرور الجديدة وتسجيل دخولك بنجاح!",
+    }
+    resp.update(bal)
+    return JsonResponse(resp)
 
 
 @csrf_exempt
@@ -510,7 +752,7 @@ def api_app_profile(request):
         data = _parse_json_body(request)
         first_name = str(data.get("first_name") or "").strip()
         last_name = str(data.get("last_name") or "").strip()
-        phone = str(data.get("phone") or "").strip()
+        phone = _normalize_digits(data.get("phone")).replace(" ", "").replace("-", "")[:32]
 
         update_fields = []
         if "first_name" in data:
@@ -520,7 +762,13 @@ def api_app_profile(request):
             user.last_name = last_name[:80]
             update_fields.append("last_name")
         if "phone" in data:
-            user.phone = phone[:32]
+            clean_phone = phone if phone else None
+            if clean_phone:
+                store_filter = {"store": req_store} if req_store else {"store__isnull": True}
+                with bypass_tenant_filter():
+                    if get_user_model().all_objects.filter(phone=clean_phone, **store_filter).exclude(pk=user.pk).exists():
+                        return JsonResponse({"status": "error", "message": "رقم الهاتف هذا مسجل مسبقاً لحساب آخر."}, status=400)
+            user.phone = clean_phone
             update_fields.append("phone")
         if update_fields:
             user.save(update_fields=update_fields)
@@ -581,8 +829,8 @@ def api_app_change_password(request):
 
     if not user.check_password(curr_pw):
         return JsonResponse({"status": "error", "message": "كلمة المرور الحالية غير صحيحة."}, status=400)
-    if len(new_pw) < 10:
-        return JsonResponse({"status": "error", "message": "كلمة المرور الجديدة يجب أن تتكون من 10 خانات على الأقل."}, status=400)
+    if len(new_pw) < 8:
+        return JsonResponse({"status": "error", "message": "كلمة المرور الجديدة يجب أن تتكون من 8 خانات على الأقل."}, status=400)
     if new_pw != confirm_pw:
         return JsonResponse({"status": "error", "message": "تأكيد كلمة المرور غير متطابق."}, status=400)
 

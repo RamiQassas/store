@@ -75,24 +75,29 @@ def send_brevo_email(to_email, to_name, subject, html_content, text_content=None
         "content-type": "application/json",
     }
 
+    clean_to_email = str(to_email or "").strip()
+    clean_to_name = str(to_name or "").strip() or (clean_to_email.split("@")[0] if "@" in clean_to_email else "عميل رقميات")
+    clean_sender_name = str(sender_name or "").strip() or "Raqamiyat | رقميات"
+
     payload = {
         "sender": {
-            "name": sender_name,
+            "name": clean_sender_name,
             "email": settings.DEFAULT_FROM_EMAIL
-        },
-        "replyTo": {
-            "name": reply_to_name,
-            "email": settings.REPLY_TO_EMAIL
         },
         "to": [
             {
-                "email": to_email,
-                "name": to_name
+                "email": clean_to_email,
+                "name": clean_to_name
             }
         ],
         "subject": subject,
         "htmlContent": html_content
     }
+    if getattr(settings, "REPLY_TO_EMAIL", ""):
+        payload["replyTo"] = {
+            "name": str(reply_to_name or "").strip() or clean_sender_name,
+            "email": settings.REPLY_TO_EMAIL,
+        }
     
     if text_content:
         payload["textContent"] = text_content
@@ -108,14 +113,15 @@ def send_brevo_email(to_email, to_name, subject, html_content, text_content=None
         ]
 
     import time
-    max_retries = 3
+    max_retries = 3 if attachments else 2
+    req_timeout = 30 if attachments else 8
     for attempt in range(max_retries):
         try:
             response = requests.post(
                 settings.BREVO_API_URL,
                 headers=headers,
                 data=json.dumps(payload),
-                timeout=30  # Longer timeout for attachments
+                timeout=req_timeout
             )
             if response.status_code in [200, 201, 202]:
                 return True
@@ -125,10 +131,10 @@ def send_brevo_email(to_email, to_name, subject, html_content, text_content=None
             logger.warning(f"Brevo connection error (attempt {attempt + 1}/{max_retries}): {str(e)}")
         
         if attempt < max_retries - 1:
-            time.sleep(1)
+            time.sleep(0.6)
             
     logger.error("Brevo API failed after maximum retries. Attempting Django mail fallback...")
-    return _send_django_fallback_email(to_email, to_name, subject, html_content, text_content)
+    return _send_django_fallback_email(clean_to_email, clean_to_name, subject, html_content, text_content)
 
 
 def send_verification_email(request, user):

@@ -207,6 +207,7 @@ urlpatterns = [
     path("api/app/auth/register/", views_app_api.api_app_auth_register, name="api_app_auth_register"),
     path("api/app/auth/verify-otp/", views_app_api.api_app_auth_verify_otp, name="api_app_auth_verify_otp"),
     path("api/app/auth/forgot-password/", views_app_api.api_app_auth_forgot_password, name="api_app_auth_forgot_password"),
+    path("api/app/auth/reset-password/", views_app_api.api_app_auth_reset_password, name="api_app_auth_reset_password"),
     path("api/app/auth/logout/", views.api_app_native_logout, name="api_app_native_logout"),
     path("api/app/profile/", views_app_api.api_app_profile, name="api_app_profile"),
     path("api/app/profile/change-password/", views_app_api.api_app_change_password, name="api_app_change_password"),

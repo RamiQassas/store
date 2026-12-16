@@ -126,21 +126,21 @@ class RegisterForm(forms.Form):
         active_store = get_current_store()
         with bypass_tenant_filter():
             if active_store:
-                if User.all_objects.filter(email=email, store=active_store).exists():
+                if User.all_objects.filter(email__iexact=email, store=active_store).exists():
                     raise forms.ValidationError("هذا البريد الإلكتروني مسجل مسبقاً في هذا المتجر.")
             else:
-                if User.all_objects.filter(email=email, store__isnull=True).exists():
+                if User.all_objects.filter(email__iexact=email, store__isnull=True).exists():
                     raise forms.ValidationError("هذا البريد الإلكتروني مسجل مسبقاً في منصة رقميات.")
         return email
 
     def clean_phone(self):
-        raw_phone = self.cleaned_data.get("phone", "").strip()
+        raw_phone = (self.cleaned_data.get("phone") or "").strip()
         if not raw_phone:
-            return ""
+            return None
         arabic_digits = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
         phone = raw_phone.translate(arabic_digits).replace(" ", "").replace("-", "")
         if not phone:
-            return ""
+            return None
         
         # Prevent non-numeric chars (except leading +)
         import re
@@ -398,13 +398,14 @@ class ModerateUserForm(forms.ModelForm):
         return val or Decimal("100.00")
 
     def clean_phone(self):
-        phone = self.cleaned_data.get("phone")
-        if phone:
-            qs = User.objects.filter(phone=phone)
-            if self.instance.pk:
-                qs = qs.exclude(pk=self.instance.pk)
-            if qs.exists():
-                raise forms.ValidationError("رقم الهاتف هذا مسجل مسبقاً لمستخدم آخر.")
+        phone = (self.cleaned_data.get("phone") or "").strip()
+        if not phone:
+            return None
+        qs = User.objects.filter(phone=phone)
+        if self.instance.pk:
+            qs = qs.exclude(pk=self.instance.pk)
+        if qs.exists():
+            raise forms.ValidationError("رقم الهاتف هذا مسجل مسبقاً لمستخدم آخر.")
         return phone
 
 

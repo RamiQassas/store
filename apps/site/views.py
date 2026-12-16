@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 from decimal import Decimal
 import os
@@ -49,6 +50,7 @@ from apps.wallets.services import (
 )
 from apps.common.decorators import super_admin_required, staff_required, admin_required, support_required, finance_required, kyc_required
 
+logger = logging.getLogger(__name__)
 signer = TimestampSigner()
 
 # ==========================================
@@ -104,7 +106,11 @@ def v3_send_otp_email(user, otp_token):
     return True
 
 def v3_verify_otp_logic(user, code, purpose):
-    otp = OTPToken.objects.filter(user=user, code=code, purpose=purpose, is_used=False, expires_at__gt=timezone.now()).first()
+    raw_code = str(code or "").strip()
+    if raw_code:
+        raw_code = raw_code.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789"))
+    clean_purpose = str(purpose or "").strip().lower()
+    otp = OTPToken.objects.filter(user=user, code=raw_code, purpose=clean_purpose, is_used=False, expires_at__gt=timezone.now()).first()
     if otp:
         otp.is_used = True; otp.save(update_fields=["is_used", "updated_at"]); return True
     return False
@@ -409,10 +415,20 @@ def _bind_user_to_app_ticket(request, user, ticket):
         tid = (data.get("tid") or "").strip()
         uid_str = user._meta.pk.value_to_string(user)
 
-        # Store in cache so /api/app/session/ can directly authenticate the WebView HTTP connection
+        # Store in cache AND PostgreSQL UserSession so /api/app/session/ works across all workers and IPv4/IPv6 dual-stack
         try:
             if tid:
                 cache.set(f"app_sso_tid_{tid}", uid_str, 900)
+                from apps.accounts.models import UserSession
+                UserSession.objects.update_or_create(
+                    refresh_jti=f"app_sso:{tid[:180]}",
+                    defaults={
+                        "user": user,
+                        "is_active": True,
+                        "last_seen_at": timezone.now(),
+                        "user_agent": (request.META.get("HTTP_USER_AGENT") or "")[:300],
+                    },
+                )
             if skey:
                 cache.set(f"app_sso_skey_{skey}", uid_str, 900)
             if ticket:
@@ -421,7 +437,7 @@ def _bind_user_to_app_ticket(request, user, ticket):
             if client_ip:
                 cache.set(f"app_sso_ip_{client_ip}", {"uid": uid_str, "ts": _time.time()}, 180)
         except Exception as cache_exc:
-            logger.warning("App SSO cache store warning: %s", cache_exc)
+            logger.warning("App SSO cache/DB store warning: %s", cache_exc)
 
         if not skey:
             return True
@@ -481,12 +497,13 @@ def _build_app_google_login_context(request, active_store=None, force_from_app=F
     from allauth.socialaccount.models import SocialApp
 
     ua = (request.META.get("HTTP_USER_AGENT") or "")
-    is_app_webview = bool(force_from_app) or ("RaqamiyatAndroid" in ua) or (request.GET.get("from_app") == "1")
+    client_app_tid = (request.GET.get("app_tid") or "").strip()[:64]
+    is_app_webview = bool(force_from_app) or bool(client_app_tid) or ("RaqamiyatAndroid" in ua) or (request.GET.get("from_app") == "1")
 
-    tid = request.session.get("app_sso_tid")
+    tid = client_app_tid or request.session.get("app_sso_tid")
     if not tid:
         tid = uuid.uuid4().hex
-        request.session["app_sso_tid"] = tid
+    request.session["app_sso_tid"] = tid
     if is_app_webview:
         request.session["app_sso_pending"] = True
         request.session.modified = True
@@ -938,13 +955,19 @@ def v3_2fa_setup_view(request):
 def v3_forgot_password_view(request):
     if request.method == "POST":
         email = request.POST.get("email", "").lower().strip()
-        user = User.objects.filter(email=email).first()
+        active_store = getattr(request, "store", None)
+        store_filter = {"store": active_store} if active_store else {"store__isnull": True}
+        from apps.common.tenant_utils import bypass_tenant_filter
+        with bypass_tenant_filter():
+            user = (
+                User.all_objects.filter(email__iexact=email, is_active=True, **store_filter).first()
+                or User.all_objects.filter(email__iexact=email, is_active=True, store__isnull=True).first()
+            )
         if user:
             from django.contrib.auth.tokens import default_token_generator
             token = default_token_generator.make_token(user)
             
             # Determine store branding dynamically
-            active_store = getattr(request, "store", None)
             store_name = active_store.name if active_store else "رقميات"
             store_brand = active_store.name if active_store else "رقميات | RAQAMIYAT"
             
@@ -964,12 +987,12 @@ def v3_forgot_password_view(request):
                 <div style="text-align: center; margin: 30px 0;">
                     <a href="{reset_url}" style="display: inline-block; padding: 14px 30px; background-color: #06b6d4; color: white; text-decoration: none; border-radius: 12px; font-weight: bold;">إعادة تعيين كلمة المرور</a>
                 </div>
-                <p style="font-size: 12px; color: #94a3b8; text-align: center;">هذا الرابط صالح لمدة 10 دقائق فقط. إذا لم تطلب هذا، يمكنك تجاهل هذا البريد.</p>
+                <p style="font-size: 12px; color: #94a3b8; text-align: center;">هذا الرابط صالح لمدة محدودة. إذا لم تطلب هذا، يمكنك تجاهل هذا البريد.</p>
                 <hr style="border: 0; border-top: 1px solid #f1f5f9; margin: 20px 0;">
                 <p style="font-size: 10px; color: #cbd5e1; text-align: center;">© 2026 {store_name} - جميع الحقوق محفوظة.</p>
             </div>
             """
-            if send_brevo_email(user.email, user.get_full_name() or user.email, subject, html_content, store=active_store):
+            if send_brevo_email(user.email, user.get_full_name() or user.display_name or user.email, subject, html_content, store=active_store):
                 return render(request, "site/v3/v3_forgot_password.html", {"sent": True})
             else:
                 messages.error(request, "فشل إرسال البريد الإلكتروني. يرجى المحاولة لاحقاً.")
@@ -992,8 +1015,8 @@ def v3_reset_password_view(request):
         errors = []
         if not p1:
             errors.append("يرجى إدخال كلمة المرور الجديدة.")
-        elif len(p1) < 10:
-            errors.append("كلمة المرور قصيرة جداً، يجب أن تتكون من 10 خانات على الأقل.")
+        elif len(p1) < 8:
+            errors.append("كلمة المرور قصيرة جداً، يجب أن تتكون من 8 خانات على الأقل.")
         
         if not p2:
             errors.append("يرجى تأكيد كلمة المرور الجديدة.")
@@ -1002,7 +1025,8 @@ def v3_reset_password_view(request):
         
         if not errors:
             user.set_password(p1)
-            user.save()
+            user.email_verified = True
+            user.save(update_fields=["password", "email_verified"])
             login(request, user, backend='apps.stores.auth_backend.TenantModelBackend')
             messages.success(request, "تم تغيير كلمة المرور بنجاح. تم تسجيل دخولك تلقائياً.")
             return redirect("dashboard")
@@ -7973,8 +7997,29 @@ def api_app_session_info(request):
             from apps.common.tenant_utils import bypass_tenant_filter
 
             matched_uid = None
+            app_tid = (request.GET.get("app_tid") or "").strip()[:64]
+            if app_tid:
+                matched_uid = cache.get(f"app_sso_tid_{app_tid}")
+                if not matched_uid:
+                    from apps.accounts.models import UserSession
+                    recent_cutoff = timezone.now() - timedelta(minutes=15)
+                    with bypass_tenant_filter():
+                        sess_rec = (
+                            UserSession.objects.filter(
+                                refresh_jti=f"app_sso:{app_tid[:180]}",
+                                is_active=True,
+                                updated_at__gte=recent_cutoff,
+                            )
+                            .order_by("-updated_at")
+                            .first()
+                        )
+                        if sess_rec and sess_rec.user_id:
+                            matched_uid = str(sess_rec.user_id)
+                            sess_rec.is_active = False
+                            sess_rec.save(update_fields=["is_active", "updated_at"])
+
             ticket = (request.GET.get("ticket") or "").strip()
-            if ticket:
+            if not matched_uid and ticket:
                 matched_uid = cache.get(f"app_sso_tkt_{ticket[:64]}")
                 if not matched_uid:
                     try:
@@ -8343,7 +8388,7 @@ def google_oauth_callback_wrapper(request):
         )
 
     ua = request.META.get("HTTP_USER_AGENT", "") or ""
-    if not from_app or "RaqamiyatAndroid" in ua or "Android" not in ua:
+    if not from_app or "RaqamiyatNativeAndroid" in ua:
         return redirect("/")
 
     return _render_android_app_return_response(user, redirect_path="/dashboard/")
@@ -8404,7 +8449,7 @@ def app_sso_handoff(request):
         _bind_user_to_app_ticket(request, request.user, ticket)
 
     ua = request.META.get("HTTP_USER_AGENT", "") or ""
-    if not from_app or "RaqamiyatAndroid" in ua or "Android" not in ua:
+    if not from_app or "RaqamiyatNativeAndroid" in ua:
         return redirect("/")
 
     return _render_android_app_return_response(request.user, redirect_path="/dashboard/")
@@ -8482,15 +8527,15 @@ def api_app_version_info(request):
     platform_url = (getattr(settings, "SITE_URL", "https://raqamiyatapp.com") or "https://raqamiyatapp.com").rstrip("/")
     return JsonResponse({
         "status": "ok",
-        "version_code": 101,
-        "version_name": "1.0.1",
+        "version_code": 102,
+        "version_name": "1.0.2",
         "live_sync": True,
         "commit": get_local_commit_sha(),
         "apk_url": "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-Release.apk",
         "aab_url": "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-Release.aab",
         "local_apk_url": f"{platform_url}/download/app/?direct=1",
         "force_update": False,
-        "release_notes": "إصدار رقميات الرسمي 1.0.1: اعتماد الشعار والأيقونة الجديدة لهوية رقميات بالكامل، وتحسين الأيقونة التكيفية لأجهزة أندرويد الحديثة مع الربط المباشر لبوابات الدفع.",
+        "release_notes": "إصدار رقميات الرسمي 1.0.2: واجهة ترحيب احترافية تظهر مرة واحدة مع مزامنة تلقائية لبوابات الدفع والشعارات (شام كاش، كاش موبايل، سيريتل كاش، بيميرا)، إصلاح إنشاء الحساب والتحقق عبر OTP واستعادة كلمة المرور وتسجيل الدخول عبر Google.",
     })
 
 
@@ -8883,7 +8928,11 @@ def _build_app_gateways_payload(request, user=None):
                     raw_logo = cand
             if not raw_logo or raw_logo.lower().endswith(".svg"):
                 raw_logo = f"/api/app/gateway-logo/{gw.provider}/"
-            logo_abs = _resolve_abs_app_url(request, raw_logo)
+            logo_ver = int(gw.updated_at.timestamp()) if getattr(gw, "updated_at", None) else 1
+            if pm and getattr(pm, "updated_at", None):
+                logo_ver = max(logo_ver, int(pm.updated_at.timestamp()))
+            sep_v = "&" if "?" in raw_logo else "?"
+            logo_abs = _resolve_abs_app_url(request, f"{raw_logo}{sep_v}v={logo_ver}")
 
             currs = list(default_currs)
             if pm:
@@ -8981,7 +9030,9 @@ def _build_app_gateways_payload(request, user=None):
                     pass
             if not raw_logo:
                 raw_logo = "/api/app/gateway-logo/raqamiyat/"
-            logo_abs = _resolve_abs_app_url(request, raw_logo)
+            pm_ver = int(pm.updated_at.timestamp()) if getattr(pm, "updated_at", None) else 1
+            sep_pm = "&" if "?" in raw_logo else "?"
+            logo_abs = _resolve_abs_app_url(request, f"{raw_logo}{sep_pm}v={pm_ver}")
             pm_currs = [c.code.upper() for c in pm.supported_currencies.all() if c.code] or ["USD", "SYP"]
 
             min_usd, max_usd = float(pm.deposit_min_amount or 1), float(pm.deposit_max_amount or 10000)
@@ -10391,6 +10442,22 @@ def api_app_native_login(request):
         if not is_owner and not (user.is_superuser or user.is_staff or getattr(user, "role", None) in ("super_admin", "admin")):
             return JsonResponse({"status": "error", "message": "هذا الحساب مرتبط بمتجر فرعي."}, status=403)
 
+    # Enforce mandatory Email OTP for unverified accounts or accounts with EMAIL login verification enabled
+    required_methods = v3_get_required_methods(user, "login")
+    if not getattr(user, "otp_exempt", False) and (not user.email_verified or "EMAIL" in required_methods):
+        otp_purpose = OTPToken.Purpose.REGISTRATION if not user.email_verified else OTPToken.Purpose.LOGIN
+        otp = v3_generate_otp(user, otp_purpose)
+        v3_send_otp_email(user, otp)
+        return JsonResponse({
+            "status": "success",
+            "requires_otp": True,
+            "is_authenticated": False,
+            "pending_uid": str(user.id),
+            "email": user.email,
+            "purpose": otp_purpose,
+            "message": f"تم إرسال رمز التحقق المكون من 6 أرقام إلى بريدك الإلكتروني ({user.email}).",
+        })
+
     user.backend = "apps.stores.auth_backend.TenantModelBackend"
     login(request, user, backend="apps.stores.auth_backend.TenantModelBackend")
     request.session["session_scope"] = str(active_store.pk) if active_store else "main"
@@ -10623,11 +10690,12 @@ def download_android_apk(request):
 
     direct = request.GET.get("direct") == "1" or request.headers.get("accept", "").startswith("application/vnd.android.package-archive")
     apk_dir = os.path.join(settings.MEDIA_ROOT, "apk")
-    local_apk_path = os.path.join(apk_dir, "Raqamiyat-1.0.0.apk")
+    local_apk_path = os.path.join(apk_dir, "Raqamiyat-1.0.2.apk")
 
     candidate_paths = [
         local_apk_path,
-        os.path.join(settings.BASE_DIR, "media", "apk", "Raqamiyat-1.0.0.apk"),
+        os.path.join(settings.BASE_DIR, "media", "apk", "Raqamiyat-1.0.2.apk"),
+        os.path.join(settings.BASE_DIR, "release_apk", "Raqamiyat-Release.apk"),
         os.path.join(settings.BASE_DIR, "release_apk", "Raqamiyat-v1.0.0.apk"),
         os.path.join(settings.BASE_DIR, "android", "app", "build", "outputs", "apk", "release", "app-release.apk"),
     ]
@@ -10680,7 +10748,7 @@ def download_android_apk(request):
                 open(found_path, "rb"),
                 content_type="application/vnd.android.package-archive",
                 as_attachment=True,
-                filename="Raqamiyat-1.0.0.apk"
+                filename="Raqamiyat-1.0.2.apk"
             )
             response["Content-Length"] = os.path.getsize(found_path)
             response["Cache-Control"] = "no-store"

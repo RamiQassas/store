@@ -272,6 +272,46 @@ data class PendingOtpVerificationState(
     val infoMessage: String
 )
 
+data class PendingPasswordResetState(
+    val pendingUid: String,
+    val email: String,
+    val infoMessage: String
+)
+
+object DigitNormalizer {
+    fun toAsciiDigits(raw: String): String = buildString(raw.length) {
+        for (ch in raw) {
+            when (ch) {
+                in '٠'..'٩' -> append(('0'.code + (ch.code - '٠'.code)).toChar())
+                in '۰'..'۹' -> append(('0'.code + (ch.code - '۰'.code)).toChar())
+                '٫', ',' -> append('.')
+                else -> append(ch)
+            }
+        }
+    }
+
+    fun digitsOnly(raw: String, maxLen: Int = Int.MAX_VALUE): String =
+        toAsciiDigits(raw).filter { it in '0'..'9' }.take(maxLen)
+
+    fun phoneChars(raw: String): String =
+        toAsciiDigits(raw).filter { (it in '0'..'9') || it == '+' }
+
+    fun decimalChars(raw: String): String {
+        val norm = toAsciiDigits(raw)
+        var hasDot = false
+        return buildString {
+            for (c in norm) {
+                if (c in '0'..'9') {
+                    append(c)
+                } else if (c == '.' && !hasDot) {
+                    hasDot = true
+                    append(c)
+                }
+            }
+        }
+    }
+}
+
 data class AppVersionInfo(
     val versionCode: Int,
     val versionName: String,

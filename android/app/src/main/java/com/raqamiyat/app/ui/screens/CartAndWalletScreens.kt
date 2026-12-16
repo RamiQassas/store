@@ -267,8 +267,11 @@ fun CartScreen(
                                 gateway = gw,
                                 isSelected = selectedPayment == gw.provider,
                                 onClick = {
-                                    if (!gw.isBlocked) selectedPayment = gw.provider
-                                    else viewModel.showToast(if (gw.isMaintenanceMode) "البوابة قيد الصيانة حالياً" else "البوابة ستتوفر قريباً")
+                                    if (!gw.isBlocked) {
+                                        selectedPayment = gw.provider
+                                        if (!gw.supportsUsd && gw.supportsSyp) gatewayCurrency = "SYP"
+                                        else if (gw.supportsUsd && !gw.supportsSyp) gatewayCurrency = "USD"
+                                    } else viewModel.showToast(if (gw.isMaintenanceMode) "البوابة قيد الصيانة حالياً" else "البوابة ستتوفر قريباً")
                                 }
                             )
                         }
@@ -594,7 +597,7 @@ fun WalletAndGatewaysScreen(
             // Deposit Amount & Real-Time Fee/Summary Execution Box
             selectedGateway?.let { gw ->
                 item {
-                    val parsedAmt = amountInput.toDoubleOrNull() ?: 0.0
+                    val parsedAmt = DigitNormalizer.decimalChars(amountInput).toDoubleOrNull() ?: 0.0
                     val amtInUsd = if (depositCurrency == "SYP" && uiState.sypRate > 0) parsedAmt / uiState.sypRate else parsedAmt
                     val feeUsd = amtInUsd * (gw.depositFeePercent / 100.0)
                     val netUsd = (amtInUsd - feeUsd).coerceAtLeast(0.0)
@@ -652,7 +655,7 @@ fun WalletAndGatewaysScreen(
 
                             OutlinedTextField(
                                 value = amountInput,
-                                onValueChange = { amountInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                onValueChange = { amountInput = DigitNormalizer.decimalChars(it) },
                                 label = { Text("المبلغ المطلوب شحنه ($depositCurrency)") },
                                 leadingIcon = {
                                     Icon(Icons.Filled.Payments, contentDescription = null, tint = RaqGold)
@@ -749,7 +752,7 @@ fun WalletAndGatewaysScreen(
 
                             Button(
                                 onClick = {
-                                    val amt = amountInput.toDoubleOrNull() ?: 0.0
+                                    val amt = DigitNormalizer.decimalChars(amountInput).toDoubleOrNull() ?: 0.0
                                     viewModel.initiateWalletDeposit(gw, amt, depositCurrency, manualRefInput)
                                 },
                                 enabled = !uiState.isWalletBusy && !gw.isBlocked,
@@ -939,7 +942,7 @@ fun MtnCashOtpBottomSheet(
                 }
                 OutlinedTextField(
                     value = phoneInput,
-                    onValueChange = { phoneInput = it.filter { c -> c.isDigit() || c == '+' } },
+                    onValueChange = { phoneInput = DigitNormalizer.phoneChars(it) },
                     label = { Text("رقم هاتف MTN (مثال: 094xxxxxxx)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,
@@ -1051,7 +1054,7 @@ fun SyriatelCashOtpBottomSheet(
                 }
                 OutlinedTextField(
                     value = phoneInput,
-                    onValueChange = { phoneInput = it.filter { c -> c.isDigit() || c == '+' } },
+                    onValueChange = { phoneInput = DigitNormalizer.phoneChars(it) },
                     label = { Text("رقم سيريتل كاش (مثال: 093xxxxxxx)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                     singleLine = true,

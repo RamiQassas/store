@@ -1676,6 +1676,7 @@ private fun DirectCheckoutBottomSheet(
                         if (!gw.isBlocked) {
                             selectedMethod = gw.provider
                             if (!gw.supportsUsd && gw.supportsSyp) gatewayCurrency = "SYP"
+                            else if (gw.supportsUsd && !gw.supportsSyp) gatewayCurrency = "USD"
                         } else {
                             viewModel.showToast(if (gw.isMaintenanceMode) "البوابة قيد الصيانة حالياً" else "البوابة ستتوفر قريباً")
                         }
@@ -1688,17 +1689,22 @@ private fun DirectCheckoutBottomSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val selGw = apiGateways.firstOrNull { it.provider == selectedMethod }
                     Text("عملة الدفع بالبوابة:", color = RaqTextSecondary, fontSize = 13.sp)
-                    FilterChip(
-                        selected = gatewayCurrency == "USD",
-                        onClick = { gatewayCurrency = "USD" },
-                        label = { Text("USD $") }
-                    )
-                    FilterChip(
-                        selected = gatewayCurrency == "SYP",
-                        onClick = { gatewayCurrency = "SYP" },
-                        label = { Text("SYP ل.س") }
-                    )
+                    if (selGw == null || selGw.supportsUsd) {
+                        FilterChip(
+                            selected = gatewayCurrency == "USD",
+                            onClick = { gatewayCurrency = "USD" },
+                            label = { Text("USD $") }
+                        )
+                    }
+                    if (selGw == null || selGw.supportsSyp) {
+                        FilterChip(
+                            selected = gatewayCurrency == "SYP",
+                            onClick = { gatewayCurrency = "SYP" },
+                            label = { Text("SYP ل.س") }
+                        )
+                    }
                 }
             }
 

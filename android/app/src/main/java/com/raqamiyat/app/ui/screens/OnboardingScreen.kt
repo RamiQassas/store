@@ -4,7 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -14,8 +14,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -27,67 +29,46 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.raqamiyat.app.model.GatewayModel
+import com.raqamiyat.app.ui.components.GoldShimmerSweep
+import com.raqamiyat.app.ui.components.PulsingLiveDot
 import com.raqamiyat.app.ui.components.RaqamiyatBrandLogo
+import com.raqamiyat.app.ui.components.ShimmerBox
+import com.raqamiyat.app.ui.components.bounceClick
 import com.raqamiyat.app.ui.theme.*
 import kotlinx.coroutines.launch
-
-private data class OnboardingSlide(
-    val badge: String,
-    val title: String,
-    val description: String,
-    val icon: ImageVector,
-    val accentColor: Color,
-    val highlights: List<String>
-)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun OnboardingScreen(
     initialCurrency: String,
-    onFinish: (selectedCurrency: String, openAuth: Boolean, authMode: String) -> Unit
+    liveGateways: List<GatewayModel>,
+    isGatewaysLoading: Boolean,
+    onFinish: (selectedCurrency: String, openAuth: Boolean, authMode: String) -> Unit,
+    onGoogleQuickSignIn: (selectedCurrency: String) -> Unit
 ) {
-    val slides = remember {
-        listOf(
-            OnboardingSlide(
-                badge = "أهلاً بك في رقميات ✨",
-                title = "عالم التقنية والأجهزة الأصلية بين يديك",
-                description = "اكتشف أحدث الأجهزة الذكية والإلكترونيات والمنتجات الرقمية بضمان موثوق، أسعار واضحة، وتوصيل سريع أينما كنت.",
-                icon = Icons.Filled.Devices,
-                accentColor = RaqCyan,
-                highlights = listOf("منتجات أصلية 100% بضمان حقيقي", "عروض يومية وأسعار شفافة بالدولار والليرة", "تجربة تسوق سلسة وسريعة بلمسة واحدة")
-            ),
-            OnboardingSlide(
-                badge = "دفع فوري وآمن ⚡",
-                title = "اشحن محفظتك وأتمم مشترياتك في ثوانٍ",
-                description = "استمتع بخيارات دفع مرنة عبر شام كاش وبيميرا وغيرها لتشتري بثقة وراحة تامة في أي وقت.",
-                icon = Icons.Filled.AccountBalanceWallet,
-                accentColor = RaqEmerald,
-                highlights = listOf("دفع سريع ومعتمد عبر شام كاش وبيميرا", "شحن فوري لرصيدك ومتابعة واضحة لفواتيرك", "حماية كاملة وخصوصية تامة لكل معاملاتك")
-            ),
-            OnboardingSlide(
-                badge = "راحة بال وضمان حقيقي 🛡️",
-                title = "تابع طلباتك وعروضك المفضلة لحظة بلحظة",
-                description = "احصل على إشعارات فورية بالعروض الحصرية، وتابع حالة طلباتك وفواتيرك بسهولة من مكان واحد.",
-                icon = Icons.Filled.VerifiedUser,
-                accentColor = RaqCyan,
-                highlights = listOf("تتبع مباشر لطلباتك حتى باب منزلك", "فواتير رسمية واضحة وضمان عادل", "فريق خدمة عملاء جاهز لمساعدتك دائماً")
-            ),
-            OnboardingSlide(
-                badge = "ابدأ رحلتك الآن 🚀",
-                title = "اختر عملتك المفضلة وانطلق للتسوق!",
-                description = "يمكنك التبديل بين الدولار الأمريكي والليرة السورية في أي لحظة بكل سهولة.",
-                icon = Icons.Filled.CurrencyExchange,
-                accentColor = RaqGoldBright,
-                highlights = emptyList()
-            )
-        )
+    val activeGateways = remember(liveGateways) {
+        liveGateways.filter { !it.isBlocked }
+    }
+    val dynamicGatewaysText = remember(activeGateways) {
+        if (activeGateways.isNotEmpty()) {
+            activeGateways.joinToString(" • ") { it.name }
+        } else {
+            "بوابات الدفع الإلكتروني المباشرة والمحفظة الفورية"
+        }
     }
 
-    val pagerState = rememberPagerState(pageCount = { slides.size })
+    val totalPages = 3
+    val pagerState = rememberPagerState(pageCount = { totalPages })
     val scope = rememberCoroutineScope()
     var selectedCurrency by remember { mutableStateOf(initialCurrency) }
     var notificationsGranted by remember { mutableStateOf(false) }
@@ -99,14 +80,14 @@ fun OnboardingScreen(
     }
 
     val pulseTransition = rememberInfiniteTransition(label = "onboardPulse")
-    val iconScale by pulseTransition.animateFloat(
-        initialValue = 0.95f,
-        targetValue = 1.06f,
+    val orbScale by pulseTransition.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.05f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
+            animation = tween(2200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "iconScale"
+        label = "orbScale"
     )
 
     Box(
@@ -114,253 +95,139 @@ fun OnboardingScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(RaqObsidian, RaqDeepNavy, RaqObsidian)
+                    colors = listOf(Color(0xFF040914), RaqDeepNavy, RaqObsidian)
                 )
             )
             .systemBarsPadding()
     ) {
+        // Ambient Cyber-Circuit Glow Orbs
+        Box(
+            modifier = Modifier
+                .size(260.dp)
+                .align(Alignment.TopEnd)
+                .background(
+                    Brush.radialGradient(
+                        listOf(RaqCyan.copy(alpha = 0.14f), Color.Transparent)
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .size(240.dp)
+                .align(Alignment.BottomStart)
+                .background(
+                    Brush.radialGradient(
+                        listOf(RaqEmerald.copy(alpha = 0.10f), Color.Transparent)
+                    )
+                )
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top Bar: Logo + Skip button
+            // Top Executive Header: Brand Logo + Step Counter + Skip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 RaqamiyatBrandLogo(compact = true)
-                if (pagerState.currentPage < slides.lastIndex) {
-                    TextButton(
-                        onClick = { onFinish(selectedCurrency, false, "login") }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = RaqCardSurface.copy(alpha = 0.9f),
+                        border = BorderStroke(1.dp, RaqBorderSubtle)
                     ) {
-                        Text("تخطي", color = RaqTextSecondary, fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "${pagerState.currentPage + 1} / $totalPages",
+                            color = RaqCyan,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                    if (pagerState.currentPage < totalPages - 1) {
+                        TextButton(
+                            onClick = { onFinish(selectedCurrency, false, "login") },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text("تخطي", color = RaqTextSecondary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        }
                     }
                 }
             }
 
-            // Interactive Pager
+            // Main Interactive Pager
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
             ) { page ->
-                val slide = slides[page]
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    // Glowing Emblem
-                    Box(
-                        modifier = Modifier
-                            .size(132.dp)
-                            .scale(iconScale)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        slide.accentColor.copy(alpha = 0.28f),
-                                        RaqCardSurface.copy(alpha = 0.9f)
-                                    )
-                                )
-                            )
-                            .border(2.dp, slide.accentColor.copy(alpha = 0.55f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = slide.icon,
-                            contentDescription = null,
-                            tint = slide.accentColor,
-                            modifier = Modifier.size(62.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(22.dp))
-
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = slide.accentColor.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, slide.accentColor.copy(alpha = 0.4f))
-                    ) {
-                        Text(
-                            text = slide.badge,
-                            color = slide.accentColor,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Text(
-                        text = slide.title,
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = RaqTextPrimary,
-                        textAlign = TextAlign.Center
+                when (page) {
+                    0 -> WelcomeHeroSlide(orbScale = orbScale)
+                    1 -> LivePaymentGatewaysSlide(
+                        gateways = activeGateways,
+                        isLoading = isGatewaysLoading,
+                        dynamicSummary = dynamicGatewaysText,
+                        orbScale = orbScale
                     )
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Text(
-                        text = slide.description,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = RaqTextSecondary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    if (page < slides.lastIndex) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            slide.highlights.forEach { item ->
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = RaqCardSurface,
-                                    border = BorderStroke(1.dp, RaqBorderSubtle)
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.CheckCircle,
-                                            contentDescription = null,
-                                            tint = slide.accentColor,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = item,
-                                            color = RaqTextPrimary,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.sp
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        // Page 4: Interactive First-Use Setup (Currency + Notification Opt-in)
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                text = "عملة عرض الأسعار والرصيد:",
-                                color = RaqTextPrimary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                CurrencyOptionCard(
-                                    title = "الدولار الأمريكي",
-                                    symbol = "USD $",
-                                    selected = selectedCurrency == "USD",
-                                    onClick = { selectedCurrency = "USD" },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                CurrencyOptionCard(
-                                    title = "الليرة السورية",
-                                    symbol = "SYP ل.س",
-                                    selected = selectedCurrency == "SYP",
-                                    onClick = { selectedCurrency = "SYP" },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-
+                    else -> PersonalizeAndLaunchSlide(
+                        selectedCurrency = selectedCurrency,
+                        onSelectCurrency = { selectedCurrency = it },
+                        notificationsGranted = notificationsGranted,
+                        onRequestNotifications = {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .clickable {
-                                            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                        },
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = RaqCardSurface,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (notificationsGranted) RaqEmerald else RaqCyan.copy(alpha = 0.45f)
-                                    )
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Icon(
-                                                imageVector = if (notificationsGranted) Icons.Filled.NotificationsActive else Icons.Filled.Notifications,
-                                                contentDescription = null,
-                                                tint = if (notificationsGranted) RaqEmerald else RaqCyan
-                                            )
-                                            Column {
-                                                Text(
-                                                    text = if (notificationsGranted) "تم تفعيل إشعارات الطلبات ✅" else "تفعيل إشعارات الطلبات والعروض",
-                                                    color = RaqTextPrimary,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 13.sp
-                                                )
-                                                Text(
-                                                    text = "استلم تنبيهاً فور تحديث حالة طلبك أو تأكيد الدفع",
-                                                    color = RaqTextSecondary,
-                                                    fontSize = 11.sp
-                                                )
-                                            }
-                                        }
-                                        if (!notificationsGranted) {
-                                            Text("تفعيل", color = RaqCyan, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
-                                        }
-                                    }
-                                }
+                                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
-                        }
-                    }
+                        },
+                        activeGateways = activeGateways
+                    )
                 }
             }
 
-            // Bottom Pager Dots + Actions
+            // Bottom Progress Indicator + Navigation / Quick Auth Dock
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    repeat(slides.size) { index ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    repeat(totalPages) { index ->
                         val active = pagerState.currentPage == index
+                        val dotWidth by animateDpAsState(
+                            targetValue = if (active) 32.dp else 9.dp,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                            label = "onbDotW_$index"
+                        )
+                        val dotColor by animateColorAsState(
+                            targetValue = if (active) RaqGoldBright else RaqBorderSubtle,
+                            animationSpec = tween(220),
+                            label = "onbDotC_$index"
+                        )
                         Box(
                             modifier = Modifier
                                 .height(8.dp)
-                                .width(if (active) 28.dp else 8.dp)
+                                .width(dotWidth)
                                 .clip(RoundedCornerShape(50))
-                                .background(if (active) RaqGold else RaqBorderSubtle)
+                                .background(dotColor)
                         )
                     }
                 }
 
-                if (pagerState.currentPage < slides.lastIndex) {
+                if (pagerState.currentPage < totalPages - 1) {
                     Button(
                         onClick = {
                             scope.launch {
@@ -376,58 +243,667 @@ fun OnboardingScreen(
                             contentColor = RaqObsidian
                         )
                     ) {
-                        Text("التالي", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Text(
+                            text = if (pagerState.currentPage == 0) "استعراض بوابات الدفع المعتمدة" else "تخصيص العملة والانطلاق",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp
+                        )
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(Icons.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
                     }
                 } else {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         Button(
                             onClick = { onFinish(selectedCurrency, false, "login") },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(54.dp),
+                                .height(52.dp),
                             shape = RoundedCornerShape(16.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = RaqGold,
                                 contentColor = RaqObsidian
                             )
                         ) {
-                            Icon(Icons.Filled.Storefront, contentDescription = null)
+                            Icon(Icons.Filled.Storefront, contentDescription = null, modifier = Modifier.size(20.dp))
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("ابدأ التسوق في متجر رقميات", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            Text("ابدأ التسوق في متجر رقميات", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        }
+
+                        OutlinedButton(
+                            onClick = { onGoogleQuickSignIn(selectedCurrency) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, RaqEmerald.copy(alpha = 0.65f))
+                        ) {
+                            Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("الدخول السريع عبر حساب Google", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
                             OutlinedButton(
                                 onClick = { onFinish(selectedCurrency, true, "login") },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp),
+                                    .height(46.dp),
                                 shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.6f))
+                                border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.55f))
                             ) {
-                                Text("تسجيل الدخول", color = RaqGoldBright, fontWeight = FontWeight.Bold)
+                                Text("تسجيل الدخول", color = RaqGoldBright, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                             OutlinedButton(
                                 onClick = { onFinish(selectedCurrency, true, "register") },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp),
+                                    .height(46.dp),
                                 shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.6f))
+                                border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.55f))
                             ) {
-                                Text("إنشاء حساب جديد", color = RaqCyan, fontWeight = FontWeight.Bold)
+                                Text("إنشاء حساب جديد", color = RaqCyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WelcomeHeroSlide(orbScale: Float) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(122.dp)
+                .scale(orbScale)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            RaqCyan.copy(alpha = 0.28f),
+                            RaqCardSurface.copy(alpha = 0.95f)
+                        )
+                    )
+                )
+                .border(
+                    width = 2.dp,
+                    brush = Brush.linearGradient(listOf(RaqGoldBright, RaqEmerald, RaqGoldDeep)),
+                    shape = CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.AutoAwesome,
+                contentDescription = null,
+                tint = RaqGoldBright,
+                modifier = Modifier.size(54.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = RaqCyan.copy(alpha = 0.14f),
+            border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.45f))
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                PulsingLiveDot(color = RaqEmerald, size = 6.dp)
+                Text(
+                    text = "المنصة الرسمية للتقنية والمنتجات الرقمية",
+                    color = RaqGoldBright,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Text(
+            text = "تجربة تسوق تقنية ورقمية بمعايير عالمية",
+            style = MaterialTheme.typography.headlineMedium,
+            color = RaqTextPrimary,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = "اكتشف أحدث الأجهزة الأصلية والبطاقات والخدمات الرقمية بتسليم فوري، أسعار شفافة بالدولار والليرة، وخزنة طلبات مشفرة.",
+            style = MaterialTheme.typography.bodyLarge,
+            color = RaqTextSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 6.dp)
+        )
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            OnboardingFeatureRow(
+                icon = Icons.Filled.Bolt,
+                title = "تسليم فوري للأكواد ومتابعة لحظية للطلبات",
+                subtitle = "احصل على مشترياتك الرقمية خلال ثوانٍ داخل خزنة طلباتك مع نسخ سريع",
+                accent = RaqGoldBright
+            )
+            OnboardingFeatureRow(
+                icon = Icons.Filled.CurrencyExchange,
+                title = "تسعير مزدوج حي بالدولار والليرة السورية",
+                subtitle = "بدّل عملة العرض في أي وقت مع مزامنة تلقائية لسعر الصرف الرسمي",
+                accent = RaqEmerald
+            )
+            OnboardingFeatureRow(
+                icon = Icons.Filled.Shield,
+                title = "حماية متقدمة وتشفير كامل للحساب والمحفظة",
+                subtitle = "توثيق الحساب عبر رمز OTP وتخزين مشفر بمعيار AES-256-GCM",
+                accent = RaqCyan
+            )
+        }
+    }
+}
+
+@Composable
+private fun LivePaymentGatewaysSlide(
+    gateways: List<GatewayModel>,
+    isLoading: Boolean,
+    dynamicSummary: String,
+    orbScale: Float
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(96.dp)
+                .scale(orbScale)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            RaqEmerald.copy(alpha = 0.28f),
+                            RaqCardSurface.copy(alpha = 0.95f)
+                        )
+                    )
+                )
+                .border(1.8.dp, RaqEmerald.copy(alpha = 0.6f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Filled.AccountBalanceWallet,
+                contentDescription = null,
+                tint = RaqEmerald,
+                modifier = Modifier.size(44.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = RaqEmerald.copy(alpha = 0.14f),
+            border = BorderStroke(1.dp, RaqEmerald.copy(alpha = 0.45f))
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                PulsingLiveDot(color = RaqEmerald, size = 6.dp)
+                Text(
+                    text = "مزامنة تلقائية لبوابات الدفع المعتمدة ⚡",
+                    color = RaqEmerald,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = "ادفع واشحن محفظتك في ثوانٍ",
+            style = MaterialTheme.typography.headlineMedium,
+            color = RaqTextPrimary,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Text(
+            text = "وسائل الدفع المفعلة حالياً: $dynamicSummary",
+            style = MaterialTheme.typography.bodyMedium,
+            color = RaqTextSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (isLoading && gateways.isEmpty()) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                repeat(2) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ShimmerBox(modifier = Modifier.weight(1f).height(88.dp), cornerRadius = 18.dp)
+                        ShimmerBox(modifier = Modifier.weight(1f).height(88.dp), cornerRadius = 18.dp)
+                    }
+                }
+            }
+        } else if (gateways.isEmpty()) {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = RaqCardSurface,
+                border = BorderStroke(1.dp, RaqBorderSubtle),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = RaqGoldBright)
+                    Column {
+                        Text("محفظة رقميات الإلكترونية", color = RaqTextPrimary, fontWeight = FontWeight.Bold)
+                        Text("تتم مزامنة بوابات الدفع والشعارات تلقائياً فور الاتصال بالإنترنت.", color = RaqTextSecondary, fontSize = 12.sp)
+                    }
+                }
+            }
+        } else {
+            val rows = gateways.chunked(2)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                rows.forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { gw ->
+                            OnboardingGatewayBadgeCard(
+                                gateway = gw,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingGatewayBadgeCard(
+    gateway: GatewayModel,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val key = gateway.provider.lowercase()
+    val accent = when {
+        key.contains("sham") -> RaqEmerald
+        key.contains("syriatel") -> RaqCoralRed
+        key.contains("mtn") || key.contains("cash") -> Color(0xFFFBBF24)
+        key.contains("paymera") -> RaqCyan
+        else -> RaqGoldBright
+    }
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        color = RaqCardSurface,
+        border = BorderStroke(1.2.dp, accent.copy(alpha = 0.45f))
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            GoldShimmerSweep(modifier = Modifier.matchParentSize(), color = accent, alpha = 0.06f)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White)
+                            .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+                            .padding(4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (gateway.logoUrl.isNotBlank()) {
+                            AsyncImage(
+                                model = ImageRequest.Builder(context)
+                                    .data(gateway.logoUrl)
+                                    .crossfade(true)
+                                    .build(),
+                                contentDescription = gateway.name,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Filled.AccountBalanceWallet,
+                                contentDescription = gateway.name,
+                                tint = RaqObsidian,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = accent.copy(alpha = 0.14f),
+                        border = BorderStroke(0.8.dp, accent.copy(alpha = 0.4f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            PulsingLiveDot(color = accent, size = 4.5.dp)
+                            Text("متاح", color = accent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                    }
+                }
+
+                Text(
+                    text = gateway.name,
+                    color = RaqTextPrimary,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    if (gateway.supportsUsd) {
+                        Text("USD $", color = RaqGoldBright, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    if (gateway.supportsUsd && gateway.supportsSyp) {
+                        Text("•", color = RaqTextMuted, fontSize = 10.sp)
+                    }
+                    if (gateway.supportsSyp) {
+                        Text("SYP ل.س", color = RaqEmerald, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PersonalizeAndLaunchSlide(
+    selectedCurrency: String,
+    onSelectCurrency: (String) -> Unit,
+    notificationsGranted: Boolean,
+    onRequestNotifications: () -> Unit,
+    activeGateways: List<GatewayModel>
+) {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = RaqGold.copy(alpha = 0.15f),
+            border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.45f))
+        ) {
+            Text(
+                text = "إعداد سريع لمرة واحدة فقط 🚀",
+                color = RaqGoldBright,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = "اختر عملة العرض المفضلة لديك",
+            style = MaterialTheme.typography.headlineMedium,
+            color = RaqTextPrimary,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Text(
+            text = "يمكنك التبديل بين الدولار والليرة السورية في أي لحظة من الشريط العلوي.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = RaqTextSecondary,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            CurrencyOptionCard(
+                title = "الدولار الأمريكي",
+                symbol = "USD $",
+                selected = selectedCurrency == "USD",
+                onClick = { onSelectCurrency("USD") },
+                modifier = Modifier.weight(1f)
+            )
+            CurrencyOptionCard(
+                title = "الليرة السورية",
+                symbol = "SYP ل.س",
+                selected = selectedCurrency == "SYP",
+                onClick = { onSelectCurrency("SYP") },
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { onRequestNotifications() },
+                shape = RoundedCornerShape(16.dp),
+                color = RaqCardSurface,
+                border = BorderStroke(
+                    1.dp,
+                    if (notificationsGranted) RaqEmerald else RaqCyan.copy(alpha = 0.45f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = if (notificationsGranted) Icons.Filled.NotificationsActive else Icons.Filled.Notifications,
+                            contentDescription = null,
+                            tint = if (notificationsGranted) RaqEmerald else RaqCyan
+                        )
+                        Column {
+                            Text(
+                                text = if (notificationsGranted) "تم تفعيل إشعارات الطلبات ✅" else "تفعيل إشعارات الطلبات والأكواد",
+                                color = RaqTextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                            Text(
+                                text = "تنبيه فوري عند تسليم الكود أو تأكيد شحن الرصيد",
+                                color = RaqTextSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                    if (!notificationsGranted) {
+                        Text("تفعيل", color = RaqCyan, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        if (activeGateways.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(14.dp))
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = RaqCardSurface.copy(alpha = 0.85f),
+                border = BorderStroke(1.dp, RaqBorderSubtle),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "بوابات الدفع المتصلة حالياً (${activeGateways.size}):",
+                        color = RaqTextSecondary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        activeGateways.take(5).forEach { gw ->
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = RaqDeepNavy,
+                                border = BorderStroke(1.dp, RaqBorderSubtle)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(RoundedCornerShape(5.dp))
+                                            .background(Color.White)
+                                            .padding(2.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (gw.logoUrl.isNotBlank()) {
+                                            AsyncImage(
+                                                model = ImageRequest.Builder(context)
+                                                    .data(gw.logoUrl)
+                                                    .crossfade(true)
+                                                    .build(),
+                                                contentDescription = gw.name,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.fillMaxSize()
+                                            )
+                                        } else {
+                                            Icon(
+                                                Icons.Filled.Payments,
+                                                contentDescription = null,
+                                                tint = RaqObsidian,
+                                                modifier = Modifier.size(12.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = gw.name.substringBefore("(").trim(),
+                                        color = RaqTextPrimary,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingFeatureRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    accent: Color
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = RaqCardSurface,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.25f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accent.copy(alpha = 0.14f))
+                    .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(imageVector = icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(text = title, color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                Text(text = subtitle, color = RaqTextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
             }
         }
     }
@@ -444,26 +920,35 @@ private fun CurrencyOptionCard(
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
+            .bounceClick(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        color = if (selected) Color(0xFF261E0B) else RaqCardSurface,
-        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) RaqGold else RaqBorderSubtle)
+        color = if (selected) RaqGold.copy(alpha = 0.16f) else RaqCardSurface,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) RaqGoldBright else RaqBorderSubtle)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = symbol,
-                color = if (selected) RaqGoldBright else RaqTextPrimary,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 17.sp
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                if (selected) {
+                    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = RaqGoldBright, modifier = Modifier.size(16.dp))
+                }
+                Text(
+                    text = symbol,
+                    color = if (selected) RaqGoldBright else RaqTextPrimary,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 17.sp
+                )
+            }
             Text(
                 text = title,
                 color = RaqTextSecondary,
-                fontSize = 12.sp
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
             )
         }
     }

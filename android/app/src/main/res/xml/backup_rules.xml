@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="sharedpref" path="raqamiyat_secure_vault_v4.xml" />
+    <exclude domain="sharedpref" path="raqamiyat_fallback_prefs_v4.xml" />
+    <exclude domain="sharedpref" path="raqamiyat_app_prefs.xml" />
+</full-backup-content>

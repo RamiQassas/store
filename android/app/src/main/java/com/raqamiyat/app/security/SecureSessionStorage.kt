@@ -11,13 +11,16 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * AES256-GCM Encrypted Session, Onboarding, Favorites, Cart & Offline Cache Manager.
- * Never stores payment secrets; stores session auth token encrypted via Android Keystore.
+ * AES256-GCM Encrypted Session, One-Time Onboarding, Favorites, Cart & Offline Cache Manager.
+ * Dual-persists non-sensitive one-time flags (like onboarding completion) in plain preferences
+ * as well so Keystore resets or Android cloud backup restores never cause onboarding loops.
  */
 class SecureSessionStorage(context: Context) {
 
     private val appContext = context.applicationContext
     private val legacyStore = RaqamiyatLocalStore(appContext)
+    private val plainPrefs: SharedPreferences =
+        appContext.getSharedPreferences("raqamiyat_app_prefs", Context.MODE_PRIVATE)
 
     private val securePrefs: SharedPreferences by lazy {
         try {
@@ -31,22 +34,52 @@ class SecureSessionStorage(context: Context) {
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             appContext.getSharedPreferences("raqamiyat_fallback_prefs_v4", Context.MODE_PRIVATE)
         }
     }
 
-    fun hasCompletedOnboarding(): Boolean =
-        securePrefs.getBoolean(KEY_ONBOARDING_DONE, false)
+    /**
+     * Returns true if onboarding was ever completed OR if the user already has a valid auth token.
+     * Checked across both plainPrefs and securePrefs so it strictly shows ONLY ONCE per install.
+     */
+    fun hasCompletedOnboarding(): Boolean {
+        if (plainPrefs.getBoolean(KEY_ONBOARDING_DONE, false)) return true
+        val encDone = try {
+            securePrefs.getBoolean(KEY_ONBOARDING_DONE, false)
+        } catch (_: Throwable) {
+            false
+        }
+        if (encDone) {
+            plainPrefs.edit().putBoolean(KEY_ONBOARDING_DONE, true).apply()
+            return true
+        }
+        if (getAuthToken().isNotBlank()) {
+            setOnboardingCompleted(true)
+            return true
+        }
+        return false
+    }
 
     fun setOnboardingCompleted(done: Boolean = true) {
-        securePrefs.edit().putBoolean(KEY_ONBOARDING_DONE, done).apply()
+        try {
+            plainPrefs.edit().putBoolean(KEY_ONBOARDING_DONE, done).commit()
+        } catch (_: Throwable) {
+            plainPrefs.edit().putBoolean(KEY_ONBOARDING_DONE, done).apply()
+        }
+        try {
+            securePrefs.edit().putBoolean(KEY_ONBOARDING_DONE, done).apply()
+        } catch (_: Throwable) {
+        }
     }
 
     fun getAuthToken(): String {
-        val enc = securePrefs.getString(KEY_AUTH_TOKEN, "")?.trim().orEmpty()
+        val enc = try {
+            securePrefs.getString(KEY_AUTH_TOKEN, "")?.trim().orEmpty()
+        } catch (_: Throwable) {
+            ""
+        }
         if (enc.isNotEmpty()) return enc
-        // Seamless one-time migration from v3 local store if user upgrades APK
         val legacy = legacyStore.appAuthToken?.trim().orEmpty()
         if (legacy.isNotEmpty()) {
             saveAuthToken(legacy)
@@ -56,65 +89,140 @@ class SecureSessionStorage(context: Context) {
 
     fun saveAuthToken(token: String) {
         val clean = token.trim()
-        securePrefs.edit().putString(KEY_AUTH_TOKEN, clean).apply()
-        // Keep background JobService notification poller synchronized
+        try {
+            securePrefs.edit().putString(KEY_AUTH_TOKEN, clean).apply()
+        } catch (_: Throwable) {
+        }
         legacyStore.saveAppAuthToken(clean)
     }
 
     fun clearSession() {
-        securePrefs.edit()
-            .remove(KEY_AUTH_TOKEN)
-            .remove(KEY_CACHED_NAME)
-            .remove(KEY_CACHED_EMAIL)
-            .putFloat(KEY_CACHED_BAL_USD, 0f)
-            .apply()
+        try {
+            securePrefs.edit()
+                .remove(KEY_AUTH_TOKEN)
+                .remove(KEY_CACHED_NAME)
+                .remove(KEY_CACHED_EMAIL)
+                .remove(KEY_PENDING_GOOGLE_TID)
+                .putFloat(KEY_CACHED_BAL_USD, 0f)
+                .apply()
+        } catch (_: Throwable) {
+        }
+        plainPrefs.edit().remove(KEY_PENDING_GOOGLE_TID).apply()
         legacyStore.saveAppAuthToken("")
     }
 
+    fun savePendingGoogleTid(tid: String) {
+        val clean = tid.trim()
+        plainPrefs.edit().putString(KEY_PENDING_GOOGLE_TID, clean).apply()
+        try {
+            securePrefs.edit().putString(KEY_PENDING_GOOGLE_TID, clean).apply()
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun getPendingGoogleTid(): String {
+        val p = plainPrefs.getString(KEY_PENDING_GOOGLE_TID, "")?.trim().orEmpty()
+        if (p.isNotEmpty()) return p
+        return try {
+            securePrefs.getString(KEY_PENDING_GOOGLE_TID, "")?.trim().orEmpty()
+        } catch (_: Throwable) {
+            ""
+        }
+    }
+
+    fun clearPendingGoogleTid() {
+        plainPrefs.edit().remove(KEY_PENDING_GOOGLE_TID).apply()
+        try {
+            securePrefs.edit().remove(KEY_PENDING_GOOGLE_TID).apply()
+        } catch (_: Throwable) {
+        }
+    }
+
     fun getPreferredCurrency(): String {
-        val cur = securePrefs.getString(KEY_CURRENCY, null) ?: legacyStore.preferredCurrency
+        val cur = try {
+            securePrefs.getString(KEY_CURRENCY, null)
+        } catch (_: Throwable) {
+            null
+        } ?: legacyStore.preferredCurrency
         return if (cur.equals("SYP", ignoreCase = true)) "SYP" else "USD"
     }
 
     fun setPreferredCurrency(currency: String) {
         val clean = if (currency.equals("SYP", ignoreCase = true)) "SYP" else "USD"
-        securePrefs.edit().putString(KEY_CURRENCY, clean).apply()
+        try {
+            securePrefs.edit().putString(KEY_CURRENCY, clean).apply()
+        } catch (_: Throwable) {
+        }
         legacyStore.preferredCurrency = clean
     }
 
     fun getSypRate(): Double {
-        val r = securePrefs.getFloat(KEY_SYP_RATE, 15000f).toDouble()
+        val r = try {
+            securePrefs.getFloat(KEY_SYP_RATE, 15000f).toDouble()
+        } catch (_: Throwable) {
+            legacyStore.sypRate
+        }
         return if (r > 10.0) r else 15000.0
     }
 
     fun setSypRate(rate: Double) {
         if (rate > 10.0) {
-            securePrefs.edit().putFloat(KEY_SYP_RATE, rate.toFloat()).apply()
+            try {
+                securePrefs.edit().putFloat(KEY_SYP_RATE, rate.toFloat()).apply()
+            } catch (_: Throwable) {
+            }
             legacyStore.sypRate = rate
         }
     }
 
     fun saveQuickUserSnapshot(name: String, email: String, balanceUsd: Double) {
-        securePrefs.edit()
-            .putString(KEY_CACHED_NAME, name)
-            .putString(KEY_CACHED_EMAIL, email)
-            .putFloat(KEY_CACHED_BAL_USD, balanceUsd.toFloat())
-            .apply()
+        try {
+            securePrefs.edit()
+                .putString(KEY_CACHED_NAME, name)
+                .putString(KEY_CACHED_EMAIL, email)
+                .putFloat(KEY_CACHED_BAL_USD, balanceUsd.toFloat())
+                .apply()
+        } catch (_: Throwable) {
+        }
     }
 
-    fun getCachedUserName(): String = securePrefs.getString(KEY_CACHED_NAME, "").orEmpty()
-    fun getCachedUserEmail(): String = securePrefs.getString(KEY_CACHED_EMAIL, "").orEmpty()
-    fun getCachedBalanceUsd(): Double = securePrefs.getFloat(KEY_CACHED_BAL_USD, 0f).toDouble()
+    fun getCachedUserName(): String = try {
+        securePrefs.getString(KEY_CACHED_NAME, "").orEmpty()
+    } catch (_: Throwable) {
+        ""
+    }
 
-    fun getFavoriteIds(): Set<String> =
+    fun getCachedUserEmail(): String = try {
+        securePrefs.getString(KEY_CACHED_EMAIL, "").orEmpty()
+    } catch (_: Throwable) {
+        ""
+    }
+
+    fun getCachedBalanceUsd(): Double = try {
+        securePrefs.getFloat(KEY_CACHED_BAL_USD, 0f).toDouble()
+    } catch (_: Throwable) {
+        0.0
+    }
+
+    fun getFavoriteIds(): Set<String> = try {
         securePrefs.getStringSet(KEY_FAVORITES, emptySet())?.toSet() ?: emptySet()
+    } catch (_: Throwable) {
+        emptySet()
+    }
 
     fun saveFavoriteIds(ids: Set<String>) {
-        securePrefs.edit().putStringSet(KEY_FAVORITES, HashSet(ids)).apply()
+        try {
+            securePrefs.edit().putStringSet(KEY_FAVORITES, HashSet(ids)).apply()
+        } catch (_: Throwable) {
+        }
     }
 
     fun getCartEntries(): List<CartEntry> {
-        val raw = securePrefs.getString(KEY_CART_JSON, "[]") ?: "[]"
+        val raw = try {
+            securePrefs.getString(KEY_CART_JSON, "[]") ?: "[]"
+        } catch (_: Throwable) {
+            "[]"
+        }
         return try {
             val arr = JSONArray(raw)
             buildList {
@@ -134,7 +242,7 @@ class SecureSessionStorage(context: Context) {
                     )
                 }
             }
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             emptyList()
         }
     }
@@ -157,14 +265,14 @@ class SecureSessionStorage(context: Context) {
                 )
             }
             securePrefs.edit().putString(KEY_CART_JSON, arr.toString()).apply()
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
         }
     }
 
     fun saveCacheJson(filename: String, content: String) {
         try {
             File(appContext.filesDir, filename).writeText(content, Charsets.UTF_8)
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
         }
     }
 
@@ -172,7 +280,7 @@ class SecureSessionStorage(context: Context) {
         return try {
             val f = File(appContext.filesDir, filename)
             if (f.exists()) f.readText(Charsets.UTF_8) else ""
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             ""
         }
     }
@@ -180,6 +288,7 @@ class SecureSessionStorage(context: Context) {
     companion object {
         private const val KEY_ONBOARDING_DONE = "onboarding_completed_v4"
         private const val KEY_AUTH_TOKEN = "app_auth_token_enc"
+        private const val KEY_PENDING_GOOGLE_TID = "pending_google_sso_tid"
         private const val KEY_CURRENCY = "preferred_currency"
         private const val KEY_SYP_RATE = "syp_exchange_rate"
         private const val KEY_FAVORITES = "favorite_product_ids"

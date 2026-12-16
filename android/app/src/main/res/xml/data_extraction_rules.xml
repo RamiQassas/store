@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="raqamiyat_secure_vault_v4.xml" />
+        <exclude domain="sharedpref" path="raqamiyat_fallback_prefs_v4.xml" />
+        <exclude domain="sharedpref" path="raqamiyat_app_prefs.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="raqamiyat_secure_vault_v4.xml" />
+        <exclude domain="sharedpref" path="raqamiyat_fallback_prefs_v4.xml" />
+    </device-transfer>
+</data-extraction-rules>

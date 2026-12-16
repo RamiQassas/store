@@ -59,6 +59,7 @@ public class AppNotificationSync {
     private static final String CHANNEL_ID = "raqamiyat_notifications";
 
     private static ScheduledExecutorService bgPoller;
+    private static final java.util.concurrent.ExecutorService SYNC_EXECUTOR = Executors.newSingleThreadExecutor();
 
     private final Context context;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -110,9 +111,10 @@ public class AppNotificationSync {
     }
 
     public void syncNow(NotificationsCallback callback) {
-        Executors.newSingleThreadExecutor().execute(() -> {
+        SYNC_EXECUTOR.execute(() -> {
+            HttpURLConnection conn = null;
             try {
-                HttpURLConnection conn = (HttpURLConnection) new URL(NOTIF_API).openConnection();
+                conn = (HttpURLConnection) new URL(NOTIF_API).openConnection();
                 conn.setConnectTimeout(6000);
                 conn.setReadTimeout(7000);
                 conn.setRequestProperty("User-Agent", "RaqamiyatAndroid/3.2 NotifSync");
@@ -183,6 +185,13 @@ public class AppNotificationSync {
                     }
                 }
             } catch (Exception ignored) {
+            } finally {
+                if (conn != null) {
+                    try {
+                        conn.disconnect();
+                    } catch (Exception ignored) {
+                    }
+                }
             }
         });
     }
