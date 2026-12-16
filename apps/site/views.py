@@ -10758,9 +10758,8 @@ def download_android_apk(request):
                 "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-v1.0.0.apk"
             )
             fallback_urls = [
-                primary_url,
                 "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-Release.apk",
-                "https://github.com/RamiQassas/store/releases/download/v2.0.0-apk/Raqamiyat-Release.apk",
+                primary_url,
             ]
             for upstream_url in fallback_urls:
                 resp = http_requests.get(upstream_url, stream=True, timeout=30)
@@ -10783,7 +10782,7 @@ def download_android_apk(request):
                 open(found_path, "rb"),
                 content_type="application/vnd.android.package-archive",
                 as_attachment=True,
-                filename="Raqamiyat-1.0.2.apk"
+                filename="Raqamiyat-1.0.0.apk"
             )
             response["Content-Length"] = os.path.getsize(found_path)
             response["Cache-Control"] = "no-store"

@@ -560,16 +560,18 @@ fun RaqamiyatProductCard(
 fun StatusChipBadge(text: String, accent: Color) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(RaqObsidian.copy(alpha = 0.84f))
-            .border(1.dp, accent.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .clip(RoundedCornerShape(50))
+            .background(accent.copy(alpha = 0.14f))
+            .padding(horizontal = 9.dp, vertical = 4.dp)
     ) {
         Text(
             text = text,
             color = accent,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -662,7 +664,10 @@ fun GatewaySelectorCard(
                         text = gateway.name,
                         color = if (gateway.isBlocked) RaqTextSecondary else RaqTextPrimary,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
+                        fontSize = 14.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (gateway.isMaintenanceMode) {
                         StatusChipBadge("قيد الصيانة", RaqCoralRed)

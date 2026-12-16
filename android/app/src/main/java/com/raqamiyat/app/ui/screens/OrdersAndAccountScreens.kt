@@ -640,7 +640,9 @@ fun AccountHubScreen(
                                     Text(prof.fullName.ifBlank { prof.username }, style = MaterialTheme.typography.titleLarge, color = RaqTextPrimary)
                                     Text(prof.email, color = RaqTextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Row(
-                                        modifier = Modifier.padding(top = 6.dp),
+                                        modifier = Modifier
+                                            .padding(top = 6.dp)
+                                            .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         StatusChipBadge("UID: ${prof.uid}", RaqCyan)
@@ -795,7 +797,10 @@ fun AccountHubScreen(
                                         text = mode.labelAr,
                                         color = if (active) RaqGoldBright else RaqTextSecondary,
                                         fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
                                     )

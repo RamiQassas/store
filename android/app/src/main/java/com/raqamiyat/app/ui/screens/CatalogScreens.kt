@@ -112,26 +112,136 @@ fun HomeScreen(
                     .clip(RoundedCornerShape(50))
                     .bounceClick { viewModel.openSearchWithFilter("all") },
                 shape = RoundedCornerShape(50),
-                color = RaqCardSurface,
-                border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.08f))
+                color = RaqCardSurface
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 13.dp),
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(Icons.Filled.Search, contentDescription = null, tint = RaqGold, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Filled.Search, contentDescription = null, tint = RaqTextMuted, modifier = Modifier.size(20.dp))
                     Text(
-                        text = "ابحث عن هاتف، سماعة، إكسسوار أو منتج...",
+                        text = "ابحث عن هاتف، لابتوب، سماعة أو إكسسوار...",
                         color = RaqTextSecondary,
-                        fontSize = 13.sp,
+                        fontSize = 13.5.sp,
                         modifier = Modifier.weight(1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Icon(Icons.Filled.Tune, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(19.dp))
+                    Icon(Icons.Filled.Tune, contentDescription = null, tint = RaqGold, modifier = Modifier.size(19.dp))
+                }
+            }
+        }
+
+        // Apple-Style Horizontal Control Pills (Wallet / Currency / Theme / Live Support) — Zero Overflow
+        item {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item {
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .bounceClick { viewModel.openWalletScreen(true) },
+                        shape = RoundedCornerShape(50),
+                        color = RaqCardSurface
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = RaqGoldBright, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = if (uiState.isAuthenticated) {
+                                    CurrencyFormatter.formatPrimary(uiState.walletState.balanceUsd, uiState.preferredCurrency, uiState.sypRate)
+                                } else {
+                                    "المحفظة"
+                                },
+                                color = RaqTextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+                item {
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .bounceClick { viewModel.openSupportChat() },
+                        shape = RoundedCornerShape(50),
+                        color = RaqEmerald.copy(alpha = 0.14f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            PulsingLiveDot(color = RaqEmerald, size = 5.dp)
+                            Text("دردشة الدعم المباشر", color = RaqEmerald, fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1, softWrap = false)
+                        }
+                    }
+                }
+                item {
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .bounceClick { viewModel.toggleCurrency() },
+                        shape = RoundedCornerShape(50),
+                        color = RaqCardSurface
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Filled.CurrencyExchange, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(15.dp))
+                            Text(
+                                text = if (uiState.preferredCurrency == "SYP") "ل.س SYP" else "USD $",
+                                color = RaqTextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+                item {
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .bounceClick { viewModel.cycleThemeMode() },
+                        shape = RoundedCornerShape(50),
+                        color = RaqCardSurface
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val tIcon = when (uiState.themeMode) {
+                                "light" -> Icons.Filled.LightMode
+                                "gold" -> Icons.Filled.AutoAwesome
+                                else -> Icons.Filled.DarkMode
+                            }
+                            Icon(tIcon, contentDescription = null, tint = RaqGoldBright, modifier = Modifier.size(15.dp))
+                            Text(
+                                text = AppThemeMode.fromKey(uiState.themeMode).labelAr,
+                                color = RaqTextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -229,34 +339,46 @@ fun HomeScreen(
                 }
             }
 
-            // Apple-style Trust & Conversion Value Strip
+            // Apple-style Trust & Conversion Value Strip (horizontally scrollable, zero clipping)
             item {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    shape = RoundedCornerShape(22.dp),
-                    color = RaqCardSurface,
-                    border = BorderStroke(1.dp, RaqBorderSubtle.copy(alpha = 0.7f))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 11.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Icon(Icons.Filled.Verified, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(16.dp))
-                            Text("أجهزة أصلية 100%", color = RaqTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    item {
+                        Surface(shape = RoundedCornerShape(50), color = RaqCardSurface) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(Icons.Filled.Verified, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(15.dp))
+                                Text("أجهزة أصلية 100%", color = RaqTextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Icon(Icons.Filled.LocalShipping, contentDescription = null, tint = RaqGoldBright, modifier = Modifier.size(16.dp))
-                            Text("توصيل سريع", color = RaqTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    item {
+                        Surface(shape = RoundedCornerShape(50), color = RaqCardSurface) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(Icons.Filled.LocalShipping, contentDescription = null, tint = RaqGoldBright, modifier = Modifier.size(15.dp))
+                                Text("توصيل سريع", color = RaqTextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            }
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Icon(Icons.Filled.Shield, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(16.dp))
-                            Text("ضمان معتمد", color = RaqTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    item {
+                        Surface(shape = RoundedCornerShape(50), color = RaqCardSurface) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(Icons.Filled.Shield, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(15.dp))
+                                Text("ضمان رسمي معتمد", color = RaqTextPrimary, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                            }
                         }
                     }
                 }

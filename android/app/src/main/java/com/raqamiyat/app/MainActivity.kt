@@ -522,121 +522,52 @@ private fun RaqamiyatTopAppBar(
     viewModel: RaqamiyatViewModel
 ) {
     Surface(
-        color = RaqObsidian.copy(alpha = 0.96f)
+        color = RaqObsidian
     ) {
-        Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            // Ample room so "رقميات" ALWAYS renders on a single clean line
+            RaqamiyatBrandLogo(compact = true)
+
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                RaqamiyatBrandLogo(compact = true)
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                // Direct Live Support Chat Button
+                Surface(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .bounceClick { viewModel.openSupportChat() },
+                    shape = CircleShape,
+                    color = RaqCardSurface
                 ) {
-                    // Live Wallet Balance + Currency Switch Pill
-                    Surface(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .bounceClick {
-                                if (uiState.isAuthenticated) viewModel.openWalletScreen(true)
-                                else viewModel.toggleCurrency()
-                            },
-                        shape = RoundedCornerShape(50),
-                        color = RaqCardSurface,
-                        border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.55f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            if (uiState.isAuthenticated) {
-                                PulsingLiveDot(color = RaqEmerald, size = 5.dp)
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Filled.AccountBalanceWallet,
-                                    contentDescription = null,
-                                    tint = RaqGold,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                            if (uiState.isAuthenticated) {
-                                AnimatedBalanceText(
-                                    amountUsd = uiState.walletState.balanceUsd,
-                                    preferredCurrency = uiState.preferredCurrency,
-                                    sypRate = uiState.sypRate,
-                                    color = RaqGoldBright,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            } else {
-                                Text(
-                                    text = if (uiState.preferredCurrency == "SYP") "ل.س SYP" else "USD $",
-                                    color = RaqGoldBright,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 12.sp
-                                )
-                            }
-                        }
-                    }
-
-                    // Admin Control Panel Quick Button (visible only to admin/staff accounts)
-                    if (uiState.isAuthenticated && uiState.userProfile.isAdmin) {
-                        IconButton(
-                            onClick = { viewModel.openAdminControlPanel() },
-                            modifier = Modifier.size(36.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.AdminPanelSettings,
-                                contentDescription = "لوحة تحكم الإدارة",
-                                tint = RaqGoldBright,
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
-                    }
-
-                    // Theme Quick Switch Icon (Dark / Light / Gold)
-                    IconButton(
-                        onClick = { viewModel.cycleThemeMode() },
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        val themeIcon = when (uiState.themeMode) {
-                            "light" -> Icons.Filled.LightMode
-                            "gold" -> Icons.Filled.AutoAwesome
-                            else -> Icons.Filled.DarkMode
-                        }
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = themeIcon,
-                            contentDescription = "تغيير الثيم",
-                            tint = RaqGoldBright,
+                            imageVector = Icons.Filled.ChatBubbleOutline,
+                            contentDescription = "الدردشة المباشرة",
+                            tint = RaqEmerald,
                             modifier = Modifier.size(19.dp)
                         )
                     }
+                }
 
-                    // Currency Quick Switch Icon
-                    IconButton(
-                        onClick = { viewModel.toggleCurrency() },
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.CurrencyExchange,
-                            contentDescription = "تبديل العملة",
-                            tint = RaqCyan,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-
-                    // Notifications Bell
-                    IconButton(
-                        onClick = { viewModel.setNotificationsScreen(true) },
-                        modifier = Modifier.size(36.dp)
-                    ) {
+                // Notifications Pill
+                Surface(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .bounceClick { viewModel.setNotificationsScreen(true) },
+                    shape = CircleShape,
+                    color = RaqCardSurface
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
                         BadgedBox(
                             badge = {
                                 if (uiState.notifications.isNotEmpty()) {
@@ -648,50 +579,41 @@ private fun RaqamiyatTopAppBar(
                                 imageVector = Icons.Filled.Notifications,
                                 contentDescription = "الإشعارات",
                                 tint = RaqTextPrimary,
-                                modifier = Modifier.size(21.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
+                }
 
-                    // Shopping Cart with Dynamic Item Count Badge
-                    IconButton(
-                        onClick = { viewModel.openCartScreen(true) },
-                        modifier = Modifier.size(36.dp)
-                    ) {
+                // Shopping Cart Pill
+                Surface(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .bounceClick { viewModel.openCartScreen(true) },
+                    shape = CircleShape,
+                    color = RaqCardSurface
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
                         BadgedBox(
                             badge = {
                                 if (uiState.totalCartCount > 0) {
-                                    Badge(containerColor = RaqGold, contentColor = RaqObsidian) {
-                                        Text(uiState.totalCartCount.toString(), fontWeight = FontWeight.ExtraBold)
+                                    Badge(containerColor = RaqGold, contentColor = Color.White) {
+                                        Text(uiState.totalCartCount.toString(), fontWeight = FontWeight.Bold, fontSize = 10.sp)
                                     }
                                 }
                             }
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.ShoppingCart,
+                                imageVector = Icons.Filled.ShoppingBag,
                                 contentDescription = "السلة",
                                 tint = RaqGoldBright,
-                                modifier = Modifier.size(21.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
                     }
                 }
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                Color.Transparent,
-                                RaqGold.copy(alpha = 0.45f),
-                                RaqCyan.copy(alpha = 0.35f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-            )
         }
     }
 }
