@@ -1221,7 +1221,7 @@ fun SyrianDeliveryLocationCard(
         label = "aleppoPulse"
     )
 
-    @SuppressLint("MissingPermission")
+    @Suppress("MissingPermission")
     fun captureDeviceGps() {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
         if (lm == null) {

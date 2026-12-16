@@ -55,7 +55,6 @@ fun CartScreen(
     }
     val shippingFeeUsd = if (selectedGovObj != null && !selectedGovObj.isFree) selectedGovObj.feeUsd else 0.0
     val finalCartTotalUsd = uiState.cartNetTotalUsd + shippingFeeUsd
-    var gatewayCurrency by remember { mutableStateOf(uiState.preferredCurrency) }
 
     val apiGateways = remember(uiState.walletState.gateways, uiState.homeFeed?.gateways) {
         val list = uiState.walletState.gateways.ifEmpty { uiState.homeFeed?.gateways.orEmpty() }
