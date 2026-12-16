@@ -57,10 +57,13 @@ fun OnboardingScreen(
     onGoogleQuickSignIn: (selectedCurrency: String) -> Unit
 ) {
     val activeGateways = remember(liveGateways) {
-        liveGateways.filter { !it.isBlocked }
+        liveGateways.sortedBy { if (it.isBlocked) 1 else 0 }
     }
     val dynamicGatewaysText = remember(activeGateways) {
-        if (activeGateways.isNotEmpty()) {
+        val working = activeGateways.filter { !it.isBlocked }
+        if (working.isNotEmpty()) {
+            working.joinToString(" • ") { it.name }
+        } else if (activeGateways.isNotEmpty()) {
             activeGateways.joinToString(" • ") { it.name }
         } else {
             "بوابات الدفع الإلكتروني المباشرة والمحفظة الفورية"
@@ -369,7 +372,7 @@ private fun WelcomeHeroSlide(orbScale: Float) {
             ) {
                 PulsingLiveDot(color = RaqEmerald, size = 6.dp)
                 Text(
-                    text = "المنصة الرسمية للتقنية والمنتجات الرقمية",
+                    text = "متجر الإلكترونيات والأجهزة التقنية الأصلي",
                     color = RaqGoldBright,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp
@@ -380,7 +383,7 @@ private fun WelcomeHeroSlide(orbScale: Float) {
         Spacer(modifier = Modifier.height(14.dp))
 
         Text(
-            text = "تجربة تسوق تقنية ورقمية بمعايير عالمية",
+            text = "تجربة تسوق تقنية بمعايير عالمية",
             style = MaterialTheme.typography.headlineMedium,
             color = RaqTextPrimary,
             textAlign = TextAlign.Center
@@ -389,7 +392,7 @@ private fun WelcomeHeroSlide(orbScale: Float) {
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "اكتشف أحدث الأجهزة الأصلية والبطاقات والخدمات الرقمية بتسليم فوري، أسعار شفافة بالدولار والليرة، وخزنة طلبات مشفرة.",
+            text = "اكتشف أحدث الهواتف الذكية واللابتوبات والأجهزة التقنية الأصلية مع شحن سريع وضمان حقيقي وأسعار شفافة بالدولار والليرة.",
             style = MaterialTheme.typography.bodyLarge,
             color = RaqTextSecondary,
             textAlign = TextAlign.Center,
@@ -403,9 +406,9 @@ private fun WelcomeHeroSlide(orbScale: Float) {
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             OnboardingFeatureRow(
-                icon = Icons.Filled.Bolt,
-                title = "تسليم فوري للأكواد ومتابعة لحظية للطلبات",
-                subtitle = "احصل على مشترياتك الرقمية خلال ثوانٍ داخل خزنة طلباتك مع نسخ سريع",
+                icon = Icons.Filled.Devices,
+                title = "هواتف ولابتوبات وأجهزة تقنية أصلية 100%",
+                subtitle = "تشكيلة مختارة من أحدث الأجهزة والإكسسوارات مع ضمان معتمد ومتابعة لحظية للطلب",
                 accent = RaqGoldBright
             )
             OnboardingFeatureRow(
@@ -630,18 +633,28 @@ private fun OnboardingGatewayBadgeCard(
                         }
                     }
 
+                    val statusLabel = when {
+                        gateway.isMaintenanceMode -> "صيانة"
+                        gateway.isComingSoon -> "قريباً"
+                        else -> "متاح"
+                    }
+                    val statusColor = when {
+                        gateway.isMaintenanceMode -> RaqCoralRed
+                        gateway.isComingSoon -> RaqGold
+                        else -> accent
+                    }
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = accent.copy(alpha = 0.14f),
-                        border = BorderStroke(0.8.dp, accent.copy(alpha = 0.4f))
+                        color = statusColor.copy(alpha = 0.14f),
+                        border = BorderStroke(0.8.dp, statusColor.copy(alpha = 0.4f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            PulsingLiveDot(color = accent, size = 4.5.dp)
-                            Text("متاح", color = accent, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                            PulsingLiveDot(color = statusColor, size = 4.5.dp)
+                            Text(statusLabel, color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }

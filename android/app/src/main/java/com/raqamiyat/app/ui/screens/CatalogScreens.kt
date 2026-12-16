@@ -268,9 +268,10 @@ fun HomeScreen(
                 }
             }
 
-            // Live Payment Gateways Strip
+            // Live Payment Gateways Strip (exact server status)
             val liveGateways = uiState.walletState.gateways.ifEmpty { feed.gateways }
-                .filter { (it.type == "api_gateway" || it.type == "gateway") && !it.isBlocked }
+                .filter { it.type == "api_gateway" || it.type == "gateway" }
+                .sortedBy { if (it.isBlocked) 1 else 0 }
             if (liveGateways.isNotEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -673,9 +674,19 @@ private fun HomeLiveGatewayPill(
                     fontSize = 12.sp,
                     maxLines = 1
                 )
+                val statusTxt = when {
+                    gateway.isMaintenanceMode -> "قيد الصيانة"
+                    gateway.isComingSoon -> "قريباً"
+                    else -> "متاح الآن"
+                }
+                val statusCol = when {
+                    gateway.isMaintenanceMode -> RaqCoralRed
+                    gateway.isComingSoon -> RaqGold
+                    else -> accent
+                }
                 Text(
-                    text = "متاح الآن",
-                    color = accent,
+                    text = statusTxt,
+                    color = statusCol,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 10.sp
                 )
@@ -1104,7 +1115,6 @@ fun SearchAndFilterScreen(
         val filters = listOf(
             "all" to "الكل",
             "in_stock" to "المتوفر فقط",
-            "digital" to "تسليم فوري ⚡",
             "offers" to "العروض 🔥",
             "favorites" to "المفضلة ❤️ (${uiState.favoriteIds.size})"
         )
@@ -1319,7 +1329,7 @@ fun ProductDetailScreen(
                         ) {
                             Icon(Icons.Filled.Bolt, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("تسليم فوري", color = RaqTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("شحن سريع ومضمون", color = RaqTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Surface(

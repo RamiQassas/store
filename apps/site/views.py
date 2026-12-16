@@ -8527,15 +8527,15 @@ def api_app_version_info(request):
     platform_url = (getattr(settings, "SITE_URL", "https://raqamiyatapp.com") or "https://raqamiyatapp.com").rstrip("/")
     return JsonResponse({
         "status": "ok",
-        "version_code": 102,
-        "version_name": "1.0.2",
+        "version_code": 103,
+        "version_name": "1.0.0",
         "live_sync": True,
         "commit": get_local_commit_sha(),
         "apk_url": "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-Release.apk",
         "aab_url": "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-Release.aab",
         "local_apk_url": f"{platform_url}/download/app/?direct=1",
         "force_update": False,
-        "release_notes": "إصدار رقميات الرسمي 1.0.2: واجهة ترحيب احترافية تظهر مرة واحدة مع مزامنة تلقائية لبوابات الدفع والشعارات (شام كاش، كاش موبايل، سيريتل كاش، بيميرا)، إصلاح إنشاء الحساب والتحقق عبر OTP واستعادة كلمة المرور وتسجيل الدخول عبر Google.",
+        "release_notes": "إصدار رقميات الرسمي 1.0.0: متجر الأجهزة والمنتجات التقنية مع مزامنة تلقائية دقيقة لبوابات الدفع والشعارات (شام كاش، كاش موبايل، سيريتل كاش، بيميرا)، إصلاح التسجيل ورمز التحقق OTP واستعادة كلمة المرور وتسجيل الدخول عبر Google.",
     })
 
 
@@ -8870,7 +8870,8 @@ def _build_app_gateways_payload(request, user=None):
 
         def _gw_sort_key(g):
             order_map = {"sham_cash": 0, "mtn_pay": 1, "syriatel_cash": 2, "paymera": 3, "baniyas_crypto": 4}
-            return (order_map.get(g.provider, 9), g.name or "")
+            blocked_rank = 1 if (g.is_coming_soon or g.is_maintenance_mode) else 0
+            return (order_map.get(g.provider, 9), blocked_rank, g.name or "")
 
         gw_list.sort(key=_gw_sort_key)
 
@@ -10650,7 +10651,7 @@ def api_offline_catalog(request):
             "is_featured": getattr(p, "is_featured", False),
             "is_sale": getattr(p, "is_sale", False),
             "is_out_of_stock": getattr(p, "is_out_of_stock", False),
-            "delivery_time_display": getattr(p, "delivery_time_display", "") or "تسليم فوري ⚡",
+            "delivery_time_display": getattr(p, "delivery_time_display", "") or "شحن وتوصيل سريع",
             "form_fields": schema_fields,
             "variants": variants_list
         })
@@ -10690,11 +10691,11 @@ def download_android_apk(request):
 
     direct = request.GET.get("direct") == "1" or request.headers.get("accept", "").startswith("application/vnd.android.package-archive")
     apk_dir = os.path.join(settings.MEDIA_ROOT, "apk")
-    local_apk_path = os.path.join(apk_dir, "Raqamiyat-1.0.2.apk")
+    local_apk_path = os.path.join(apk_dir, "Raqamiyat-1.0.0.apk")
 
     candidate_paths = [
         local_apk_path,
-        os.path.join(settings.BASE_DIR, "media", "apk", "Raqamiyat-1.0.2.apk"),
+        os.path.join(settings.BASE_DIR, "media", "apk", "Raqamiyat-1.0.0.apk"),
         os.path.join(settings.BASE_DIR, "release_apk", "Raqamiyat-Release.apk"),
         os.path.join(settings.BASE_DIR, "release_apk", "Raqamiyat-v1.0.0.apk"),
         os.path.join(settings.BASE_DIR, "android", "app", "build", "outputs", "apk", "release", "app-release.apk"),
@@ -10708,7 +10709,7 @@ def download_android_apk(request):
         try:
             fsize = os.path.getsize(found_path)
             fage = _time.time() - os.path.getmtime(found_path)
-            if fsize < 6000000 or fage > 120:
+            if fsize < 6000000 or fage > 60:
                 needs_refresh = True
         except Exception:
             needs_refresh = True

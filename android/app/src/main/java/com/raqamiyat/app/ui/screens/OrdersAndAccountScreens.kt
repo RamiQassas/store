@@ -80,8 +80,8 @@ fun OrdersListScreen(
             .background(RaqObsidian)
     ) {
         SectionHeaderRow(
-            title = "طلباتي وخزنة الأكواد",
-            subtitle = "اضغط على أي طلب لعرض الأكواد والتفاصيل الكاملة",
+            title = "طلباتي وفواتيري",
+            subtitle = "اضغط على أي طلب لعرض حالته وتفاصيل الشحن والضمان",
             actionLabel = "تحديث",
             onActionClick = { viewModel.refreshOrders() }
         )
@@ -124,7 +124,7 @@ fun OrdersListScreen(
             EmptyStateBox(
                 icon = Icons.Filled.ReceiptLong,
                 title = "لا توجد طلبات حتى الآن",
-                subtitle = "ابدأ بتصفح متجر رقميات وستظهر جميع طلباتك وأكوادك الفورية هنا.",
+                subtitle = "ابدأ بتصفح متجر رقميات للأجهزة التقنية وستظهر جميع طلباتك وفواتيرك هنا.",
                 actionText = "تصفح المتجر",
                 onAction = { viewModel.selectTab(BottomNavTab.HOME) }
             )
@@ -342,8 +342,8 @@ fun OrderDetailScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Filled.VpnKey, contentDescription = null, tint = RaqEmerald)
-                                Text("الأكواد الرقمية المسلمة (اضغط للنسخ)", color = RaqEmerald, fontWeight = FontWeight.ExtraBold)
+                                Icon(Icons.Filled.ReceiptLong, contentDescription = null, tint = RaqEmerald)
+                                Text("بيانات التسليم والضمان (اضغط للنسخ)", color = RaqEmerald, fontWeight = FontWeight.ExtraBold)
                             }
                             detail.fulfillment.forEach { (label, codeVal) ->
                                 Surface(
@@ -1044,12 +1044,20 @@ fun AuthFullScreen(
     var showResetNewPw by remember { mutableStateOf(false) }
     var showResetConfirmPw by remember { mutableStateOf(false) }
 
+    val scrollState = rememberScrollState()
+    val resetState = uiState.pendingPasswordResetState
+    val otpState = uiState.pendingOtpState
+
+    LaunchedEffect(resetState?.pendingUid, otpState?.pendingUid) {
+        scrollState.scrollTo(0)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(RaqObsidian)
             .imePadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -1061,7 +1069,7 @@ fun AuthFullScreen(
             RaqamiyatBrandLogo(compact = true)
             IconButton(
                 onClick = {
-                    focusManager.clearFocus()
+                    runCatching { focusManager.clearFocus() }
                     viewModel.closeAuthScreen()
                 }
             ) {
@@ -1069,9 +1077,9 @@ fun AuthFullScreen(
             }
         }
 
-        // 1. In-App Password Reset OTP + New Password Screen
-        val resetState = uiState.pendingPasswordResetState
-        if (resetState != null) {
+        // Clean mutually-exclusive branching (NO return@Column inside inline Column)
+        when {
+            resetState != null -> key("auth_reset_${resetState.pendingUid}") {
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = RaqCardSurface,
@@ -1225,12 +1233,9 @@ fun AuthFullScreen(
                     }
                 }
             }
-            return@Column
-        }
+            }
 
-        // 2. Email OTP Verification Screen (Registration & Unverified/2FA Login)
-        val otpState = uiState.pendingOtpState
-        if (otpState != null) {
+            otpState != null -> key("auth_otp_${otpState.pendingUid}") {
             val isLoginOtp = otpState.purpose.equals("login", ignoreCase = true)
             Surface(
                 shape = RoundedCornerShape(22.dp),
@@ -1346,9 +1351,10 @@ fun AuthFullScreen(
                     }
                 }
             }
-            return@Column
-        }
+            }
 
+            else -> key("auth_form_$mode") {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // 3. Clean Full-Width 2-Tab Mode Switcher (Login | Register)
         Surface(
             shape = RoundedCornerShape(16.dp),
@@ -1665,7 +1671,7 @@ fun AuthFullScreen(
                         )
                         Button(
                             onClick = {
-                                focusManager.clearFocus()
+                                runCatching { focusManager.clearFocus() }
                                 viewModel.requestPasswordReset(forgotEmail)
                             },
                             enabled = !uiState.isAuthBusy,
@@ -1680,6 +1686,9 @@ fun AuthFullScreen(
                         }
                     }
                 }
+            }
+        }
+            }
             }
         }
     }
@@ -1710,7 +1719,7 @@ fun NotificationsCenterScreen(
             EmptyStateBox(
                 icon = Icons.Filled.NotificationsNone,
                 title = "لا توجد إشعارات جديدة",
-                subtitle = "ستظهر هنا تنبيهات الطلبات والأكواد والعروض الترويجية فور وصولها."
+                subtitle = "ستظهر هنا تنبيهات الطلبات والشحن والعروض الترويجية فور وصولها."
             )
         } else {
             LazyColumn(
@@ -1758,7 +1767,7 @@ fun LegalDocumentScreen(
             "متجر رقميات الرسمي (Raqamiyat)\n\n" +
             "الموقع الإلكتروني الرسمي: ${legal.officialUrl}\n" +
             "البريد الإلكتروني للدعم الفني: ${legal.supportEmail}\n\n" +
-            "يعمل فريق دعم رقميات على مدار الساعة لمساعدتك في كافة الاستفسارات المتعلقة بالطلبات الرقمية وبوابات الدفع."
+            "يعمل فريق دعم رقميات على مدار الساعة لمساعدتك في كافة الاستفسارات المتعلقة بالأجهزة التقنية والطلبات وبوابات الدفع."
         )
     }
 

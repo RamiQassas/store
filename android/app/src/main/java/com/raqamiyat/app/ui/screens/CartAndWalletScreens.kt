@@ -80,7 +80,7 @@ fun CartScreen(
             EmptyStateBox(
                 icon = Icons.Filled.ShoppingCartCheckout,
                 title = "سلة المشتريات فارغة",
-                subtitle = "تصفح بطاقات الألعاب والخدمات الرقمية وأضفها للسلة لإتمام شرائك في ثوانٍ.",
+                subtitle = "تصفح أحدث الهواتف واللابتوبات والأجهزة التقنية وأضفها للسلة لإتمام شرائك بسهولة.",
                 actionText = "تصفح المنتجات الآن",
                 onAction = { viewModel.openCartScreen(false) }
             )

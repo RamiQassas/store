@@ -152,7 +152,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="4dp"
-                        android:text="تسليم فوري"
+                        android:text="شحن سريع"
                         android:textColor="#6EE7B7"
                         android:textSize="11sp"
                         android:textStyle="bold" />

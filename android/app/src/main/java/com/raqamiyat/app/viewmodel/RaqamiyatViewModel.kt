@@ -153,8 +153,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun loadCachedFeedInstant() {
-        val raw = storage.readCacheJson("home_feed_cache_v5.json")
-            .ifBlank { storage.readCacheJson("home_feed_cache_v4.json") }
+        val raw = storage.readCacheJson("home_feed_cache_v6.json")
         if (raw.isNotBlank()) {
             try {
                 val parsed = api.parseHomeFeedJson(JSONObject(raw))
@@ -173,7 +172,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (_: Throwable) {
             }
         }
-        val rawWallet = storage.readCacheJson("wallet_cache_v5.json")
+        val rawWallet = storage.readCacheJson("wallet_cache_v6.json")
         if (rawWallet.isNotBlank()) {
             try {
                 val cachedW = api.parseWalletJson(JSONObject(rawWallet))
@@ -356,7 +355,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         safeLaunch {
             val res = api.requestJson("/api/app/home/")
             if (res.isOk) {
-                storage.saveCacheJson("home_feed_cache_v5.json", res.rawText)
+                storage.saveCacheJson("home_feed_cache_v6.json", res.rawText)
                 val parsed = api.parseHomeFeedJson(res.json)
                 _uiState.update {
                     val defCat = it.selectedCategoryId.ifBlank { parsed.categories.firstOrNull()?.id.orEmpty() }
@@ -451,7 +450,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         safeLaunch {
             val res = api.requestJson("/api/app/wallet/")
             if (res.httpCode == 200) {
-                storage.saveCacheJson("wallet_cache_v5.json", res.rawText)
+                storage.saveCacheJson("wallet_cache_v6.json", res.rawText)
                 val w = api.parseWalletJson(res.json)
                 if (w.isAuthenticated) {
                     storage.saveQuickUserSnapshot(

@@ -364,7 +364,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
                 android:layout_weight="1"
-                android:text="طلباتي وأكواد التسليم"
+                android:text="طلباتي وفواتيري"
                 android:textColor="#FFFFFF"
                 android:textSize="16.5sp"
                 android:textStyle="bold" />
@@ -796,7 +796,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="26dp"
-                android:text="وجهتك الأذكى للإلكترونيات والمنتجات الرقمية"
+                android:text="وجهتك الأذكى للهواتف واللابتوبات والأجهزة التقنية"
                 android:textColor="#94A3B8"
                 android:textSize="11.5sp" />
 

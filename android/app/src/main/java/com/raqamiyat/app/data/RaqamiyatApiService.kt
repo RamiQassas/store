@@ -312,7 +312,7 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
             isFeatured = p.optBoolean("is_featured", false),
             isSale = p.optBoolean("is_sale", false),
             isOutOfStock = p.optBoolean("is_out_of_stock", false),
-            deliveryTimeDisplay = p.optString("delivery_time_display", "تسليم فوري"),
+            deliveryTimeDisplay = p.optString("delivery_time_display", "شحن وتوصيل سريع"),
             formFields = fields,
             variants = variants
         )
