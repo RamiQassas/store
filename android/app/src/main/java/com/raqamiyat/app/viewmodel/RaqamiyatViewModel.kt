@@ -265,20 +265,12 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         storage.setThemeMode(mode)
         val saved = storage.getThemeMode()
         _uiState.update { it.copy(themeMode = saved) }
-        val label = when (saved) {
-            "light" -> "الوضع النهاري الفاتح ☀️"
-            "gold" -> "الوضع الأسود الذهبي ✨"
-            else -> "الوضع الداكن الأنيق 🌙"
-        }
+        val label = if (saved == "light") "الوضع النهاري ☀️" else "الوضع الداكن 🌙"
         showToast("تم تفعيل $label")
     }
 
     fun cycleThemeMode() {
-        val next = when (_uiState.value.themeMode) {
-            "dark" -> "light"
-            "light" -> "gold"
-            else -> "dark"
-        }
+        val next = if (_uiState.value.themeMode == "dark") "light" else "dark"
         setThemeMode(next)
     }
 

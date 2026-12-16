@@ -143,11 +143,7 @@ class SecureSessionStorage(context: Context) {
     }
 
     fun setThemeMode(mode: String) {
-        val clean = when (mode.lowercase()) {
-            "light" -> "light"
-            "gold" -> "gold"
-            else -> "dark"
-        }
+        val clean = if (mode.equals("light", ignoreCase = true)) "light" else "dark"
         plainPrefs.edit().putString(KEY_THEME_MODE, clean).apply()
     }
 

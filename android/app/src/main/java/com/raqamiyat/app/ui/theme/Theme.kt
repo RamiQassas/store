@@ -15,16 +15,21 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/**
+ * RAQAMIYAT — Centralized Android Design System
+ * Philosophy: Apple-Inspired Minimalism • Obsidian Black & Electric Blue
+ * Independent Dark Mode & Light Mode (NOT simple color inversion).
+ */
 enum class AppThemeMode(val key: String, val labelAr: String) {
-    DARK("dark", "أسود أبل"),
-    LIGHT("light", "أبيض نقي"),
-    GOLD("gold", "تيتانيوم ذهبي");
+    DARK("dark", "الوضع الداكن"),
+    LIGHT("light", "الوضع النهاري");
 
     companion object {
         fun fromKey(raw: String?): AppThemeMode =
-            entries.firstOrNull { it.key.equals(raw, ignoreCase = true) } ?: DARK
+            if (raw.equals("light", ignoreCase = true)) LIGHT else DARK
     }
 }
 
@@ -32,125 +37,103 @@ object RaqThemeState {
     var current by mutableStateOf(AppThemeMode.DARK)
 }
 
-// Pure Apple iOS 18 / Apple Store Minimalist Palette (Zero Cyber-Neon Clutter)
+object RaqSpacing {
+    val xs = 4.dp
+    val sm = 8.dp
+    val md = 14.dp
+    val lg = 20.dp
+    val xl = 28.dp
+    val xxl = 36.dp
+}
+
+object RaqRadius {
+    val xs = 8.dp
+    val sm = 12.dp
+    val md = 16.dp
+    val lg = 22.dp
+    val xl = 28.dp
+    val pill = 50
+}
+
+object RaqElevation {
+    val none = 0.dp
+    val sm = 2.dp
+    val md = 6.dp
+    val lg = 16.dp
+}
+
+object RaqMotion {
+    const val Fast = 160
+    const val Base = 260
+    const val Slow = 420
+}
+
+// Central Color Tokens — Reactive across all screens
 val RaqObsidian: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFF000000)      // Pure OLED Black
-        AppThemeMode.LIGHT -> Color(0xFFF5F5F7)     // Apple Store Warm Light Gray
-        AppThemeMode.GOLD -> Color(0xFF0A0908)      // Matte Titanium Black
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFF5F5F7) else Color(0xFF08090C)
 
 val RaqDeepNavy: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFF111114)      // iOS Sheet Surface
-        AppThemeMode.LIGHT -> Color(0xFFFFFFFF)     // Pure Crisp White
-        AppThemeMode.GOLD -> Color(0xFF141210)      // Warm Graphite
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFFFFFFF) else Color(0xFF111217)
 
 val RaqCardSurface: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFF1C1C1F)      // iOS Grouped Card
-        AppThemeMode.LIGHT -> Color(0xFFFFFFFF)     // Pure White Card
-        AppThemeMode.GOLD -> Color(0xFF1C1917)      // Warm Titanium Card
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFFFFFFF) else Color(0xFF17181F)
 
 val RaqCardElevated: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFF28282D)      // Elevated Pill Fill
-        AppThemeMode.LIGHT -> Color(0xFFE8E8ED)     // Apple Subtle Gray Fill
-        AppThemeMode.GOLD -> Color(0xFF292524)      // Elevated Bronze-Gray
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFECECF1) else Color(0xFF22242E)
+
+val RaqStudioImageBg: Color
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFF2F3F7) else Color(0xFF1D1F28)
 
 val RaqBorderSubtle: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFF2C2C32)      // Ultra-subtle iOS Hairline
-        AppThemeMode.LIGHT -> Color(0xFFE2E2E8)     // Whisper Hairline
-        AppThemeMode.GOLD -> Color(0xFF332E29)      // Soft Bronze Hairline
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFE5E5EA) else Color(0xFF282A36)
 
+// Electric Blue Primary Interactive Accent
 val RaqGold: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFF0A84FF)      // Apple System Blue (Dark)
-        AppThemeMode.LIGHT -> Color(0xFF0071E3)     // Apple Store Blue (Light)
-        AppThemeMode.GOLD -> Color(0xFFD4AF37)      // Brushed Champagne Gold
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0071E3) else Color(0xFF0A84FF)
 
 val RaqGoldBright: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFF409CFF)      // Bright Apple Blue
-        AppThemeMode.LIGHT -> Color(0xFF0071E3)     // Crisp Apple Blue
-        AppThemeMode.GOLD -> Color(0xFFF5D061)      // Warm Luminous Gold
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0071E3) else Color(0xFF389BFF)
 
 val RaqGoldDeep: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFF0066CC)
-        AppThemeMode.LIGHT -> Color(0xFF005BB5)
-        AppThemeMode.GOLD -> Color(0xFFB8860B)
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF005BB5) else Color(0xFF0066CC)
+
+val RaqOnPrimary: Color
+    get() = Color.White
 
 val RaqCyan: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFF5AC8FA)      // Apple System Teal
-        AppThemeMode.LIGHT -> Color(0xFF007AFF)     // iOS Blue
-        AppThemeMode.GOLD -> Color(0xFFE2C275)      // Soft Champagne
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0284C7) else Color(0xFF5AC8FA)
 
 val RaqCyanDeep: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFF32ADE6)
-        AppThemeMode.LIGHT -> Color(0xFF005BB5)
-        AppThemeMode.GOLD -> Color(0xFFA68A45)
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0369A1) else Color(0xFF0A84FF)
 
 val RaqEmerald: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFF30D158)      // Apple System Green
-        AppThemeMode.LIGHT -> Color(0xFF248A3D)     // Apple Accessible Green
-        AppThemeMode.GOLD -> Color(0xFF30D158)
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF1E8E3E) else Color(0xFF30D158)
 
 val RaqCoralRed: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFFFF453A)      // Apple System Red
-        AppThemeMode.LIGHT -> Color(0xFFD70015)     // Apple Accessible Red
-        AppThemeMode.GOLD -> Color(0xFFFF453A)
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFD70015) else Color(0xFFFF453A)
 
 val RaqTextPrimary: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFFF5F5F7)
-        AppThemeMode.LIGHT -> Color(0xFF1D1D1F)     // Iconic Apple Charcoal
-        AppThemeMode.GOLD -> Color(0xFFFAF8F5)
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF1D1D1F) else Color(0xFFF5F5F7)
 
 val RaqTextSecondary: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFFA1A1A6)
-        AppThemeMode.LIGHT -> Color(0xFF515154)
-        AppThemeMode.GOLD -> Color(0xFFC7C2BA)
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF515154) else Color(0xFFA1A1A6)
 
 val RaqTextMuted: Color
-    get() = when (RaqThemeState.current) {
-        AppThemeMode.DARK -> Color(0xFF6E6E73)
-        AppThemeMode.LIGHT -> Color(0xFF86868B)
-        AppThemeMode.GOLD -> Color(0xFF8E8880)
-    }
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF86868B) else Color(0xFF6E6E73)
 
 private val RaqamiyatTypography = Typography(
     headlineLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
+        fontSize = 27.sp,
+        lineHeight = 35.sp,
         letterSpacing = (-0.5).sp
     ),
     headlineMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 30.sp,
+        fontSize = 21.sp,
+        lineHeight = 29.sp,
         letterSpacing = (-0.3).sp
     ),
     titleLarge = TextStyle(
@@ -204,7 +187,7 @@ fun RaqamiyatTheme(
             onPrimaryContainer = RaqGold,
             secondary = RaqEmerald,
             onSecondary = Color.White,
-            secondaryContainer = Color(0xFFE2F7E9),
+            secondaryContainer = Color(0xFFE3F5E8),
             onSecondaryContainer = RaqEmerald,
             tertiary = RaqCyan,
             background = RaqObsidian,

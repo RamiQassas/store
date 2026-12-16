@@ -73,7 +73,7 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
                     shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF0E2938),
+                    color = RaqCardSurface,
                     border = BorderStroke(1.dp, RaqCyan)
                 ) {
                     Row(
@@ -597,7 +597,7 @@ private fun HomeLiveWalletHeroCard(
                 .fillMaxWidth()
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFF1A170B), Color(0xFF111C33), Color(0xFF0A1224))
+                        listOf(RaqCardSurface, RaqCardElevated)
                     )
                 )
         ) {
@@ -856,9 +856,9 @@ private fun PromoBannerCard(
     onClick: () -> Unit
 ) {
     val gradient = if (index % 2 == 0) {
-        Brush.linearGradient(listOf(Color(0xFF2B1C06), Color(0xFF141E36), Color(0xFF0A1426)))
+        Brush.linearGradient(listOf(RaqCardSurface, RaqCardElevated))
     } else {
-        Brush.linearGradient(listOf(Color(0xFF092A3A), Color(0xFF121C34), Color(0xFF081120)))
+        Brush.linearGradient(listOf(RaqCardElevated, RaqCardSurface))
     }
     val accent = if (index % 2 == 0) RaqGold else RaqCyan
 
@@ -1343,6 +1343,7 @@ fun ProductDetailScreen(
     var quantity by remember(product.id) { mutableIntStateOf(1) }
     val formValues = remember(product.id) { mutableStateMapOf<String, String>() }
     var showDirectBuySheet by remember { mutableStateOf(false) }
+    var showZoomImageDialog by remember(product.id) { mutableStateOf(false) }
 
     val context = LocalContext.current
     val unitUsd = selectedVariant?.priceUsd ?: product.priceUsd
@@ -1412,19 +1413,27 @@ fun ProductDetailScreen(
                         onClick = { viewModel.closeProductDetail() },
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(RaqObsidian.copy(alpha = 0.72f))
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), CircleShape)
+                            .background(RaqCardSurface.copy(alpha = 0.88f))
                     ) {
                         Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = RaqTextPrimary)
                     }
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (product.imageUrl.isNotBlank()) {
+                            IconButton(
+                                onClick = { showZoomImageDialog = true },
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(RaqCardSurface.copy(alpha = 0.88f))
+                            ) {
+                                Icon(Icons.Filled.ZoomIn, contentDescription = "تكبير الصورة", tint = RaqGold)
+                            }
+                        }
                         IconButton(
                             onClick = { viewModel.toggleFavorite(product.id) },
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(RaqObsidian.copy(alpha = 0.72f))
-                                .border(1.dp, if (isFav) RaqCoralRed.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.14f), CircleShape)
+                                .background(RaqCardSurface.copy(alpha = 0.88f))
                         ) {
                             Icon(
                                 imageVector = if (isFav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
@@ -1527,7 +1536,7 @@ fun ProductDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(
-                                Brush.linearGradient(listOf(Color(0xFF1F1808), RaqCardSurface))
+                                Brush.linearGradient(listOf(RaqCardSurface, RaqCardElevated))
                             )
                     ) {
                         Row(
@@ -1590,7 +1599,7 @@ fun ProductDetailScreen(
                         product.variants.forEach { v ->
                             val active = selectedVariant?.id == v.id
                             val vBg by animateColorAsState(
-                                targetValue = if (active) Color(0xFF261E0B) else RaqCardSurface,
+                                targetValue = if (active) RaqGold.copy(alpha = 0.12f) else RaqCardSurface,
                                 animationSpec = tween(200),
                                 label = "varBg_${v.id}"
                             )
@@ -1633,7 +1642,7 @@ fun ProductDetailScreen(
                     }
                 }
 
-                // Dynamic Custom Form Schema Inputs (e.g. Player ID, Account ID, Phone)
+                // Dynamic Custom Form Schema Inputs (e.g. Device Specs, Notes, Phone)
                 if (product.formFields.isNotEmpty()) {
                     Text("البيانات المطلوبة لتنفيذ الخدمة:", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary)
                     product.formFields.forEach { field ->
@@ -1668,16 +1677,41 @@ fun ProductDetailScreen(
 
                 if (product.instructions.isNotBlank()) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = RaqCardSurface,
-                        border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.35f))
+                        shape = RoundedCornerShape(RaqRadius.lg),
+                        color = RaqCardSurface
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("طريقة الاستخدام والتفعيل", style = MaterialTheme.typography.titleMedium, color = RaqCyan)
+                            Text("معلومات إضافية والضمان", style = MaterialTheme.typography.titleMedium, color = RaqGold)
                             Text(product.instructions, style = MaterialTheme.typography.bodyMedium, color = RaqTextSecondary)
+                        }
+                    }
+                }
+
+                // Related Products Carousel
+                val related = remember(product.id, uiState.homeFeed?.allProducts) {
+                    uiState.homeFeed?.allProducts.orEmpty()
+                        .filter { it.id != product.id && (it.categoryId == product.categoryId || product.categoryId.isBlank()) }
+                        .take(6)
+                }
+                if (related.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("منتجات مشابهة قد تعجبك", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(related, key = { "rel_${it.id}" }) { rel ->
+                                RaqamiyatProductCard(
+                                    product = rel,
+                                    preferredCurrency = uiState.preferredCurrency,
+                                    sypRate = uiState.sypRate,
+                                    isFavorite = uiState.favoriteIds.contains(rel.id),
+                                    onCardClick = { viewModel.openProduct(rel) },
+                                    onToggleFavorite = { viewModel.toggleFavorite(rel.id) },
+                                    onQuickAddCart = { viewModel.addToCart(rel, rel.variants.firstOrNull()) },
+                                    modifier = Modifier.width(168.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -1745,6 +1779,39 @@ fun ProductDetailScreen(
         }
     }
 
+    if (showZoomImageDialog && product.imageUrl.isNotBlank()) {
+        AlertDialog(
+            onDismissRequest = { showZoomImageDialog = false },
+            containerColor = RaqDeepNavy,
+            title = {
+                Text(product.name, color = RaqTextPrimary, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
+            text = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(340.dp)
+                        .clip(RoundedCornerShape(RaqRadius.lg))
+                        .background(RaqStudioImageBg)
+                        .padding(12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AsyncImage(
+                        model = product.imageUrl,
+                        contentDescription = product.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showZoomImageDialog = false }) {
+                    Text("إغلاق", color = RaqGold, fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
+
     if (showDirectBuySheet) {
         DirectCheckoutBottomSheet(
             product = product,
@@ -1806,7 +1873,7 @@ private fun DirectCheckoutBottomSheet(
                     .clip(RoundedCornerShape(16.dp))
                     .clickable { selectedMethod = "wallet" },
                 shape = RoundedCornerShape(16.dp),
-                color = if (selectedMethod == "wallet") Color(0xFF261E0B) else RaqCardSurface,
+                color = if (selectedMethod == "wallet") RaqGold.copy(alpha = 0.12f) else RaqCardSurface,
                 border = BorderStroke(if (selectedMethod == "wallet") 2.dp else 1.dp, if (selectedMethod == "wallet") RaqGold else RaqBorderSubtle)
             ) {
                 Row(

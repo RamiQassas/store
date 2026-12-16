@@ -238,7 +238,7 @@ fun CartScreen(
                             .clip(RoundedCornerShape(16.dp))
                             .clickable { selectedPayment = "wallet" },
                         shape = RoundedCornerShape(16.dp),
-                        color = if (selectedPayment == "wallet") Color(0xFF261E0B) else RaqCardSurface,
+                        color = if (selectedPayment == "wallet") RaqGold.copy(alpha = 0.12f) else RaqCardSurface,
                         border = BorderStroke(if (selectedPayment == "wallet") 2.dp else 1.dp, if (selectedPayment == "wallet") RaqGold else RaqBorderSubtle)
                     ) {
                         Row(
@@ -381,6 +381,7 @@ fun WalletAndGatewaysScreen(
     var amountInput by remember { mutableStateOf("") }
     var manualRefInput by remember { mutableStateOf("") }
     var rechargeCardPin by remember { mutableStateOf("") }
+    var hideBalance by remember { mutableStateOf(false) }
 
     val quickAmounts = if (depositCurrency == "SYP") {
         uiState.walletState.quickAmountsSyp.ifEmpty { listOf("10000", "25000", "50000", "100000") }
@@ -434,7 +435,7 @@ fun WalletAndGatewaysScreen(
                             .fillMaxWidth()
                             .background(
                                 Brush.linearGradient(
-                                    listOf(Color(0xFF281B06), Color(0xFF121C34), Color(0xFF071022))
+                                    listOf(RaqCardSurface, RaqCardElevated)
                                 )
                             )
                     ) {
@@ -489,21 +490,46 @@ fun WalletAndGatewaysScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column {
-                                    Text("الرصيد المتاح حالياً", color = RaqTextMuted, fontSize = 11.sp)
-                                    AnimatedBalanceText(
-                                        amountUsd = uiState.walletState.balanceUsd,
-                                        preferredCurrency = uiState.preferredCurrency,
-                                        sypRate = uiState.sypRate,
-                                        color = RaqGoldBright,
-                                        fontSize = 34.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                    Text(
-                                        text = CurrencyFormatter.formatSecondary(uiState.walletState.balanceUsd, uiState.preferredCurrency, uiState.sypRate),
-                                        color = RaqTextPrimary.copy(alpha = 0.85f),
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 13.sp
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text("الرصيد المتاح حالياً", color = RaqTextMuted, fontSize = 11.5.sp)
+                                        IconButton(
+                                            onClick = { hideBalance = !hideBalance },
+                                            modifier = Modifier.size(22.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = if (hideBalance) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                                contentDescription = "إخفاء أو إظهار الرصيد",
+                                                tint = RaqTextMuted,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                    if (hideBalance) {
+                                        Text(
+                                            text = "••••••",
+                                            color = RaqTextPrimary,
+                                            fontSize = 32.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                    } else {
+                                        AnimatedBalanceText(
+                                            amountUsd = uiState.walletState.balanceUsd,
+                                            preferredCurrency = uiState.preferredCurrency,
+                                            sypRate = uiState.sypRate,
+                                            color = RaqTextPrimary,
+                                            fontSize = 34.sp,
+                                            fontWeight = FontWeight.ExtraBold
+                                        )
+                                        Text(
+                                            text = CurrencyFormatter.formatSecondary(uiState.walletState.balanceUsd, uiState.preferredCurrency, uiState.sypRate),
+                                            color = RaqTextSecondary,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp
+                                        )
+                                    }
                                 }
                                 // Decorative Metallic EMV Chip
                                 Box(

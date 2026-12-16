@@ -226,7 +226,7 @@ private fun OrderSummaryCard(
                 val firstEntry = order.fulfillment.entries.first()
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF0B251E),
+                    color = RaqEmerald.copy(alpha = 0.10f),
                     border = BorderStroke(1.dp, RaqEmerald.copy(alpha = 0.45f))
                 ) {
                     Row(
@@ -337,7 +337,7 @@ fun OrderDetailScreen(
                 item {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = Color(0xFF0A231C),
+                        color = RaqEmerald.copy(alpha = 0.10f),
                         border = BorderStroke(1.5.dp, RaqEmerald)
                     ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -451,7 +451,7 @@ fun OrderDetailScreen(
                     if (detail.refundRequested) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF2B210B),
+                            color = RaqGold.copy(alpha = 0.12f),
                             border = BorderStroke(1.dp, RaqGold)
                         ) {
                             Text(
@@ -600,7 +600,7 @@ fun AccountHubScreen(
                             .fillMaxWidth()
                             .background(
                                 Brush.linearGradient(
-                                    listOf(Color(0xFF241A07), Color(0xFF121C34), Color(0xFF0A1224))
+                                    listOf(RaqCardSurface, RaqCardElevated)
                                 )
                             )
                     ) {
