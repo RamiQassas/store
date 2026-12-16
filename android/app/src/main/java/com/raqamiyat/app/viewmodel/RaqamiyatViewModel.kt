@@ -31,6 +31,7 @@ data class RaqamiyatUiState(
     val homeFeed: HomeFeedData? = null,
     val favoriteIds: Set<String> = emptySet(),
     val selectedCategoryId: String = "",
+    val showSearchScreen: Boolean = false,
     val searchQuery: String = "",
     val searchFilterType: String = "all", // all, digital, offers, favorites, in_stock
     val searchCategoryId: String = "",
@@ -57,6 +58,7 @@ data class RaqamiyatUiState(
     val showAuthScreen: Boolean = false,
     val authMode: String = "login", // login, register, forgot
     val pendingOtpState: PendingOtpVerificationState? = null,
+    val deepLinkOtpCode: String = "",
     val pendingPasswordResetState: PendingPasswordResetState? = null,
     val isAuthBusy: Boolean = false,
     val showEditProfileDialog: Boolean = false,
@@ -239,6 +241,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update {
             it.copy(
                 activeTab = tab,
+                showSearchScreen = false,
                 selectedProduct = null,
                 selectedOrderDetail = null,
                 showCartScreen = false,
@@ -247,11 +250,14 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                 activeLegalDoc = null
             )
         }
-        if (tab == BottomNavTab.ORDERS && _uiState.value.isAuthenticated) {
-            refreshOrders()
-        } else if (tab == BottomNavTab.ACCOUNT && _uiState.value.isAuthenticated) {
-            refreshSessionAndProfile()
-            refreshWallet()
+        when (tab) {
+            BottomNavTab.WALLET -> refreshWallet()
+            BottomNavTab.ORDERS -> if (_uiState.value.isAuthenticated) refreshOrders()
+            BottomNavTab.ACCOUNT -> if (_uiState.value.isAuthenticated) {
+                refreshSessionAndProfile()
+                refreshWallet()
+            }
+            else -> {}
         }
     }
 
@@ -344,6 +350,10 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             }
             s.selectedProduct != null -> {
                 _uiState.update { it.copy(selectedProduct = null) }
+                true
+            }
+            s.showSearchScreen -> {
+                _uiState.update { it.copy(showSearchScreen = false) }
                 true
             }
             s.activeTab != BottomNavTab.HOME -> {
@@ -609,6 +619,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update {
             it.copy(
                 activeTab = BottomNavTab.CATEGORIES,
+                showSearchScreen = false,
                 selectedCategoryId = categoryId,
                 selectedProduct = null
             )
@@ -618,13 +629,19 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     fun openSearchWithFilter(filterType: String = "all", query: String = "", categoryId: String = "") {
         _uiState.update {
             it.copy(
-                activeTab = BottomNavTab.SEARCH,
+                showSearchScreen = true,
                 searchFilterType = filterType,
                 searchQuery = query,
                 searchCategoryId = categoryId,
-                selectedProduct = null
+                selectedProduct = null,
+                showCartScreen = false,
+                showWalletScreen = false
             )
         }
+    }
+
+    fun closeSearchScreen() {
+        _uiState.update { it.copy(showSearchScreen = false) }
     }
 
     fun updateSearchQuery(q: String) {
@@ -994,8 +1011,25 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     // ─── Wallet Hub, Deposits, MTN OTP, ShamCash Return & Cards ─────────
     fun openWalletScreen(open: Boolean = true) {
-        _uiState.update { it.copy(showWalletScreen = open) }
-        if (open) refreshWallet()
+        if (open) {
+            _uiState.update {
+                it.copy(
+                    activeTab = BottomNavTab.WALLET,
+                    showWalletScreen = false,
+                    showSearchScreen = false,
+                    showCartScreen = false,
+                    selectedProduct = null
+                )
+            }
+            refreshWallet()
+        } else {
+            _uiState.update {
+                it.copy(
+                    showWalletScreen = false,
+                    activeTab = BottomNavTab.HOME
+                )
+            }
+        }
     }
 
     fun initiateWalletDeposit(
@@ -1432,11 +1466,15 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun cancelEmailOtp() {
-        _uiState.update { it.copy(pendingOtpState = null) }
+        _uiState.update { it.copy(pendingOtpState = null, deepLinkOtpCode = "") }
     }
 
     fun cancelPasswordResetOtp() {
-        _uiState.update { it.copy(pendingPasswordResetState = null) }
+        _uiState.update { it.copy(pendingPasswordResetState = null, deepLinkOtpCode = "") }
+    }
+
+    fun consumeDeepLinkOtpCode() {
+        _uiState.update { it.copy(deepLinkOtpCode = "") }
     }
 
     fun loginNative(identifier: String, password: String) {
@@ -1991,6 +2029,16 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                 val idPart = rawUri.substringAfter("/dashboard/orders/").trim('/').substringBefore('/')
                 selectTab(BottomNavTab.ORDERS)
                 if (idPart.length >= 32) openOrderDetail(idPart)
+            }
+            rawUri.startsWith("raqamiyat://otp") -> {
+                val codeParam = DigitNormalizer.digitsOnly(
+                    android.net.Uri.parse(rawUri).getQueryParameter("code").orEmpty(),
+                    6
+                )
+                if (codeParam.length == 6) {
+                    _uiState.update { it.copy(deepLinkOtpCode = codeParam) }
+                    showToast("تم تعبئة رمز التحقق تلقائياً ✓")
+                }
             }
             rawUri.startsWith("raqamiyat://wallet") -> openWalletScreen(true)
             rawUri.startsWith("raqamiyat://order") -> {

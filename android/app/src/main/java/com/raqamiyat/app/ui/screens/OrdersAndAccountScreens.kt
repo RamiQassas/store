@@ -8,6 +8,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -91,8 +93,10 @@ fun OrdersListScreen(
                     text = "طلباتي",
                     color = RaqTextPrimary,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 28.sp,
-                    letterSpacing = (-0.6).sp
+                    fontSize = 27.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    letterSpacing = 0.sp
                 )
                 Text(
                     text = "${uiState.orders.size} طلب محفوظ في حسابك",
@@ -575,53 +579,103 @@ fun AccountHubScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         item {
-            Text(
-                text = "حسابي",
-                color = RaqTextPrimary,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 28.sp,
-                letterSpacing = (-0.6).sp
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "حسابي",
+                    color = RaqTextPrimary,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 27.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    letterSpacing = 0.sp
+                )
+                if (!uiState.isAuthenticated) {
+                    StatusChipBadge("ضيف رقميات", RaqGold)
+                }
+            }
         }
 
         if (!uiState.isAuthenticated) {
             item {
                 Surface(
                     shape = RoundedCornerShape(RaqRadius.xl),
-                    color = RaqCardSurface
+                    color = Color(0xFF0A0D16),
+                    shadowElevation = 6.dp
                 ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF090C14), Color(0xFF111B33), Color(0xFF081428))
+                                )
+                            )
                     ) {
-                        RaqamiyatBrandLogo()
-                        Text(
-                            text = "سجّل دخولك للوصول إلى محفظتك، متابعة طلباتك، المفضلة، وكوبونات الخصم الحصرية.",
-                            color = RaqTextSecondary,
-                            fontSize = 13.5.sp,
-                            textAlign = TextAlign.Center,
-                            lineHeight = 20.sp
-                        )
-                        Button(
-                            onClick = { viewModel.openAuthScreen("login") },
-                            shape = RoundedCornerShape(RaqRadius.pill),
-                            colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
-                            modifier = Modifier.fillMaxWidth().height(52.dp)
-                        ) {
-                            Text("تسجيل الدخول", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        }
-                        Surface(
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                                .clip(RoundedCornerShape(RaqRadius.pill))
-                                .bounceClick { viewModel.openAuthScreen("register") },
-                            shape = RoundedCornerShape(RaqRadius.pill),
-                            color = RaqCardElevated
+                                .size(190.dp)
+                                .align(Alignment.TopEnd)
+                                .background(
+                                    Brush.radialGradient(
+                                        listOf(Color(0xFF0A84FF).copy(alpha = 0.30f), Color.Transparent)
+                                    )
+                                )
+                        )
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("إنشاء حساب جديد", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                            Box(
+                                modifier = Modifier
+                                    .size(58.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color.White.copy(alpha = 0.08f))
+                                    .border(1.dp, Color(0xFF389BFF).copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                                    .padding(10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Filled.Person, contentDescription = null, tint = Color(0xFF60B2FF), modifier = Modifier.size(30.dp))
+                            }
+                            Text(
+                                text = "عالم رقميات بين يديك",
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 20.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = "سجّل دخولك خلال ثوانٍ لتتابع طلباتك خطوة بخطوة، وتحصل على عروض حصرية وإدارة كاملة لمحفظتك.",
+                                color = Color(0xFFB3BED6),
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 20.sp
+                            )
+                            Button(
+                                onClick = { viewModel.openAuthScreen("login") },
+                                shape = RoundedCornerShape(RaqRadius.pill),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF), contentColor = Color.White),
+                                modifier = Modifier.fillMaxWidth().height(52.dp)
+                            ) {
+                                Text("تسجيل الدخول", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(50.dp)
+                                    .clip(RoundedCornerShape(RaqRadius.pill))
+                                    .bounceClick { viewModel.openAuthScreen("register") },
+                                shape = RoundedCornerShape(RaqRadius.pill),
+                                color = Color.White.copy(alpha = 0.10f),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("إنشاء حساب جديد", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                                }
                             }
                         }
                     }
@@ -759,7 +813,7 @@ fun AccountHubScreen(
                         val list = uiState.walletState.gateways.ifEmpty { uiState.homeFeed?.gateways.orEmpty() }
                         list.filter { !it.isBlocked }.joinToString("، ") { it.name }.ifBlank { "وسائل الدفع المفعّلة حالياً" }
                     }
-                    Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface) {
+                    Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface, border = BorderStroke(0.8.dp, RaqCardStroke)) {
                         Column {
                             AccountMenuTile(Icons.Filled.AccountBalanceWallet, "المحفظة وشحن الرصيد", liveGatewayNames, RaqGold) {
                                 viewModel.openWalletScreen(true)
@@ -797,6 +851,7 @@ fun AccountHubScreen(
                 Surface(
                     shape = RoundedCornerShape(RaqRadius.xl),
                     color = RaqCardSurface,
+                    border = BorderStroke(0.8.dp, RaqCardStroke),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -844,7 +899,7 @@ fun AccountHubScreen(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface) {
+                Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface, border = BorderStroke(0.8.dp, RaqCardStroke)) {
                     Column {
                         AccountMenuTile(
                             icon = Icons.Filled.CurrencyExchange,
@@ -872,7 +927,7 @@ fun AccountHubScreen(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text("السياسات والضمان", color = RaqTextMuted, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
-                Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface) {
+                Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface, border = BorderStroke(0.8.dp, RaqCardStroke)) {
                     Column {
                         AccountMenuTile(Icons.Filled.PrivacyTip, "سياسة الخصوصية", "ضوابط حماية بياناتك", RaqEmerald) {
                             viewModel.setLegalDoc("privacy")
@@ -1100,7 +1155,7 @@ private fun ChangePasswordDialog(
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 4. NATIVE AUTHENTICATION (Login, Google SSO, Register, OTP, Forgot PW)
+// 4. ALIVE NATIVE AUTHENTICATION (Login, Google SSO, Register, Single-Box OTP, Reset PW)
 // ═══════════════════════════════════════════════════════════════════════════
 @Composable
 fun AuthFullScreen(
@@ -1125,7 +1180,7 @@ fun AuthFullScreen(
     var showRegConfirmPw by remember { mutableStateOf(false) }
 
     var forgotEmail by remember { mutableStateOf("") }
-    var otpCode by remember(uiState.pendingOtpState?.pendingUid) { mutableStateOf("") }
+    var otpCode by remember(uiState.pendingOtpState?.pendingUid, uiState.pendingOtpState?.purpose) { mutableStateOf("") }
 
     var resetOtpCode by remember(uiState.pendingPasswordResetState?.pendingUid) { mutableStateOf("") }
     var resetNewPw by remember(uiState.pendingPasswordResetState?.pendingUid) { mutableStateOf("") }
@@ -1137,24 +1192,51 @@ fun AuthFullScreen(
     val resetState = uiState.pendingPasswordResetState
     val otpState = uiState.pendingOtpState
 
-    LaunchedEffect(resetState?.pendingUid, otpState?.pendingUid) {
-        scrollState.scrollTo(0)
+    LaunchedEffect(resetState?.pendingUid, otpState?.pendingUid, mode) {
+        scrollState.animateScrollTo(0)
     }
 
+    // Receive 6-digit code directly if user tapped quick-fill link from Gmail
+    LaunchedEffect(uiState.deepLinkOtpCode, otpState?.pendingUid, resetState?.pendingUid) {
+        val incoming = uiState.deepLinkOtpCode
+        if (incoming.length == 6) {
+            if (resetState != null) {
+                resetOtpCode = incoming
+                viewModel.consumeDeepLinkOtpCode()
+            } else if (otpState != null) {
+                otpCode = incoming
+                viewModel.consumeDeepLinkOtpCode()
+            }
+        }
+    }
+
+    // Smart Clipboard Detector: ONLY auto-pastes NEW 6-digit code copied AFTER entering OTP screen
     ClipboardResumeOtpDetector(
         active = otpState != null,
+        sessionKey = "otp_${otpState?.pendingUid}_${otpState?.purpose}",
         currentCode = otpCode
     ) { detected ->
         otpCode = detected
-        viewModel.showToast("تم التقاط رمز التحقق من البريد تلقائياً ✓")
+        viewModel.showToast("تم التقاط رمز التحقق الجديد ✓")
     }
     ClipboardResumeOtpDetector(
         active = resetState != null,
+        sessionKey = "rst_${resetState?.pendingUid}",
         currentCode = resetOtpCode
     ) { detected ->
         resetOtpCode = detected
-        viewModel.showToast("تم التقاط رمز الاستعادة من البريد تلقائياً ✓")
+        viewModel.showToast("تم التقاط رمز الاستعادة الجديد ✓")
     }
+
+    val fieldColors = TextFieldDefaults.colors(
+        focusedContainerColor = RaqCardElevated,
+        unfocusedContainerColor = RaqCardElevated,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        focusedTextColor = RaqTextPrimary,
+        unfocusedTextColor = RaqTextPrimary,
+        cursorColor = RaqGold
+    )
 
     Column(
         modifier = Modifier
@@ -1162,641 +1244,714 @@ fun AuthFullScreen(
             .background(RaqObsidian)
             .imePadding()
             .verticalScroll(scrollState)
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
+        // Minimal Top Header Bar
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             RaqamiyatBrandLogo(compact = true)
-            IconButton(
-                onClick = {
-                    runCatching { focusManager.clearFocus() }
-                    viewModel.closeAuthScreen()
-                }
-            ) {
-                Icon(Icons.Filled.Close, contentDescription = "إغلاق", tint = RaqTextPrimary)
-            }
-        }
-
-        // Clean mutually-exclusive branching (NO return@Column inside inline Column)
-        when {
-            resetState != null -> key("auth_reset_${resetState.pendingUid}") {
             Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = RaqCardSurface,
-                border = BorderStroke(1.2.dp, RaqCyan)
-            ) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(RaqCyan.copy(alpha = 0.16f))
-                                .border(1.dp, RaqCyan.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Filled.LockReset, contentDescription = null, tint = RaqCyan)
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "تعيين كلمة مرور جديدة",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = RaqTextPrimary,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                text = resetState.email,
-                                color = RaqCyan,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = RaqDeepNavy,
-                        border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.3f))
-                    ) {
-                        Text(
-                            text = resetState.infoMessage,
-                            color = RaqTextSecondary,
-                            fontSize = 12.sp,
-                            lineHeight = 19.sp,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    }
-
-                    SegmentedOtpBoxes(code = resetOtpCode, length = 6, accent = RaqCyan)
-
-                    OutlinedTextField(
-                        value = resetOtpCode,
-                        onValueChange = { resetOtpCode = DigitNormalizer.digitsOnly(it, 6) },
-                        label = { Text("رمز الاستعادة المرسل لبريدك (6 أرقام)") },
-                        leadingIcon = { Icon(Icons.Filled.Pin, contentDescription = null, tint = RaqCyan) },
-                        trailingIcon = {
-                            TextButton(
-                                onClick = {
-                                    val clip = clipboardManager.getText()?.text.orEmpty()
-                                    val pasted = DigitNormalizer.digitsOnly(clip, 6)
-                                    if (pasted.isNotEmpty()) resetOtpCode = pasted
-                                }
-                            ) {
-                                Text("لصق", color = RaqCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            }
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = resetNewPw,
-                        onValueChange = { resetNewPw = it },
-                        label = { Text("كلمة المرور الجديدة (8 خانات فأكثر)") },
-                        leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = RaqGold) },
-                        trailingIcon = {
-                            IconButton(onClick = { showResetNewPw = !showResetNewPw }) {
-                                Icon(
-                                    imageVector = if (showResetNewPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                    contentDescription = "إظهار أو إخفاء كلمة المرور",
-                                    tint = RaqTextSecondary
-                                )
-                            }
-                        },
-                        visualTransformation = if (showResetNewPw) VisualTransformation.None else PasswordVisualTransformation(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    OutlinedTextField(
-                        value = resetConfirmPw,
-                        onValueChange = { resetConfirmPw = it },
-                        label = { Text("تأكيد كلمة المرور الجديدة") },
-                        leadingIcon = { Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = RaqGold) },
-                        trailingIcon = {
-                            IconButton(onClick = { showResetConfirmPw = !showResetConfirmPw }) {
-                                Icon(
-                                    imageVector = if (showResetConfirmPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                    contentDescription = "إظهار أو إخفاء كلمة المرور",
-                                    tint = RaqTextSecondary
-                                )
-                            }
-                        },
-                        visualTransformation = if (showResetConfirmPw) VisualTransformation.None else PasswordVisualTransformation(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Button(
-                        onClick = {
-                            focusManager.clearFocus()
-                            viewModel.confirmPasswordReset(resetOtpCode, resetNewPw, resetConfirmPw)
-                        },
-                        enabled = !uiState.isAuthBusy,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
-                        modifier = Modifier.fillMaxWidth().height(52.dp)
-                    ) {
-                        Text(
-                            text = if (uiState.isAuthBusy) "جاري التحقق وتحديث كلمة المرور..." else "تأكيد الرمز وحفظ كلمة المرور",
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(
-                            onClick = { viewModel.resendPasswordResetOtp() },
-                            enabled = !uiState.isAuthBusy
-                        ) {
-                            Icon(Icons.Filled.Refresh, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("إعادة إرسال الرمز", color = RaqCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
-                        TextButton(
-                            onClick = {
-                                focusManager.clearFocus()
-                                viewModel.cancelPasswordResetOtp()
-                            },
-                            enabled = !uiState.isAuthBusy
-                        ) {
-                            Text("تغيير البريد الإلكتروني", color = RaqTextSecondary, fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-            }
-
-            otpState != null -> key("auth_otp_${otpState.pendingUid}") {
-            val isLoginOtp = otpState.purpose.equals("login", ignoreCase = true)
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = RaqCardSurface,
-                border = BorderStroke(1.2.dp, RaqEmerald)
-            ) {
-                Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(RaqEmerald.copy(alpha = 0.16f))
-                                .border(1.dp, RaqEmerald.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Filled.MarkEmailRead, contentDescription = null, tint = RaqEmerald)
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (isLoginOtp) "تأكيد الدخول برمز التحقق" else "تفعيل حسابك برمز التحقق (OTP)",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = RaqTextPrimary,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                text = otpState.email,
-                                color = RaqGoldBright,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = RaqDeepNavy,
-                        border = BorderStroke(1.dp, RaqEmerald.copy(alpha = 0.35f))
-                    ) {
-                        Text(
-                            text = otpState.infoMessage,
-                            color = RaqTextSecondary,
-                            fontSize = 13.sp,
-                            lineHeight = 20.sp,
-                            modifier = Modifier.padding(12.dp)
-                        )
-                    }
-
-                    SegmentedOtpBoxes(code = otpCode, length = 6, accent = RaqEmerald)
-
-                    OutlinedTextField(
-                        value = otpCode,
-                        onValueChange = { otpCode = DigitNormalizer.digitsOnly(it, 6) },
-                        label = { Text("رمز التحقق المكون من 6 أرقام") },
-                        placeholder = { Text("000000") },
-                        leadingIcon = { Icon(Icons.Filled.Key, contentDescription = null, tint = RaqGold) },
-                        trailingIcon = {
-                            TextButton(
-                                onClick = {
-                                    val clip = clipboardManager.getText()?.text.orEmpty()
-                                    val pasted = DigitNormalizer.digitsOnly(clip, 6)
-                                    if (pasted.isNotEmpty()) otpCode = pasted
-                                }
-                            ) {
-                                Text("لصق", color = RaqCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            }
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Button(
-                        onClick = {
-                            focusManager.clearFocus()
-                            viewModel.verifyEmailOtp(otpCode)
-                        },
-                        enabled = !uiState.isAuthBusy,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
-                        modifier = Modifier.fillMaxWidth().height(52.dp)
-                    ) {
-                        Text(
-                            text = if (uiState.isAuthBusy) "جاري التحقق من الرمز..." else "تأكيد الرمز وتفعيل الحساب",
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(
-                            onClick = { viewModel.resendEmailOtp() },
-                            enabled = !uiState.isAuthBusy
-                        ) {
-                            Icon(Icons.Filled.Refresh, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("إعادة إرسال الرمز", color = RaqCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
-                        TextButton(
-                            onClick = {
-                                focusManager.clearFocus()
-                                viewModel.cancelEmailOtp()
-                            },
-                            enabled = !uiState.isAuthBusy
-                        ) {
-                            Text("رجوع لتعديل البيانات", color = RaqTextSecondary, fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-            }
-
-            else -> key("auth_form_$mode") {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        // 3. Clean Full-Width 2-Tab Mode Switcher (Login | Register)
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = RaqDeepNavy,
-            border = BorderStroke(1.dp, RaqBorderSubtle),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(5.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .bounceClick {
+                        runCatching { focusManager.clearFocus() }
+                        viewModel.closeAuthScreen()
+                    },
+                shape = CircleShape,
+                color = RaqCardSurface,
+                border = BorderStroke(0.8.dp, RaqCardStroke)
             ) {
-                val isLoginTab = mode == "login"
-                val isRegisterTab = mode == "register"
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            focusManager.clearFocus()
-                            mode = "login"
-                        },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isLoginTab) RaqGold else Color.Transparent
-                ) {
-                    Text(
-                        text = "تسجيل الدخول",
-                        color = if (isLoginTab) RaqObsidian else RaqTextSecondary,
-                        fontWeight = if (isLoginTab) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(vertical = 11.dp)
-                    )
-                }
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            focusManager.clearFocus()
-                            mode = "register"
-                        },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (isRegisterTab) RaqGold else Color.Transparent
-                ) {
-                    Text(
-                        text = "إنشاء حساب جديد",
-                        color = if (isRegisterTab) RaqObsidian else RaqTextSecondary,
-                        fontWeight = if (isRegisterTab) FontWeight.ExtraBold else FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(vertical = 11.dp)
-                    )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Close, contentDescription = "إغلاق", tint = RaqTextPrimary, modifier = Modifier.size(19.dp))
                 }
             }
         }
 
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = RaqCardSurface,
-            border = BorderStroke(1.dp, RaqBorderSubtle)
-        ) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when (mode) {
-                    "login" -> {
-                        Text("مرحباً بعودتك إلى رقميات", style = MaterialTheme.typography.headlineMedium, color = RaqTextPrimary)
-                        OutlinedTextField(
-                            value = loginId,
-                            onValueChange = { loginId = it },
-                            label = { Text("البريد الإلكتروني أو اسم المستخدم") },
-                            leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null, tint = RaqGold) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedTextField(
-                            value = loginPw,
-                            onValueChange = { loginPw = it },
-                            label = { Text("كلمة المرور") },
-                            leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = RaqGold) },
-                            trailingIcon = {
-                                IconButton(onClick = { showLoginPw = !showLoginPw }) {
-                                    Icon(
-                                        imageVector = if (showLoginPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                        contentDescription = "إظهار أو إخفاء كلمة المرور",
-                                        tint = RaqTextSecondary
+        val authViewState = when {
+            resetState != null -> "reset"
+            otpState != null -> "otp"
+            else -> mode
+        }
+
+        AnimatedContent(
+            targetState = authViewState,
+            transitionSpec = {
+                (fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                    slideInVertically(tween(240, easing = FastOutSlowInEasing)) { it / 18 })
+                    .togetherWith(fadeOut(tween(150)))
+            },
+            label = "authStepTransition"
+        ) { step ->
+            when {
+                step == "reset" && resetState != null -> key("auth_reset_${resetState.pendingUid}") {
+                    Surface(
+                        shape = RoundedCornerShape(RaqRadius.xl),
+                        color = RaqCardSurface,
+                        border = BorderStroke(1.dp, RaqCardStroke),
+                        shadowElevation = 4.dp
+                    ) {
+                        Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(46.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(RaqCyan.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Filled.LockReset, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(24.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "تعيين كلمة مرور جديدة",
+                                        color = RaqTextPrimary,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 18.sp
+                                    )
+                                    Text(
+                                        text = resetState.email,
+                                        color = RaqCyan,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
-                            },
-                            visualTransformation = if (showLoginPw) VisualTransformation.None else PasswordVisualTransformation(),
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                            }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            TextButton(
+                            Text(
+                                text = "أرسلنا رمزاً من 6 أرقام إلى بريدك الإلكتروني. أدخله أدناه ثم اختر كلمة مرور جديدة لحسابك.",
+                                color = RaqTextSecondary,
+                                fontSize = 13.sp,
+                                lineHeight = 20.sp
+                            )
+
+                            EditableSegmentedOtpInput(
+                                code = resetOtpCode,
+                                onCodeChange = { resetOtpCode = it },
+                                accent = RaqCyan,
+                                onPasteClick = {
+                                    val clip = clipboardManager.getText()?.text.orEmpty()
+                                    val pasted = DigitNormalizer.digitsOnly(clip, 6)
+                                    if (pasted.length == 6) {
+                                        resetOtpCode = pasted
+                                        viewModel.showToast("تم لصق الرمز بنجاح ✓")
+                                    } else {
+                                        viewModel.showToast("لا يوجد رمز من 6 أرقام منسوخ حالياً")
+                                    }
+                                }
+                            )
+
+                            TextField(
+                                value = resetNewPw,
+                                onValueChange = { resetNewPw = it },
+                                placeholder = { Text("كلمة المرور الجديدة (8 خانات على الأقل)", color = RaqTextMuted, fontSize = 13.sp) },
+                                leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = RaqGold) },
+                                trailingIcon = {
+                                    IconButton(onClick = { showResetNewPw = !showResetNewPw }) {
+                                        Icon(
+                                            imageVector = if (showResetNewPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                            contentDescription = "إظهار أو إخفاء كلمة المرور",
+                                            tint = RaqTextSecondary
+                                        )
+                                    }
+                                },
+                                visualTransformation = if (showResetNewPw) VisualTransformation.None else PasswordVisualTransformation(),
+                                singleLine = true,
+                                shape = RoundedCornerShape(RaqRadius.md),
+                                colors = fieldColors,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            TextField(
+                                value = resetConfirmPw,
+                                onValueChange = { resetConfirmPw = it },
+                                placeholder = { Text("تأكيد كلمة المرور الجديدة", color = RaqTextMuted, fontSize = 13.sp) },
+                                leadingIcon = { Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = RaqGold) },
+                                trailingIcon = {
+                                    IconButton(onClick = { showResetConfirmPw = !showResetConfirmPw }) {
+                                        Icon(
+                                            imageVector = if (showResetConfirmPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                            contentDescription = "إظهار أو إخفاء كلمة المرور",
+                                            tint = RaqTextSecondary
+                                        )
+                                    }
+                                },
+                                visualTransformation = if (showResetConfirmPw) VisualTransformation.None else PasswordVisualTransformation(),
+                                singleLine = true,
+                                shape = RoundedCornerShape(RaqRadius.md),
+                                colors = fieldColors,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            Button(
                                 onClick = {
                                     focusManager.clearFocus()
-                                    if (forgotEmail.isBlank() && loginId.contains("@")) {
-                                        forgotEmail = loginId.trim()
-                                    }
-                                    mode = "forgot"
+                                    viewModel.confirmPasswordReset(resetOtpCode, resetNewPw, resetConfirmPw)
                                 },
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                enabled = !uiState.isAuthBusy,
+                                shape = RoundedCornerShape(RaqRadius.pill),
+                                colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
+                                modifier = Modifier.fillMaxWidth().height(54.dp)
                             ) {
-                                Icon(Icons.Filled.LockReset, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(5.dp))
                                 Text(
-                                    text = "نسيت كلمة المرور؟ استعادة فورية",
-                                    color = RaqCyan,
+                                    text = if (uiState.isAuthBusy) "جاري الحفظ..." else "حفظ كلمة المرور الجديدة",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp
+                                    fontSize = 15.sp
                                 )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(
+                                    onClick = { viewModel.resendPasswordResetOtp() },
+                                    enabled = !uiState.isAuthBusy
+                                ) {
+                                    Icon(Icons.Filled.Refresh, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("إعادة إرسال الرمز", color = RaqCyan, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                }
+                                TextButton(
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        viewModel.cancelPasswordResetOtp()
+                                    },
+                                    enabled = !uiState.isAuthBusy
+                                ) {
+                                    Text("تغيير البريد", color = RaqTextSecondary, fontSize = 12.5.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                step == "otp" && otpState != null -> key("auth_otp_${otpState.pendingUid}_${otpState.purpose}") {
+                    val isLoginOtp = otpState.purpose.equals("login", ignoreCase = true)
+                    Surface(
+                        shape = RoundedCornerShape(RaqRadius.xl),
+                        color = RaqCardSurface,
+                        border = BorderStroke(1.dp, RaqCardStroke),
+                        shadowElevation = 4.dp
+                    ) {
+                        Column(modifier = Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(RaqEmerald.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Filled.MarkEmailRead, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(24.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (isLoginOtp) "تأكيد تسجيل الدخول" else "خطوة أخيرة لتفعيل حسابك",
+                                        color = RaqTextPrimary,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 18.sp
+                                    )
+                                    Text(
+                                        text = otpState.email,
+                                        color = RaqGold,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = if (isLoginOtp) {
+                                    "لأمان حسابك في رقميات، أرسلنا رمزاً من 6 أرقام إلى بريدك الإلكتروني. أدخله للمتابعة فوراً."
+                                } else {
+                                    "أهلاً بك في رقميات! أدخل رمز التفعيل المكون من 6 أرقام الذي وصل إلى بريدك لتبدأ التسوق."
+                                },
+                                color = RaqTextSecondary,
+                                fontSize = 13.5.sp,
+                                lineHeight = 20.sp
+                            )
+
+                            EditableSegmentedOtpInput(
+                                code = otpCode,
+                                onCodeChange = { otpCode = it },
+                                accent = RaqGold,
+                                onPasteClick = {
+                                    val clip = clipboardManager.getText()?.text.orEmpty()
+                                    val pasted = DigitNormalizer.digitsOnly(clip, 6)
+                                    if (pasted.length == 6) {
+                                        otpCode = pasted
+                                        viewModel.showToast("تم لصق الرمز بنجاح ✓")
+                                    } else {
+                                        viewModel.showToast("انسخ الرمز من البريد أولاً ثم اضغط هنا")
+                                    }
+                                }
+                            )
+
+                            Button(
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    viewModel.verifyEmailOtp(otpCode)
+                                },
+                                enabled = !uiState.isAuthBusy && otpCode.length == 6,
+                                shape = RoundedCornerShape(RaqRadius.pill),
+                                colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
+                                modifier = Modifier.fillMaxWidth().height(54.dp)
+                            ) {
+                                Text(
+                                    text = when {
+                                        uiState.isAuthBusy -> "جاري التحقق..."
+                                        isLoginOtp -> "تأكيد الدخول والمتابعة"
+                                        else -> "تفعيل الحساب والانطلاق"
+                                    },
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TextButton(
+                                    onClick = { viewModel.resendEmailOtp() },
+                                    enabled = !uiState.isAuthBusy
+                                ) {
+                                    Icon(Icons.Filled.Refresh, contentDescription = null, tint = RaqGold, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("إرسال رمز جديد", color = RaqGold, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                }
+                                TextButton(
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        viewModel.cancelEmailOtp()
+                                    },
+                                    enabled = !uiState.isAuthBusy
+                                ) {
+                                    Text(if (isLoginOtp) "العودة للدخول" else "تعديل البيانات", color = RaqTextSecondary, fontSize = 12.5.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                else -> key("auth_form_$step") {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        // Obsidian Editorial Welcome Header Card
+                        Surface(
+                            shape = RoundedCornerShape(RaqRadius.xl),
+                            color = Color(0xFF0A0D16)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(Color(0xFF090C14), Color(0xFF101B33), Color(0xFF081428))
+                                        )
+                                    )
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(160.dp)
+                                        .align(Alignment.TopEnd)
+                                        .background(
+                                            Brush.radialGradient(
+                                                listOf(Color(0xFF0A84FF).copy(alpha = 0.28f), Color.Transparent)
+                                            )
+                                        )
+                                )
+                                Column(
+                                    modifier = Modifier.padding(20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = when (step) {
+                                            "register" -> "انضم إلى عائلة رقميات"
+                                            "forgot" -> "استعادة حسابك بسرعة"
+                                            else -> "مرحباً بعودتك"
+                                        },
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 22.sp
+                                    )
+                                    Text(
+                                        text = when (step) {
+                                            "register" -> "ثوانٍ معدودة تفصلك عن تسوّق أحدث الأجهزة واللابتوبات بضمان حقيقي."
+                                            "forgot" -> "لا تقلق! سنرسل لك رمزاً سريعاً لتستعيد وصولك خلال لحظات."
+                                            else -> "سجّل دخولك لمتابعة طلباتك، إدارة محفظتك، والاستفادة من العروض الحصرية."
+                                        },
+                                        color = Color(0xFFAEC0DD),
+                                        fontSize = 13.sp,
+                                        lineHeight = 19.sp
+                                    )
+                                }
                             }
                         }
 
-                        Button(
-                            onClick = {
-                                focusManager.clearFocus()
-                                viewModel.loginNative(loginId, loginPw)
-                            },
-                            enabled = !uiState.isAuthBusy,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
-                            modifier = Modifier.fillMaxWidth().height(52.dp)
-                        ) {
-                            Text(if (uiState.isAuthBusy) "جاري تسجيل الدخول..." else "تسجيل الدخول الآن", fontWeight = FontWeight.ExtraBold)
-                        }
-
-                        HorizontalDivider(color = RaqBorderSubtle, modifier = Modifier.padding(vertical = 4.dp))
-
-                        OutlinedButton(
-                            onClick = {
-                                focusManager.clearFocus()
-                                viewModel.launchGoogleLogin()
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, RaqCyan),
-                            modifier = Modifier.fillMaxWidth().height(50.dp)
-                        ) {
-                            Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = RaqCyan)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("المتابعة السريعة عبر حساب Google", color = RaqTextPrimary, fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    "register" -> {
-                        Text("إنشاء حساب جديد في رقميات", style = MaterialTheme.typography.headlineMedium, color = RaqTextPrimary)
+                        // Sleek Apple Segmented 2-Tab Mode Switcher (Login | Register)
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = RaqDeepNavy,
-                            border = BorderStroke(1.dp, RaqEmerald.copy(alpha = 0.35f))
+                            shape = RoundedCornerShape(RaqRadius.pill),
+                            color = RaqCardElevated,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(16.dp))
-                                Text(
-                                    text = "سيصلك رمز تحقق (OTP) من 6 أرقام إلى بريدك الإلكتروني لتفعيل حسابك بأمان.",
-                                    color = RaqTextSecondary,
-                                    fontSize = 11.sp,
-                                    lineHeight = 17.sp
-                                )
+                                val isLoginTab = step == "login"
+                                val isRegisterTab = step == "register"
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(RaqRadius.pill))
+                                        .bounceClick {
+                                            focusManager.clearFocus()
+                                            mode = "login"
+                                        },
+                                    shape = RoundedCornerShape(RaqRadius.pill),
+                                    color = if (isLoginTab) RaqGold else Color.Transparent
+                                ) {
+                                    Text(
+                                        text = "تسجيل الدخول",
+                                        color = if (isLoginTab) RaqOnPrimary else RaqTextSecondary,
+                                        fontWeight = if (isLoginTab) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 13.sp,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 11.dp)
+                                    )
+                                }
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(RaqRadius.pill))
+                                        .bounceClick {
+                                            focusManager.clearFocus()
+                                            mode = "register"
+                                        },
+                                    shape = RoundedCornerShape(RaqRadius.pill),
+                                    color = if (isRegisterTab) RaqGold else Color.Transparent
+                                ) {
+                                    Text(
+                                        text = "حساب جديد",
+                                        color = if (isRegisterTab) RaqOnPrimary else RaqTextSecondary,
+                                        fontWeight = if (isRegisterTab) FontWeight.Bold else FontWeight.Medium,
+                                        fontSize = 13.sp,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 11.dp)
+                                    )
+                                }
                             }
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = firstName,
-                                onValueChange = { firstName = it },
-                                label = { Text("الاسم الأول *") },
-                                singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = lastName,
-                                onValueChange = { lastName = it },
-                                label = { Text("الكنية (اختياري)") },
-                                singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        OutlinedTextField(
-                            value = regEmail,
-                            onValueChange = { regEmail = it },
-                            label = { Text("البريد الإلكتروني *") },
-                            leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null, tint = RaqGold) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedTextField(
-                            value = regPhone,
-                            onValueChange = { regPhone = DigitNormalizer.phoneChars(it) },
-                            label = { Text("رقم الهاتف (اختياري)") },
-                            leadingIcon = { Icon(Icons.Filled.PhoneAndroid, contentDescription = null, tint = RaqCyan) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedTextField(
-                            value = regPw,
-                            onValueChange = { regPw = it },
-                            label = { Text("كلمة المرور (8 خانات على الأقل) *") },
-                            leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = RaqGold) },
-                            trailingIcon = {
-                                IconButton(onClick = { showRegPw = !showRegPw }) {
-                                    Icon(
-                                        imageVector = if (showRegPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                        contentDescription = "إظهار أو إخفاء كلمة المرور",
-                                        tint = RaqTextSecondary
-                                    )
-                                }
-                            },
-                            visualTransformation = if (showRegPw) VisualTransformation.None else PasswordVisualTransformation(),
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        OutlinedTextField(
-                            value = regConfirmPw,
-                            onValueChange = { regConfirmPw = it },
-                            label = { Text("تأكيد كلمة المرور *") },
-                            leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = RaqGold) },
-                            trailingIcon = {
-                                IconButton(onClick = { showRegConfirmPw = !showRegConfirmPw }) {
-                                    Icon(
-                                        imageVector = if (showRegConfirmPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                        contentDescription = "إظهار أو إخفاء كلمة المرور",
-                                        tint = RaqTextSecondary
-                                    )
-                                }
-                            },
-                            visualTransformation = if (showRegConfirmPw) VisualTransformation.None else PasswordVisualTransformation(),
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Button(
-                            onClick = {
-                                focusManager.clearFocus()
-                                viewModel.registerNative(firstName, lastName, regEmail, regPhone, regPw, regConfirmPw)
-                            },
-                            enabled = !uiState.isAuthBusy,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
-                            modifier = Modifier.fillMaxWidth().height(52.dp)
+                        Surface(
+                            shape = RoundedCornerShape(RaqRadius.xl),
+                            color = RaqCardSurface,
+                            border = BorderStroke(0.9.dp, RaqCardStroke),
+                            shadowElevation = 2.dp
                         ) {
-                            Text(
-                                text = if (uiState.isAuthBusy) "جاري إنشاء الحساب وإرسال الرمز..." else "إنشاء الحساب وإرسال رمز التحقق",
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
+                            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                when (step) {
+                                    "login" -> {
+                                        TextField(
+                                            value = loginId,
+                                            onValueChange = { loginId = it },
+                                            placeholder = { Text("البريد الإلكتروني أو اسم المستخدم", color = RaqTextMuted, fontSize = 13.5.sp) },
+                                            leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null, tint = RaqGold) },
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(RaqRadius.md),
+                                            colors = fieldColors,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        TextField(
+                                            value = loginPw,
+                                            onValueChange = { loginPw = it },
+                                            placeholder = { Text("كلمة المرور", color = RaqTextMuted, fontSize = 13.5.sp) },
+                                            leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = RaqGold) },
+                                            trailingIcon = {
+                                                IconButton(onClick = { showLoginPw = !showLoginPw }) {
+                                                    Icon(
+                                                        imageVector = if (showLoginPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                                        contentDescription = "إظهار أو إخفاء كلمة المرور",
+                                                        tint = RaqTextSecondary
+                                                    )
+                                                }
+                                            },
+                                            visualTransformation = if (showLoginPw) VisualTransformation.None else PasswordVisualTransformation(),
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(RaqRadius.md),
+                                            colors = fieldColors,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
 
-                        HorizontalDivider(color = RaqBorderSubtle, modifier = Modifier.padding(vertical = 4.dp))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.End
+                                        ) {
+                                            TextButton(
+                                                onClick = {
+                                                    focusManager.clearFocus()
+                                                    if (forgotEmail.isBlank() && loginId.contains("@")) {
+                                                        forgotEmail = loginId.trim()
+                                                    }
+                                                    mode = "forgot"
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
+                                            ) {
+                                                Text("نسيت كلمة المرور؟", color = RaqGold, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                            }
+                                        }
 
-                        OutlinedButton(
-                            onClick = {
-                                focusManager.clearFocus()
-                                viewModel.launchGoogleLogin()
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, RaqCyan),
-                            modifier = Modifier.fillMaxWidth().height(50.dp)
-                        ) {
-                            Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = RaqCyan)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("التسجيل السريع عبر حساب Google", color = RaqTextPrimary, fontWeight = FontWeight.Bold)
-                        }
-                    }
+                                        Button(
+                                            onClick = {
+                                                focusManager.clearFocus()
+                                                viewModel.loginNative(loginId, loginPw)
+                                            },
+                                            enabled = !uiState.isAuthBusy,
+                                            shape = RoundedCornerShape(RaqRadius.pill),
+                                            colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
+                                            modifier = Modifier.fillMaxWidth().height(54.dp)
+                                        ) {
+                                            Text(if (uiState.isAuthBusy) "جاري الدخول..." else "دخول", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        }
 
-                    else -> {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("استعادة كلمة المرور", style = MaterialTheme.typography.headlineMedium, color = RaqTextPrimary)
-                            TextButton(
-                                onClick = {
-                                    focusManager.clearFocus()
-                                    mode = "login"
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            HorizontalDivider(color = RaqBorderSubtle, modifier = Modifier.weight(1f))
+                                            Text("أو", color = RaqTextMuted, fontSize = 12.sp)
+                                            HorizontalDivider(color = RaqBorderSubtle, modifier = Modifier.weight(1f))
+                                        }
+
+                                        Surface(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(52.dp)
+                                                .clip(RoundedCornerShape(RaqRadius.pill))
+                                                .bounceClick {
+                                                    focusManager.clearFocus()
+                                                    viewModel.launchGoogleLogin()
+                                                },
+                                            shape = RoundedCornerShape(RaqRadius.pill),
+                                            color = RaqCardElevated,
+                                            border = BorderStroke(0.9.dp, RaqCardStroke)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxSize(),
+                                                horizontalArrangement = Arrangement.Center,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = RaqGold, modifier = Modifier.size(20.dp))
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("المتابعة السريعة عبر Google", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                            }
+                                        }
+                                    }
+
+                                    "register" -> {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            TextField(
+                                                value = firstName,
+                                                onValueChange = { firstName = it },
+                                                placeholder = { Text("الاسم الأول *", color = RaqTextMuted, fontSize = 13.sp) },
+                                                singleLine = true,
+                                                shape = RoundedCornerShape(RaqRadius.md),
+                                                colors = fieldColors,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            TextField(
+                                                value = lastName,
+                                                onValueChange = { lastName = it },
+                                                placeholder = { Text("الكنية", color = RaqTextMuted, fontSize = 13.sp) },
+                                                singleLine = true,
+                                                shape = RoundedCornerShape(RaqRadius.md),
+                                                colors = fieldColors,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        TextField(
+                                            value = regEmail,
+                                            onValueChange = { regEmail = it },
+                                            placeholder = { Text("البريد الإلكتروني *", color = RaqTextMuted, fontSize = 13.5.sp) },
+                                            leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null, tint = RaqGold) },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(RaqRadius.md),
+                                            colors = fieldColors,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        TextField(
+                                            value = regPhone,
+                                            onValueChange = { regPhone = DigitNormalizer.phoneChars(it) },
+                                            placeholder = { Text("رقم الهاتف (اختياري)", color = RaqTextMuted, fontSize = 13.5.sp) },
+                                            leadingIcon = { Icon(Icons.Filled.PhoneAndroid, contentDescription = null, tint = RaqCyan) },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(RaqRadius.md),
+                                            colors = fieldColors,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        TextField(
+                                            value = regPw,
+                                            onValueChange = { regPw = it },
+                                            placeholder = { Text("كلمة المرور (8 خانات فأكثر) *", color = RaqTextMuted, fontSize = 13.5.sp) },
+                                            leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = RaqGold) },
+                                            trailingIcon = {
+                                                IconButton(onClick = { showRegPw = !showRegPw }) {
+                                                    Icon(
+                                                        imageVector = if (showRegPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                                        contentDescription = "إظهار أو إخفاء كلمة المرور",
+                                                        tint = RaqTextSecondary
+                                                    )
+                                                }
+                                            },
+                                            visualTransformation = if (showRegPw) VisualTransformation.None else PasswordVisualTransformation(),
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(RaqRadius.md),
+                                            colors = fieldColors,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        TextField(
+                                            value = regConfirmPw,
+                                            onValueChange = { regConfirmPw = it },
+                                            placeholder = { Text("تأكيد كلمة المرور *", color = RaqTextMuted, fontSize = 13.5.sp) },
+                                            leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = RaqGold) },
+                                            trailingIcon = {
+                                                IconButton(onClick = { showRegConfirmPw = !showRegConfirmPw }) {
+                                                    Icon(
+                                                        imageVector = if (showRegConfirmPw) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                                        contentDescription = "إظهار أو إخفاء كلمة المرور",
+                                                        tint = RaqTextSecondary
+                                                    )
+                                                }
+                                            },
+                                            visualTransformation = if (showRegConfirmPw) VisualTransformation.None else PasswordVisualTransformation(),
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(RaqRadius.md),
+                                            colors = fieldColors,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Button(
+                                            onClick = {
+                                                focusManager.clearFocus()
+                                                viewModel.registerNative(firstName, lastName, regEmail, regPhone, regPw, regConfirmPw)
+                                            },
+                                            enabled = !uiState.isAuthBusy,
+                                            shape = RoundedCornerShape(RaqRadius.pill),
+                                            colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
+                                            modifier = Modifier.fillMaxWidth().height(54.dp)
+                                        ) {
+                                            Text(
+                                                text = if (uiState.isAuthBusy) "جاري تجهيز حسابك..." else "إنشاء حسابي الآن",
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 15.sp
+                                            )
+                                        }
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            HorizontalDivider(color = RaqBorderSubtle, modifier = Modifier.weight(1f))
+                                            Text("أو", color = RaqTextMuted, fontSize = 12.sp)
+                                            HorizontalDivider(color = RaqBorderSubtle, modifier = Modifier.weight(1f))
+                                        }
+
+                                        Surface(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(52.dp)
+                                                .clip(RoundedCornerShape(RaqRadius.pill))
+                                                .bounceClick {
+                                                    focusManager.clearFocus()
+                                                    viewModel.launchGoogleLogin()
+                                                },
+                                            shape = RoundedCornerShape(RaqRadius.pill),
+                                            color = RaqCardElevated,
+                                            border = BorderStroke(0.9.dp, RaqCardStroke)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxSize(),
+                                                horizontalArrangement = Arrangement.Center,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(Icons.Filled.AccountCircle, contentDescription = null, tint = RaqGold, modifier = Modifier.size(20.dp))
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("التسجيل بضغطة واحدة عبر Google", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                            }
+                                        }
+                                    }
+
+                                    else -> {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("استعادة كلمة المرور", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                            TextButton(
+                                                onClick = {
+                                                    focusManager.clearFocus()
+                                                    mode = "login"
+                                                }
+                                            ) {
+                                                Text("رجوع", color = RaqGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            }
+                                        }
+                                        Text(
+                                            text = "أدخل بريدك الإلكتروني وسنرسل لك فوراً رمزاً مكوناً من 6 أرقام لتعيين كلمة مرور جديدة.",
+                                            color = RaqTextSecondary,
+                                            fontSize = 13.sp,
+                                            lineHeight = 20.sp
+                                        )
+                                        TextField(
+                                            value = forgotEmail,
+                                            onValueChange = { forgotEmail = it },
+                                            placeholder = { Text("البريد الإلكتروني المسجل", color = RaqTextMuted, fontSize = 13.5.sp) },
+                                            leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null, tint = RaqGold) },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(RaqRadius.md),
+                                            colors = fieldColors,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Button(
+                                            onClick = {
+                                                focusManager.clearFocus()
+                                                viewModel.requestPasswordReset(forgotEmail)
+                                            },
+                                            enabled = !uiState.isAuthBusy,
+                                            shape = RoundedCornerShape(RaqRadius.pill),
+                                            colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
+                                            modifier = Modifier.fillMaxWidth().height(54.dp)
+                                        ) {
+                                            Text(if (uiState.isAuthBusy) "جاري الإرسال..." else "إرسال رمز الاستعادة", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                        }
+                                    }
                                 }
-                            ) {
-                                Text("رجوع للدخول", color = RaqGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
-                        }
-                        Text(
-                            text = "أدخل بريدك الإلكتروني المسجل وسنرسل لك فوراً رمز استعادة مكوناً من 6 أرقام لتعيين كلمة مرور جديدة من داخل التطبيق مباشرة.",
-                            color = RaqTextSecondary,
-                            fontSize = 13.sp,
-                            lineHeight = 20.sp
-                        )
-                        OutlinedTextField(
-                            value = forgotEmail,
-                            onValueChange = { forgotEmail = it },
-                            label = { Text("البريد الإلكتروني المسجل") },
-                            leadingIcon = { Icon(Icons.Filled.Email, contentDescription = null, tint = RaqCyan) },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Button(
-                            onClick = {
-                                runCatching { focusManager.clearFocus() }
-                                viewModel.requestPasswordReset(forgotEmail)
-                            },
-                            enabled = !uiState.isAuthBusy,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = RaqCyan, contentColor = RaqOnPrimary),
-                            modifier = Modifier.fillMaxWidth().height(52.dp)
-                        ) {
-                            Text(
-                                text = if (uiState.isAuthBusy) "جاري إرسال رمز الاستعادة..." else "إرسال رمز الاستعادة (6 أرقام)",
-                                fontWeight = FontWeight.ExtraBold
-                            )
                         }
                     }
                 }
-            }
-        }
-            }
             }
         }
     }

@@ -96,6 +96,41 @@ def _parse_json_body(request):
     return request.POST.dict() if hasattr(request.POST, "dict") else {}
 
 
+def api_app_otp_fill_redirect(request):
+    """
+    Lightweight mobile landing page linked from OTP emails so a customer in Gmail
+    can tap once to copy the 6-digit code OR launch Raqamiyat App with the code pre-filled.
+    """
+    import html as _html
+    from django.http import HttpResponse
+
+    raw_code = _normalize_digits(request.GET.get("code", ""))
+    code = "".join(ch for ch in raw_code if ch.isdigit())[:6]
+    safe_code = _html.escape(code)
+    deep_link = f"raqamiyat://otp?code={safe_code}" if code else "raqamiyat://open"
+    html_body = f"""<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>رمز التحقق — رقميات</title>
+<style>body{{margin:0;background:#07090e;color:#f5f7fa;font-family:-apple-system,Tahoma,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;box-sizing:border-box}}
+.card{{max-width:400px;width:100%;background:#161923;border:1px solid #262a38;border-radius:24px;padding:28px;text-align:center}}
+.code{{font-size:36px;font-weight:900;letter-spacing:8px;background:#07090e;padding:14px 20px;border-radius:16px;margin:16px 0;color:#47a3ff;font-family:monospace;user-select:all}}
+.btn{{display:block;width:100%;padding:14px;border:0;border-radius:50px;background:#0a84ff;color:#fff;font-size:15px;font-weight:700;text-decoration:none;margin-top:12px;cursor:pointer;box-sizing:border-box}}
+.btn2{{background:#202432;color:#f5f7fa}}</style></head>
+<body><div class="card">
+<h2 style="margin:0 0 8px">رمز التحقق من رقميات</h2>
+<p style="color:#a7b0c0;font-size:14px;margin:0">اضغط لنسخ الرمز أو فتح التطبيق وإدخاله مباشرة:</p>
+<div class="code" id="otpCode">{safe_code}</div>
+<button class="btn" onclick="copyOtp()">نسخ الرمز</button>
+<a class="btn btn2" href="{deep_link}">فتح التطبيق وتعبئة الرمز تلقائياً</a>
+<p id="copiedMsg" style="color:#30d158;font-size:13px;display:none;margin-top:10px">تم نسخ الرمز بنجاح!</p>
+</div>
+<script>
+function copyOtp(){{var c=document.getElementById('otpCode').innerText;if(navigator.clipboard){{navigator.clipboard.writeText(c);}}document.getElementById('copiedMsg').style.display='block';}}
+setTimeout(function(){{window.location.href="{deep_link}";}},250);
+</script></body></html>"""
+    return HttpResponse(html_body)
+
+
 def api_app_home_feed(request):
     """
     Comprehensive Native Home Feed for Raqamiyat Android App:
@@ -118,7 +153,7 @@ def api_app_home_feed(request):
     active_gw_names = [g["name"] for g in live_gateways if g.get("type") in ("gateway", "api_gateway") and not g.get("is_unavailable")]
     dynamic_gw_banner_title = " • ".join(active_gw_names[:4]) if active_gw_names else "محفظة رقميات الفورية"
 
-    cache_key = f"api_app_home_feed_v5_{store_key}"
+    cache_key = f"api_app_home_feed_v6_{store_key}"
     cached = cache.get(cache_key)
     if cached and request.GET.get("nocache") != "1":
         fresh_payload = dict(cached)
@@ -258,17 +293,17 @@ def api_app_home_feed(request):
     banners_out.extend([
         {
             "id": "promo_instant",
-            "tag": "أجهزة أصلية 100%",
-            "title": "أحدث الهواتف الذكية واللابتوبات والأجهزة التقنية",
-            "subtitle": "تشكيلة مختارة بأفضل الأسعار بالدولار والليرة السورية مع ضمان متجر رقميات الرسمي",
+            "tag": "جديد رقميات",
+            "title": "هواتف ولابتوبات أصلية بأسعار منافسة",
+            "subtitle": "ضمان رسمي حقيقي وتجربة تسوق واضحة بالدولار أو الليرة السورية.",
             "action_type": "catalog",
             "action_target": "all",
         },
         {
             "id": "promo_gateways",
-            "tag": "بوابات دفع رسمية",
-            "title": dynamic_gw_banner_title,
-            "subtitle": "اشحن محفظتك أو ادفع مباشرة بالدولار والليرة السورية بأمان تام",
+            "tag": "شحن سريع وآمن",
+            "title": "اشحن محفظتك بالطريقة التي تريحك",
+            "subtitle": f"ادفع بسهولة عبر {dynamic_gw_banner_title} في خطوات بسيطة.",
             "action_type": "wallet",
             "action_target": "",
         },

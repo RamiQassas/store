@@ -57,7 +57,7 @@ fun HomeScreen(
             .fillMaxSize()
             .background(RaqObsidian),
         contentPadding = PaddingValues(top = 12.dp, bottom = 108.dp),
-        verticalArrangement = Arrangement.spacedBy(26.dp)
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
         // Offline Warning if disconnected
         if (!uiState.isOnline) {
@@ -113,25 +113,27 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
+                        val firstWord = if (uiState.isAuthenticated) {
+                            uiState.userProfile.fullName.ifBlank { uiState.userProfile.username }
+                                .trim().split(Regex("\\s+")).firstOrNull().orEmpty()
+                        } else ""
                         Text(
-                            text = if (uiState.isAuthenticated) {
-                                val name = uiState.userProfile.fullName.ifBlank { uiState.userProfile.username }
-                                if (name.isNotBlank()) "أهلاً، ${name.split(" ").first()}" else "اكتشف التقنية"
-                            } else {
-                                "اكتشف التقنية"
-                            },
+                            text = if (firstWord.length in 2..14) "أهلاً، $firstWord" else "أهلاً بك في رقميات",
                             color = RaqTextPrimary,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 28.sp,
-                            letterSpacing = (-0.6).sp,
+                            fontSize = 24.sp,
+                            letterSpacing = 0.sp,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "أجهزة تقنية أصلية مختارة بعناية",
+                            text = "هواتف ولابتوبات أصلية بضمان حقيقي",
                             color = RaqTextSecondary,
                             fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
@@ -192,14 +194,15 @@ fun HomeScreen(
                     }
                 }
 
-                // Seamless Apple-Style Search Pill
+                        // Sleek Apple-Style Search Pill
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(RaqRadius.md))
                         .bounceClick { viewModel.openSearchWithFilter("all") },
                     shape = RoundedCornerShape(RaqRadius.md),
-                    color = RaqCardElevated
+                    color = RaqCardSurface,
+                    border = BorderStroke(0.8.dp, RaqCardStroke)
                 ) {
                     Row(
                         modifier = Modifier
@@ -285,11 +288,14 @@ fun HomeScreen(
                             val banner = heroBanners.getOrNull(idx)
                             val showcaseProd = heroProducts.getOrNull(idx)
                             if (banner != null) {
+                                val cleanTitle = if (banner.title.contains("ShamCash", ignoreCase = true) || banner.title.contains("•")) {
+                                    "وسائل دفع مرنة وسريعة"
+                                } else banner.title
                                 EditorialHeroCard(
                                     tag = banner.tag.ifBlank { "جديد رقميات" },
-                                    title = banner.title,
-                                    subtitle = banner.subtitle,
-                                    ctaLabel = "استكشف الآن",
+                                    title = cleanTitle,
+                                    subtitle = banner.subtitle.ifBlank { "اختر جهازك القادم بثقة تامة وضمان معتمد." },
+                                    ctaLabel = if (banner.actionType == "wallet") "افتح المحفظة" else "تسوّق الآن",
                                     imageUrl = showcaseProd?.imageUrl.orEmpty(),
                                     onClick = { viewModel.handleBannerClick(banner) }
                                 )
@@ -552,25 +558,25 @@ private fun EditorialHeroCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(286.dp)
+            .height(232.dp)
             .clip(RoundedCornerShape(RaqRadius.xl))
             .bounceClick(onClick = onClick),
         shape = RoundedCornerShape(RaqRadius.xl),
-        color = Color(0xFF0B0E17)
+        color = Color(0xFF0A0D16),
+        shadowElevation = 6.dp
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.linearGradient(
-                        listOf(Color(0xFF0A0D16), Color(0xFF10192D), Color(0xFF081428))
+                        listOf(Color(0xFF090C14), Color(0xFF101B33), Color(0xFF081428))
                     )
                 )
         ) {
-            // Subtle Electric Blue Studio Halo
             Box(
                 modifier = Modifier
-                    .size(220.dp)
+                    .size(210.dp)
                     .align(Alignment.TopEnd)
                     .background(
                         Brush.radialGradient(
@@ -582,22 +588,23 @@ private fun EditorialHeroCard(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(22.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Column(
                     modifier = Modifier
-                        .weight(1.15f)
+                        .weight(1.25f)
                         .fillMaxHeight(),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Surface(
                         shape = RoundedCornerShape(RaqRadius.pill),
-                        color = Color(0xFF0A84FF).copy(alpha = 0.20f)
+                        color = Color(0xFF0A84FF).copy(alpha = 0.22f)
                     ) {
                         Text(
                             text = tag,
-                            color = Color(0xFF60B2FF),
+                            color = Color(0xFF7AC0FF),
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
                             maxLines = 1,
@@ -605,21 +612,21 @@ private fun EditorialHeroCard(
                         )
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
                             text = title,
                             color = Color.White,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 22.sp,
-                            lineHeight = 28.sp,
-                            maxLines = 3,
+                            fontSize = 20.sp,
+                            lineHeight = 27.sp,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (subtitle.isNotBlank()) {
                             Text(
                                 text = subtitle,
-                                color = Color(0xFFB4BCD0),
-                                fontSize = 12.5.sp,
+                                color = Color(0xFFB7C3DA),
+                                fontSize = 12.sp,
                                 lineHeight = 18.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
@@ -643,14 +650,12 @@ private fun EditorialHeroCard(
                 }
 
                 if (imageUrl.isNotBlank()) {
-                    Spacer(modifier = Modifier.width(12.dp))
                     Box(
                         modifier = Modifier
-                            .weight(0.85f)
-                            .fillMaxHeight()
+                            .size(124.dp)
                             .clip(RoundedCornerShape(RaqRadius.lg))
-                            .background(Color.White.copy(alpha = 0.06f))
-                            .padding(10.dp),
+                            .background(Color.White)
+                            .padding(8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         AsyncImage(
@@ -732,7 +737,9 @@ private fun WideSpotlightProductCard(
             .clip(RoundedCornerShape(RaqRadius.xl))
             .bounceClick(onClick = onCardClick),
         shape = RoundedCornerShape(RaqRadius.xl),
-        color = RaqCardSurface
+        color = RaqCardSurface,
+        border = BorderStroke(0.8.dp, RaqCardStroke),
+        shadowElevation = RaqElevation.sm
     ) {
         Column {
             Box(
@@ -1091,8 +1098,10 @@ fun CategoriesScreen(
                 text = "التصنيفات",
                 color = RaqTextPrimary,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 28.sp,
-                letterSpacing = (-0.6).sp
+                fontSize = 27.sp,
+                maxLines = 1,
+                softWrap = false,
+                letterSpacing = 0.sp
             )
             Text(
                 text = "${filteredProducts.size} منتج متاح للتصفح",
@@ -1228,21 +1237,41 @@ fun SearchAndFilterScreen(
             .fillMaxSize()
             .background(RaqObsidian)
     ) {
-        // Editorial Search Title + Sort Trigger
+        // Editorial Search Title + Back + Sort Trigger (LetterSpacing 0.sp so "البحث" NEVER splits!)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 10.dp),
+                .padding(start = 16.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(
-                text = "البحث",
-                color = RaqTextPrimary,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 28.sp,
-                letterSpacing = (-0.6).sp
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .bounceClick { viewModel.closeSearchScreen() },
+                    shape = CircleShape,
+                    color = RaqCardSurface,
+                    border = BorderStroke(0.8.dp, RaqCardStroke)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = RaqTextPrimary, modifier = Modifier.size(19.dp))
+                    }
+                }
+                Text(
+                    text = "البحث",
+                    color = RaqTextPrimary,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 24.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    letterSpacing = 0.sp
+                )
+            }
 
             Box {
                 Surface(
@@ -1250,7 +1279,8 @@ fun SearchAndFilterScreen(
                         .clip(RoundedCornerShape(RaqRadius.pill))
                         .bounceClick { showSortMenu = true },
                     shape = RoundedCornerShape(RaqRadius.pill),
-                    color = RaqCardSurface
+                    color = RaqCardSurface,
+                    border = BorderStroke(0.8.dp, RaqCardStroke)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1263,7 +1293,8 @@ fun SearchAndFilterScreen(
                             color = RaqTextPrimary,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -1295,7 +1326,7 @@ fun SearchAndFilterScreen(
         TextField(
             value = uiState.searchQuery,
             onValueChange = { viewModel.updateSearchQuery(it) },
-            placeholder = { Text("ابحث عن هاتف، لابتوب، سماعة أو كود...", color = RaqTextMuted, fontSize = 14.sp) },
+            placeholder = { Text("ابحث عن هاتف، لابتوب، سماعة أو إكسسوار...", color = RaqTextMuted, fontSize = 14.sp) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = RaqTextMuted, modifier = Modifier.size(20.dp)) },
             trailingIcon = {
                 if (uiState.searchQuery.isNotEmpty()) {
@@ -1307,8 +1338,8 @@ fun SearchAndFilterScreen(
             singleLine = true,
             shape = RoundedCornerShape(RaqRadius.md),
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = RaqCardElevated,
-                unfocusedContainerColor = RaqCardElevated,
+                focusedContainerColor = RaqCardSurface,
+                unfocusedContainerColor = RaqCardSurface,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
                 focusedTextColor = RaqTextPrimary,
@@ -1340,7 +1371,8 @@ fun SearchAndFilterScreen(
                         .clip(RoundedCornerShape(RaqRadius.pill))
                         .bounceClick { viewModel.updateSearchFilter(key) },
                     shape = RoundedCornerShape(RaqRadius.pill),
-                    color = if (selected) RaqGold else RaqCardSurface
+                    color = if (selected) RaqGold else RaqCardSurface,
+                    border = if (!selected) BorderStroke(0.8.dp, RaqCardStroke) else null
                 ) {
                     Text(
                         text = label,
@@ -1353,82 +1385,45 @@ fun SearchAndFilterScreen(
             }
         }
 
-        // Instant Visual Suggestions Strip while Typing (Thumbnails + Prices + Direct Jump)
-        if (uiState.searchQuery.trim().length >= 2 && results.isNotEmpty()) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                shape = RoundedCornerShape(RaqRadius.lg),
-                color = RaqCardSurface
+        // Trending Quick Tags when Search Query is Empty (Clean single-mode layout, ZERO overlapped grid!)
+        if (uiState.searchQuery.isBlank()) {
+            val quickTags = listOf("iPhone", "Samsung", "شاحن", "سماعة", "لابتوب")
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                    Text(
-                        text = "اقتراحات فورية",
-                        color = RaqTextMuted,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
-                    results.take(3).forEachIndexed { idx, prod ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { viewModel.openProduct(prod) }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(RaqStudioImageBg)
-                                    .padding(4.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (prod.imageUrl.isNotBlank()) {
-                                    AsyncImage(
-                                        model = ImageRequest.Builder(context).data(prod.imageUrl).crossfade(true).build(),
-                                        contentDescription = prod.name,
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                } else {
-                                    Icon(Icons.Filled.Devices, contentDescription = null, tint = RaqTextMuted, modifier = Modifier.size(20.dp))
-                                }
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(prod.name, color = RaqTextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(prod.categoryName, color = RaqTextMuted, fontSize = 11.sp, maxLines = 1)
-                            }
-                            Text(
-                                text = CurrencyFormatter.formatPrimary(prod.priceUsd, uiState.preferredCurrency, uiState.sypRate),
-                                color = RaqGold,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp
-                            )
-                        }
-                        if (idx < results.take(3).lastIndex) {
-                            HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 14.dp))
-                        }
+                items(quickTags) { tag ->
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(RaqRadius.pill))
+                            .bounceClick { viewModel.updateSearchQuery(tag) },
+                        shape = RoundedCornerShape(RaqRadius.pill),
+                        color = RaqCardElevated
+                    ) {
+                        Text(
+                            text = tag,
+                            color = RaqTextSecondary,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
                     }
                 }
             }
-        } else {
-            Text(
-                text = "${results.size} نتيجة",
-                color = RaqTextMuted,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 22.dp, vertical = 10.dp)
-            )
         }
+
+        Text(
+            text = "${results.size} نتيجة متاحة",
+            color = RaqTextMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 22.dp, vertical = 6.dp)
+        )
 
         if (results.isEmpty()) {
             EmptyStateBox(
                 icon = Icons.Filled.SearchOff,
                 title = "لا توجد نتائج مطابقة",
-                subtitle = "جرب البحث بكلمة أخرى أو إعادة ضبط فلاتر التصفية.",
+                subtitle = "جرّب البحث بكلمة أخرى أو إعادة ضبط الفلاتر.",
                 actionText = "عرض كافة المنتجات",
                 onAction = {
                     viewModel.updateSearchQuery("")
@@ -1439,7 +1434,7 @@ fun SearchAndFilterScreen(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 108.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier.fillMaxSize()
@@ -1621,9 +1616,9 @@ fun ProductDetailScreen(
                     text = product.name,
                     color = RaqTextPrimary,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 25.sp,
+                    fontSize = 24.sp,
                     lineHeight = 32.sp,
-                    letterSpacing = (-0.4).sp
+                    letterSpacing = 0.sp
                 )
 
                 // Clean Price + Quantity Stepper Row (Zero Boxy Borders)

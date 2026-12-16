@@ -319,6 +319,7 @@ private fun RaqamiyatMainShell(
     // Intercept system back whenever not on root Home tab
     val canInterceptBack = !uiState.showOnboarding && (
         uiState.activeTab != BottomNavTab.HOME ||
+            uiState.showSearchScreen ||
             uiState.selectedProduct != null ||
             uiState.showCartScreen ||
             uiState.showWalletScreen ||
@@ -360,10 +361,11 @@ private fun RaqamiyatMainShell(
         return
     }
 
-    // 2. Main Native App Scaffold with Top Header + Persistent 5-Tab Bottom Navigation
+    // 2. Main Native App Scaffold with Top Header + Persistent 5-Tab Bottom Navigation (with Wallet!)
     val hideChromeBars = uiState.showAuthScreen ||
         uiState.fallbackWebUrl != null ||
         uiState.selectedProduct != null ||
+        uiState.showSearchScreen ||
         uiState.showCartScreen ||
         uiState.showWalletScreen ||
         uiState.selectedOrderDetail != null ||
@@ -381,6 +383,7 @@ private fun RaqamiyatMainShell(
         uiState.showCartScreen -> "cart"
         uiState.showWalletScreen -> "wallet"
         uiState.selectedProduct != null -> "product_${uiState.selectedProduct.id}"
+        uiState.showSearchScreen -> "search"
         else -> "tab_${uiState.activeTab.name}"
     }
 
@@ -432,9 +435,10 @@ private fun RaqamiyatMainShell(
             AnimatedContent(
                 targetState = screenRouteKey,
                 transitionSpec = {
-                    (fadeIn(animationSpec = tween(220)) +
-                        slideInVertically(animationSpec = tween(220)) { it / 28 })
-                        .togetherWith(fadeOut(animationSpec = tween(150)))
+                    (fadeIn(animationSpec = tween(250, easing = FastOutSlowInEasing)) +
+                        scaleIn(initialScale = 0.98f, animationSpec = tween(250, easing = FastOutSlowInEasing)) +
+                        slideInVertically(animationSpec = tween(250, easing = FastOutSlowInEasing)) { it / 32 })
+                        .togetherWith(fadeOut(animationSpec = tween(160)))
                 },
                 label = "mainScreenTransition"
             ) { route ->
@@ -483,11 +487,14 @@ private fun RaqamiyatMainShell(
                             viewModel = viewModel
                         )
                     }
+                    route == "search" && uiState.showSearchScreen -> {
+                        SearchAndFilterScreen(uiState = uiState, viewModel = viewModel)
+                    }
                     else -> {
                         when (uiState.activeTab) {
                             BottomNavTab.HOME -> HomeScreen(uiState = uiState, viewModel = viewModel)
                             BottomNavTab.CATEGORIES -> CategoriesScreen(uiState = uiState, viewModel = viewModel)
-                            BottomNavTab.SEARCH -> SearchAndFilterScreen(uiState = uiState, viewModel = viewModel)
+                            BottomNavTab.WALLET -> WalletAndGatewaysScreen(uiState = uiState, viewModel = viewModel, isBottomTab = true)
                             BottomNavTab.ORDERS -> OrdersListScreen(uiState = uiState, viewModel = viewModel)
                             BottomNavTab.ACCOUNT -> AccountHubScreen(uiState = uiState, viewModel = viewModel)
                         }
@@ -541,40 +548,21 @@ private fun RaqamiyatTopAppBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Prominent Wallet Pill in Navigation Bar
+                // Quick Instant Search Button
                 Surface(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .bounceClick { viewModel.openWalletScreen(true) },
-                    shape = RoundedCornerShape(50),
-                    color = RaqGold.copy(alpha = 0.12f)
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .bounceClick { viewModel.openSearchWithFilter("all") },
+                    shape = CircleShape,
+                    color = RaqCardElevated
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Filled.AccountBalanceWallet,
-                            contentDescription = "المحفظة",
-                            tint = RaqGold,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = if (uiState.isAuthenticated) {
-                                CurrencyFormatter.formatPrimary(
-                                    uiState.walletState.balanceUsd,
-                                    uiState.preferredCurrency,
-                                    uiState.sypRate
-                                )
-                            } else {
-                                "المحفظة"
-                            },
-                            color = RaqGold,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            softWrap = false
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = "البحث",
+                            tint = RaqTextPrimary,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -586,7 +574,7 @@ private fun RaqamiyatTopAppBar(
                         .clip(CircleShape)
                         .bounceClick { viewModel.openSupportChat() },
                     shape = CircleShape,
-                    color = RaqCardSurface
+                    color = RaqEmerald.copy(alpha = 0.14f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -605,7 +593,7 @@ private fun RaqamiyatTopAppBar(
                         .clip(CircleShape)
                         .bounceClick { viewModel.openCartScreen(true) },
                     shape = CircleShape,
-                    color = RaqCardSurface
+                    color = RaqCardElevated
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         BadgedBox(
@@ -620,7 +608,7 @@ private fun RaqamiyatTopAppBar(
                             Icon(
                                 imageVector = Icons.Filled.ShoppingBag,
                                 contentDescription = "السلة",
-                                tint = RaqTextPrimary,
+                                tint = RaqGold,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -634,52 +622,87 @@ private fun RaqamiyatTopAppBar(
 
 @Composable
 private fun RaqamiyatLaunchSplashOverlay() {
-    val pulse = rememberInfiniteTransition(label = "splashPulse")
-    val logoScale by pulse.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(750, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "splashLogoScale"
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { revealed = true }
+
+    val entranceScale by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0.72f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "splashEntrance"
     )
+    val entranceAlpha by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0f,
+        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        label = "splashAlpha"
+    )
+    val pulse = rememberInfiniteTransition(label = "splashPulse")
+    val ringScale by pulse.animateFloat(
+        initialValue = 0.85f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ringScale"
+    )
+    val ringAlpha by pulse.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ringAlpha"
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(RaqObsidian, RaqDeepNavy, RaqObsidian)
+                    listOf(Color(0xFF06080E), Color(0xFF0C1426), Color(0xFF06080E))
                 )
             ),
         contentAlignment = Alignment.Center
     ) {
+        // Expanding Electric Blue Halo Pulse
         Box(
             modifier = Modifier
-                .size(260.dp)
+                .size(170.dp)
+                .scale(ringScale)
+                .clip(CircleShape)
+                .border(2.dp, Color(0xFF0A84FF).copy(alpha = ringAlpha), CircleShape)
+        )
+        Box(
+            modifier = Modifier
+                .size(280.dp)
                 .background(
                     Brush.radialGradient(
-                        listOf(RaqGold.copy(alpha = 0.22f), Color.Transparent)
+                        listOf(Color(0xFF0A84FF).copy(alpha = 0.24f), Color.Transparent)
                     )
                 )
         )
+
         Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .scale(entranceScale),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Box(
                 modifier = Modifier
                     .size(116.dp)
-                    .scale(logoScale)
-                    .shadow(24.dp, CircleShape, ambientColor = RaqGold, spotColor = RaqGold)
+                    .shadow(28.dp, CircleShape, ambientColor = Color(0xFF0A84FF), spotColor = Color(0xFF0A84FF))
                     .clip(CircleShape)
-                    .background(RaqCardSurface)
+                    .background(Color(0xFF141824))
                     .border(
-                        width = 1.8.dp,
-                        brush = Brush.linearGradient(listOf(RaqGoldBright, RaqCyan, RaqGoldDeep)),
+                        width = 2.dp,
+                        brush = Brush.linearGradient(listOf(Color(0xFF60B2FF), Color(0xFF0A84FF), Color(0xFF38BDF8))),
                         shape = CircleShape
                     )
-                    .padding(14.dp),
+                    .padding(16.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -689,27 +712,33 @@ private fun RaqamiyatLaunchSplashOverlay() {
                     modifier = Modifier.fillMaxSize()
                 )
             }
+
             Text(
                 text = "رقميات",
-                color = RaqTextPrimary,
+                color = Color.White.copy(alpha = entranceAlpha),
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 30.sp,
-                letterSpacing = (-0.5).sp
+                fontSize = 32.sp,
+                maxLines = 1,
+                softWrap = false,
+                letterSpacing = 0.sp
             )
+
             Text(
-                text = "أجهزتك التقنية بثقة وأناقة",
-                color = RaqTextSecondary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium
+                text = "تسوّق التقنية بذكاء وثقة",
+                color = Color(0xFFA7B3C8).copy(alpha = entranceAlpha),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
             )
+
             LinearProgressIndicator(
                 modifier = Modifier
-                    .padding(top = 6.dp)
-                    .width(92.dp)
+                    .padding(top = 8.dp)
+                    .width(96.dp)
                     .height(3.dp)
                     .clip(RoundedCornerShape(50)),
-                color = RaqGoldBright,
-                trackColor = RaqBorderSubtle
+                color = Color(0xFF0A84FF),
+                trackColor = Color(0xFF1E293B)
             )
         }
     }
@@ -765,7 +794,7 @@ private fun RaqamiyatBottomNavBar(
                     val icon: ImageVector = when (tab) {
                         BottomNavTab.HOME -> Icons.Filled.Home
                         BottomNavTab.CATEGORIES -> Icons.Filled.GridView
-                        BottomNavTab.SEARCH -> Icons.Filled.Search
+                        BottomNavTab.WALLET -> Icons.Filled.AccountBalanceWallet
                         BottomNavTab.ORDERS -> Icons.Filled.ReceiptLong
                         BottomNavTab.ACCOUNT -> Icons.Filled.Person
                     }

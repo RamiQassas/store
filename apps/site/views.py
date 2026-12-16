@@ -72,10 +72,15 @@ def v3_send_otp_email(user, otp_token):
     store_name = active_store.name if active_store else "رقميات"
     store_brand = active_store.name if active_store else "رقميات | RAQAMIYAT"
     
-    subject = f"{otp_token.code} هو رمز التحقق الخاص بك | {store_name}"
+    subject = f"{otp_token.code} — رمز التحقق من {store_name}"
     purpose_text = "لتفعيل حسابك" if otp_token.purpose == OTPToken.Purpose.REGISTRATION else \
                    "لتسجيل الدخول" if otp_token.purpose == OTPToken.Purpose.LOGIN else \
                    "لإتمام العملية"
+    from django.conf import settings as _dj_settings
+    base_site_url = getattr(_dj_settings, "SITE_URL", "https://raqamiyatapp.com").rstrip("/")
+    if active_store and getattr(active_store, "primary_domain", None):
+        base_site_url = f"https://{active_store.primary_domain}"
+    quick_fill_url = f"{base_site_url}/app/otp-fill/?code={otp_token.code}"
 
     html_content = f"""<!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -85,22 +90,30 @@ def v3_send_otp_email(user, otp_token):
 {{
   "@context": "http://schema.org",
   "@type": "EmailMessage",
-  "description": "رمز التحقق الخاص بك في {store_name} هو {otp_token.code}"
+  "description": "رمز التحقق الخاص بك في {store_name} هو {otp_token.code}",
+  "potentialAction": {{
+    "@type": "ViewAction",
+    "target": "{quick_fill_url}",
+    "name": "نسخ الرمز وتعبئته"
+  }}
 }}
 </script>
 </head>
 <body style="margin:0;padding:16px;background-color:#f4f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Tahoma,sans-serif;">
     <span style="display:none!important;visibility:hidden;mso-hide:all;font-size:1px;color:#f4f6fa;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">
-        رمز التحقق الخاص بك: {otp_token.code} — صالح لمدة 10 دقائق ({store_name})
+        {otp_token.code} هو رمز التحقق الخاص بك في {store_name} — صالح لمدة 10 دقائق
     </span>
     <div dir="rtl" style="max-width:480px;margin:0 auto;padding:28px 24px;color:#0f172a;background-color:#ffffff;border-radius:24px;border:1px solid #e2e8f0;">
         <div style="text-align:center;margin-bottom:22px;">
-            <h2 style="color:#0284c7;margin:0;font-size:24px;font-weight:900;">{store_brand}</h2>
+            <h2 style="color:#0057ff;margin:0;font-size:24px;font-weight:900;">{store_brand}</h2>
         </div>
         <div style="background-color:#f8fafc;padding:26px 20px;border-radius:18px;text-align:center;border:1px solid #e2e8f0;">
             <p style="font-size:15px;margin:0 0 12px;color:#475569;">رمز التحقق الخاص بك {purpose_text}:</p>
-            <div style="display:inline-block;padding:14px 28px;background:#0f172a;color:#ffffff;border-radius:14px;font-size:34px;font-weight:900;letter-spacing:8px;font-family:monospace;user-select:all;-webkit-user-select:all;">{otp_token.code}</div>
-            <p style="font-size:12px;margin:14px 0 0;color:#64748b;">يمكنك نسخ الرمز مباشرة من إشعار البريد أو بالضغط المطوّل على الرقم أعلاه.</p>
+            <div style="display:inline-block;padding:14px 28px;background:#0b1220;color:#ffffff;border-radius:14px;font-size:34px;font-weight:900;letter-spacing:8px;font-family:monospace;user-select:all;-webkit-user-select:all;">{otp_token.code}</div>
+            <div style="margin-top:18px;">
+                <a href="{quick_fill_url}" style="display:inline-block;padding:12px 24px;background:#0057ff;color:#ffffff;text-decoration:none;border-radius:50px;font-weight:700;font-size:14px;">نسخ وتعبئة الرمز في التطبيق</a>
+            </div>
+            <p style="font-size:12px;margin:14px 0 0;color:#64748b;">يمكنك أيضاً نسخ الرمز من إشعار البريد أو الضغط على الزر أعلاه لتعبئته فوراً.</p>
             <p style="font-size:11px;margin:8px 0 0;color:#94a3b8;">صالح لمدة 10 دقائق فقط — لا تشاركه مع أي شخص.</p>
         </div>
         <div style="margin-top:22px;padding-top:16px;border-top:1px solid #f1f5f9;text-align:center;">

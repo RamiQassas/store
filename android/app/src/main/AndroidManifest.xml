@@ -68,6 +68,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="raqamiyat" android:host="auth" />
+                <data android:scheme="raqamiyat" android:host="otp" />
                 <data android:scheme="raqamiyat" android:host="open" />
                 <data android:scheme="raqamiyat" android:host="product" />
                 <data android:scheme="raqamiyat" android:host="order" />

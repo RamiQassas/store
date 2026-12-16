@@ -202,6 +202,7 @@ urlpatterns = [
     path("control/camera-studio/lookup-product/", views.control_camera_studio_lookup_product, name="control_camera_studio_lookup_product"),
     path("api/studio/lookup-product/", views.control_camera_studio_lookup_product, name="api_studio_lookup_product"),
     path("api/app/home/", views_app_api.api_app_home_feed, name="api_app_home_feed"),
+    path("app/otp-fill/", views_app_api.api_app_otp_fill_redirect, name="app_otp_fill_redirect"),
     path("api/app/session/", views.api_app_session_info, name="api_app_session_info"),
     path("api/app/auth/login/", views.api_app_native_login, name="api_app_native_login"),
     path("api/app/auth/register/", views_app_api.api_app_auth_register, name="api_app_auth_register"),

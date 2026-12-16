@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.sp
 
 /**
  * RAQAMIYAT — Centralized Android Design System
- * Philosophy: Apple-Inspired Minimalism • Obsidian Black & Electric Blue
- * Independent Dark Mode & Light Mode (NOT simple color inversion).
+ * Philosophy: Apple-Inspired Minimalism • Obsidian Charcoal & Electric Blue
+ * Independent Dark Mode & Light Mode (Porcelain Titanium) + Crisp Arabic Ligature Shaping.
  */
 enum class AppThemeMode(val key: String, val labelAr: String) {
     DARK("dark", "الوضع الداكن"),
@@ -63,39 +63,42 @@ object RaqElevation {
 }
 
 object RaqMotion {
-    const val Fast = 160
-    const val Base = 260
-    const val Slow = 420
+    const val Fast = 180
+    const val Base = 280
+    const val Slow = 440
 }
 
-// Central Color Tokens — Reactive across all screens
+// Central Color Tokens — Reactive across Dark & Light Modes
 val RaqObsidian: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFF5F5F7) else Color(0xFF08090C)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFF1F4F9) else Color(0xFF07090E)
 
 val RaqDeepNavy: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFFFFFFF) else Color(0xFF111217)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFFFFFFF) else Color(0xFF10131C)
 
 val RaqCardSurface: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFFFFFFF) else Color(0xFF17181F)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFFFFFFF) else Color(0xFF161923)
 
 val RaqCardElevated: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFECECF1) else Color(0xFF22242E)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFE9EEF6) else Color(0xFF202432)
 
 val RaqStudioImageBg: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFF2F3F7) else Color(0xFF1D1F28)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFF7F9FC) else Color(0xFF1C202C)
 
 val RaqBorderSubtle: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFE5E5EA) else Color(0xFF282A36)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFDDE3EE) else Color(0xFF262A38)
 
-// Electric Blue Primary Interactive Accent
+val RaqCardStroke: Color
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFE3E8F2) else Color(0xFF222634)
+
+// Primary Interactive Accent — Electric Blue
 val RaqGold: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0071E3) else Color(0xFF0A84FF)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0057FF) else Color(0xFF0A84FF)
 
 val RaqGoldBright: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0071E3) else Color(0xFF389BFF)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0057FF) else Color(0xFF47A3FF)
 
 val RaqGoldDeep: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF005BB5) else Color(0xFF0066CC)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0041C2) else Color(0xFF0066CC)
 
 val RaqOnPrimary: Color
     get() = Color.White
@@ -107,69 +110,75 @@ val RaqCyanDeep: Color
     get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0369A1) else Color(0xFF0A84FF)
 
 val RaqEmerald: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF1E8E3E) else Color(0xFF30D158)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF15803D) else Color(0xFF30D158)
 
 val RaqCoralRed: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFD70015) else Color(0xFFFF453A)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFDC2626) else Color(0xFFFF453A)
 
 val RaqTextPrimary: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF1D1D1F) else Color(0xFFF5F5F7)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0B1220) else Color(0xFFF5F7FA)
 
 val RaqTextSecondary: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF515154) else Color(0xFFA1A1A6)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF3F4B61) else Color(0xFFA7B0C0)
 
 val RaqTextMuted: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF86868B) else Color(0xFF6E6E73)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF64748B) else Color(0xFF7B8498)
 
+// NOTE: letterSpacing MUST remain 0.sp for Arabic Typography so cursive ligatures never wrap the last letter!
 private val RaqamiyatTypography = Typography(
     headlineLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.ExtraBold,
-        fontSize = 27.sp,
-        lineHeight = 35.sp,
-        letterSpacing = (-0.5).sp
+        fontSize = 26.sp,
+        lineHeight = 34.sp,
+        letterSpacing = 0.sp
     ),
     headlineMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 21.sp,
         lineHeight = 29.sp,
-        letterSpacing = (-0.3).sp
+        letterSpacing = 0.sp
     ),
     titleLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
         lineHeight = 25.sp,
-        letterSpacing = (-0.2).sp
+        letterSpacing = 0.sp
     ),
     titleMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
-        lineHeight = 22.sp
+        lineHeight = 22.sp,
+        letterSpacing = 0.sp
     ),
     bodyLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
-        lineHeight = 23.sp
+        lineHeight = 23.sp,
+        letterSpacing = 0.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Normal,
         fontSize = 13.5.sp,
-        lineHeight = 20.sp
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp
     ),
     labelLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 13.5.sp
+        fontSize = 13.5.sp,
+        letterSpacing = 0.sp
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp
+        fontSize = 11.sp,
+        letterSpacing = 0.sp
     )
 )
 
@@ -183,11 +192,11 @@ fun RaqamiyatTheme(
         lightColorScheme(
             primary = RaqGold,
             onPrimary = Color.White,
-            primaryContainer = Color(0xFFE5F1FB),
+            primaryContainer = Color(0xFFE3ECFF),
             onPrimaryContainer = RaqGold,
             secondary = RaqEmerald,
             onSecondary = Color.White,
-            secondaryContainer = Color(0xFFE3F5E8),
+            secondaryContainer = Color(0xFFDCFCE7),
             onSecondaryContainer = RaqEmerald,
             tertiary = RaqCyan,
             background = RaqObsidian,

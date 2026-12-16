@@ -1,5 +1,7 @@
 package com.raqamiyat.app.ui.screens
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -455,7 +457,8 @@ private fun SummaryLine(
 @Composable
 fun WalletAndGatewaysScreen(
     uiState: RaqamiyatUiState,
-    viewModel: RaqamiyatViewModel
+    viewModel: RaqamiyatViewModel,
+    isBottomTab: Boolean = false
 ) {
     val gateways = uiState.walletState.gateways.ifEmpty { uiState.homeFeed?.gateways.orEmpty() }
     var selectedGateway by remember(gateways) {
@@ -478,37 +481,66 @@ fun WalletAndGatewaysScreen(
             .fillMaxSize()
             .background(RaqObsidian)
     ) {
-        // Minimal Seamless Header
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(RaqObsidian)
-                .statusBarsPadding()
-        ) {
-            Row(
+        if (!isBottomTab) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .background(RaqObsidian)
+                    .statusBarsPadding()
             ) {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .bounceClick { viewModel.openWalletScreen(false) },
+                            shape = CircleShape,
+                            color = RaqCardSurface,
+                            border = BorderStroke(0.8.dp, RaqCardStroke)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = RaqTextPrimary, modifier = Modifier.size(19.dp))
+                            }
+                        }
+                        Text("المحفظة", color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, maxLines = 1, softWrap = false)
+                    }
                     Surface(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .bounceClick { viewModel.openWalletScreen(false) },
+                            .bounceClick { viewModel.refreshWallet() },
                         shape = CircleShape,
-                        color = RaqCardSurface
+                        color = RaqCardSurface,
+                        border = BorderStroke(0.8.dp, RaqCardStroke)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = RaqTextPrimary, modifier = Modifier.size(19.dp))
+                            Icon(Icons.Filled.Refresh, contentDescription = "تحديث", tint = RaqGold, modifier = Modifier.size(19.dp))
                         }
                     }
-                    Text("المحفظة", color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
+                }
+                HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.5f), thickness = 0.5.dp)
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text("المحفظة", color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 27.sp, maxLines = 1, softWrap = false)
+                    Text("شحن فوري وإدارة كاملة لرصيدك", color = RaqTextSecondary, fontSize = 13.sp)
                 }
                 Surface(
                     modifier = Modifier
@@ -516,20 +548,25 @@ fun WalletAndGatewaysScreen(
                         .clip(CircleShape)
                         .bounceClick { viewModel.refreshWallet() },
                     shape = CircleShape,
-                    color = RaqCardSurface
+                    color = RaqCardSurface,
+                    border = BorderStroke(0.8.dp, RaqCardStroke)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.Refresh, contentDescription = "تحديث", tint = RaqGold, modifier = Modifier.size(19.dp))
                     }
                 }
             }
-            HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.5f), thickness = 0.5.dp)
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 14.dp,
+                bottom = if (isBottomTab) 108.dp else 28.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             // Signature Obsidian Black & Electric Blue Balance Card
             item {
@@ -999,15 +1036,23 @@ fun MtnCashOtpBottomSheet(
     val clipboardManager = LocalClipboardManager.current
     var phoneInput by remember(mtnState.invoiceNumber) { mutableStateOf(mtnState.phone) }
     var otpInput by remember(mtnState.invoiceNumber) { mutableStateOf("") }
+    var smsRestartCounter by remember(mtnState.invoiceNumber) { mutableIntStateOf(0) }
     val mtnAccent = Color(0xFFF59E0B)
 
-    SmsOtpUserConsentListener(active = mtnState.step == 2) { detected ->
+    SmsOtpUserConsentListener(
+        active = mtnState.step == 2,
+        restartKey = smsRestartCounter
+    ) { detected ->
         otpInput = detected
         viewModel.showToast("تم التقاط رمز التأكيد من الرسالة تلقائياً ✓")
     }
-    ClipboardResumeOtpDetector(active = mtnState.step == 2, currentCode = otpInput) { detected ->
+    ClipboardResumeOtpDetector(
+        active = mtnState.step == 2,
+        sessionKey = "mtn_${mtnState.invoiceNumber}_${mtnState.step}",
+        currentCode = otpInput
+    ) { detected ->
         otpInput = detected
-        viewModel.showToast("تم لصق رمز التأكيد تلقائياً ✓")
+        viewModel.showToast("تم لصق رمز التأكيد الجديد ✓")
     }
 
     ModalBottomSheet(
@@ -1180,29 +1225,50 @@ fun MtnCashOtpBottomSheet(
                     fontSize = 13.sp,
                     lineHeight = 20.sp
                 )
-                SegmentedOtpBoxes(code = otpInput, length = 6, accent = mtnAccent)
-                OutlinedTextField(
-                    value = otpInput,
-                    onValueChange = { otpInput = extractSixDigitOtp(it) },
-                    label = { Text("اكتب أو الصق رمز التأكيد (6 أرقام)") },
-                    trailingIcon = {
-                        TextButton(onClick = {
-                            val pasted = runCatching { clipboardManager.getText()?.text.orEmpty() }.getOrDefault("")
-                            val extracted = extractSixDigitOtp(pasted)
-                            if (extracted.isNotEmpty()) otpInput = extracted
-                        }) {
-                            Text("لصق سريع", color = RaqCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .bounceClick {
+                            smsRestartCounter++
+                            viewModel.showToast("تم تفعيل الانتظار التلقائي لرسالة SMS ✓")
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    color = mtnAccent.copy(alpha = 0.12f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PulsingLiveDot(color = mtnAccent, size = 5.dp)
+                        Text(
+                            text = "سيطلب النظام إذنك لقراءة رسالة SMS تلقائياً فور وصولها",
+                            color = RaqTextSecondary,
+                            fontSize = 11.5.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                EditableSegmentedOtpInput(
+                    code = otpInput,
+                    onCodeChange = { otpInput = it },
+                    accent = mtnAccent,
+                    onPasteClick = {
+                        val pasted = runCatching { clipboardManager.getText()?.text.orEmpty() }.getOrDefault("")
+                        val extracted = extractSixDigitOtp(pasted)
+                        if (extracted.length == 6) {
+                            otpInput = extracted
+                            viewModel.showToast("تم لصق الرمز ✓")
+                        } else {
+                            viewModel.showToast("لا يوجد رمز من 6 أرقام في الحافظة")
                         }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    }
                 )
                 Button(
                     onClick = { viewModel.confirmMtnOtp(otpInput) },
                     enabled = !mtnState.isBusy && otpInput.length == 6,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(RaqRadius.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = RaqEmerald, contentColor = Color.White),
                     modifier = Modifier.fillMaxWidth().height(54.dp)
                 ) {
@@ -1238,15 +1304,23 @@ fun SyriatelCashOtpBottomSheet(
     val clipboardManager = LocalClipboardManager.current
     var phoneInput by remember(syrState.transactionId) { mutableStateOf(syrState.phone) }
     var otpInput by remember(syrState.transactionId) { mutableStateOf("") }
+    var smsRestartCounter by remember(syrState.transactionId) { mutableIntStateOf(0) }
     val syrAccent = Color(0xFFE11D48)
 
-    SmsOtpUserConsentListener(active = syrState.step == 2) { detected ->
+    SmsOtpUserConsentListener(
+        active = syrState.step == 2,
+        restartKey = smsRestartCounter
+    ) { detected ->
         otpInput = detected
         viewModel.showToast("تم التقاط رمز التأكيد من رسالة سيريتل تلقائياً ✓")
     }
-    ClipboardResumeOtpDetector(active = syrState.step == 2, currentCode = otpInput) { detected ->
+    ClipboardResumeOtpDetector(
+        active = syrState.step == 2,
+        sessionKey = "syr_${syrState.transactionId}_${syrState.step}",
+        currentCode = otpInput
+    ) { detected ->
         otpInput = detected
-        viewModel.showToast("تم لصق رمز التأكيد تلقائياً ✓")
+        viewModel.showToast("تم لصق رمز التأكيد الجديد ✓")
     }
 
     ModalBottomSheet(
@@ -1434,24 +1508,45 @@ fun SyriatelCashOtpBottomSheet(
                     fontSize = 13.sp,
                     lineHeight = 20.sp
                 )
-                SegmentedOtpBoxes(code = otpInput, length = 6, accent = syrAccent)
-                OutlinedTextField(
-                    value = otpInput,
-                    onValueChange = { otpInput = extractSixDigitOtp(it) },
-                    label = { Text("اكتب أو الصق رمز التأكيد (6 أرقام)") },
-                    trailingIcon = {
-                        TextButton(onClick = {
-                            val pasted = runCatching { clipboardManager.getText()?.text.orEmpty() }.getOrDefault("")
-                            val extracted = extractSixDigitOtp(pasted)
-                            if (extracted.isNotEmpty()) otpInput = extracted
-                        }) {
-                            Text("لصق سريع", color = RaqCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .bounceClick {
+                            smsRestartCounter++
+                            viewModel.showToast("تم تفعيل الانتظار التلقائي لرسالة SMS ✓")
+                        },
+                    shape = RoundedCornerShape(12.dp),
+                    color = syrAccent.copy(alpha = 0.12f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PulsingLiveDot(color = syrAccent, size = 5.dp)
+                        Text(
+                            text = "سيطلب النظام إذنك لقراءة رسالة SMS تلقائياً فور وصولها",
+                            color = RaqTextSecondary,
+                            fontSize = 11.5.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                EditableSegmentedOtpInput(
+                    code = otpInput,
+                    onCodeChange = { otpInput = it },
+                    accent = syrAccent,
+                    onPasteClick = {
+                        val pasted = runCatching { clipboardManager.getText()?.text.orEmpty() }.getOrDefault("")
+                        val extracted = extractSixDigitOtp(pasted)
+                        if (extracted.length == 6) {
+                            otpInput = extracted
+                            viewModel.showToast("تم لصق الرمز ✓")
+                        } else {
+                            viewModel.showToast("لا يوجد رمز من 6 أرقام في الحافظة")
                         }
-                    },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    }
                 )
                 Button(
                     onClick = { viewModel.confirmSyriatelOtp(otpInput) },

@@ -7,7 +7,7 @@ import kotlin.math.roundToLong
 enum class BottomNavTab(val labelAr: String) {
     HOME("الرئيسية"),
     CATEGORIES("التصنيفات"),
-    SEARCH("البحث"),
+    WALLET("المحفظة"),
     ORDERS("طلباتي"),
     ACCOUNT("حسابي")
 }
