@@ -1270,7 +1270,7 @@ fun SearchAndFilterScreen(
                 DropdownMenu(
                     expanded = showSortMenu,
                     onDismissRequest = { showSortMenu = false },
-                    containerColor = RaqDeepNavy
+                    modifier = Modifier.background(RaqDeepNavy)
                 ) {
                     ProductSortOption.entries.forEach { opt ->
                         DropdownMenuItem(
