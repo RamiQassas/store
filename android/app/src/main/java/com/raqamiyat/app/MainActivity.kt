@@ -521,28 +521,68 @@ private fun RaqamiyatTopAppBar(
     uiState: RaqamiyatUiState,
     viewModel: RaqamiyatViewModel
 ) {
-    Surface(
-        color = RaqObsidian
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(RaqObsidian)
+            .statusBarsPadding()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Ample room so "رقميات" ALWAYS renders on a single clean line
+            // Ample room so "رقميات" ALWAYS renders on a single crisp line
             RaqamiyatBrandLogo(compact = true)
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                // Prominent Wallet Pill in Navigation Bar
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .bounceClick { viewModel.openWalletScreen(true) },
+                    shape = RoundedCornerShape(50),
+                    color = RaqGold.copy(alpha = 0.12f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.AccountBalanceWallet,
+                            contentDescription = "المحفظة",
+                            tint = RaqGold,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = if (uiState.isAuthenticated) {
+                                CurrencyFormatter.formatPrimary(
+                                    uiState.walletState.balanceUsd,
+                                    uiState.preferredCurrency,
+                                    uiState.sypRate
+                                )
+                            } else {
+                                "المحفظة"
+                            },
+                            color = RaqGold,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+
                 // Direct Live Support Chat Button
                 Surface(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .bounceClick { viewModel.openSupportChat() },
                     shape = CircleShape,
@@ -553,42 +593,15 @@ private fun RaqamiyatTopAppBar(
                             imageVector = Icons.Filled.ChatBubbleOutline,
                             contentDescription = "الدردشة المباشرة",
                             tint = RaqEmerald,
-                            modifier = Modifier.size(19.dp)
+                            modifier = Modifier.size(18.dp)
                         )
-                    }
-                }
-
-                // Notifications Pill
-                Surface(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .bounceClick { viewModel.setNotificationsScreen(true) },
-                    shape = CircleShape,
-                    color = RaqCardSurface
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        BadgedBox(
-                            badge = {
-                                if (uiState.notifications.isNotEmpty()) {
-                                    Badge(containerColor = RaqCoralRed)
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Notifications,
-                                contentDescription = "الإشعارات",
-                                tint = RaqTextPrimary,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
                     }
                 }
 
                 // Shopping Cart Pill
                 Surface(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .bounceClick { viewModel.openCartScreen(true) },
                     shape = CircleShape,
@@ -607,14 +620,15 @@ private fun RaqamiyatTopAppBar(
                             Icon(
                                 imageVector = Icons.Filled.ShoppingBag,
                                 contentDescription = "السلة",
-                                tint = RaqGoldBright,
-                                modifier = Modifier.size(19.dp)
+                                tint = RaqTextPrimary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
                 }
             }
         }
+        HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), thickness = 0.5.dp)
     }
 }
 
