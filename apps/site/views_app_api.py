@@ -1042,34 +1042,94 @@ def api_app_notifications_mark_read(request):
     return JsonResponse({"status": "success", "message": "تم تعليم جميع الإشعارات كمقروءة."})
 
 
+def _extract_legal_text_from_template(template_rel_path: str) -> str:
+    """
+    Reads the exact website legal HTML template and extracts its clean, structured
+    Arabic text character-for-character so the Android app is always 100% synced
+    with the website's legal pages.
+    """
+    import os
+    import re
+    from html.parser import HTMLParser
+    from django.conf import settings
+
+    full_path = os.path.join(settings.BASE_DIR, "apps", "site", "templates", *template_rel_path.split("/"))
+    if not os.path.exists(full_path):
+        return ""
+
+    raw = open(full_path, "r", encoding="utf-8").read()
+    # Extract only {% block content %} ... {% endblock %}
+    m = re.search(r"\{%\s*block\s+content\s*%\}(.*?)\{%\s*endblock\s*%\}", raw, flags=re.S)
+    body = m.group(1) if m else raw
+    # Strip any remaining Django tags/variables cleanly
+    body = re.sub(r"\{%.*?%\}", "", body, flags=re.S)
+    body = re.sub(r"\{\{.*?\}\}", "", body, flags=re.S)
+
+    class _LegalTextParser(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.parts = []
+            self.skip = False
+            self.in_li = False
+
+        def handle_starttag(self, tag, attrs):
+            t = tag.lower()
+            if t in ("script", "style"):
+                self.skip = True
+            elif t in ("h1", "h2", "h3"):
+                self.parts.append("\n\n")
+            elif t == "p":
+                self.parts.append("\n\n")
+            elif t == "li":
+                self.in_li = True
+                self.parts.append("\n• ")
+            elif t == "br":
+                self.parts.append("\n")
+
+        def handle_endtag(self, tag):
+            t = tag.lower()
+            if t in ("script", "style"):
+                self.skip = False
+            elif t == "li":
+                self.in_li = False
+
+        def handle_data(self, data):
+            if self.skip:
+                return
+            txt = re.sub(r"\s+", " ", data)
+            if txt.strip():
+                self.parts.append(txt)
+
+    parser = _LegalTextParser()
+    parser.feed(body)
+    joined = "".join(parser.parts)
+    # Clean spacing around newlines while keeping exact Arabic wording intact
+    lines = [re.sub(r"\s+", " ", ln).strip() for ln in joined.splitlines()]
+    out = []
+    for ln in lines:
+        if not ln:
+            if out and out[-1] != "":
+                out.append("")
+        else:
+            out.append(ln)
+    return "\n".join(out).strip()
+
+
 def api_app_legal_pages(request):
     """
     Returns official Arabic legal policies & contact channels of Raqamiyat
-    for 100% Native display inside the Android App.
+    synced character-for-character from the website's legal HTML templates.
     """
+    privacy = _extract_legal_text_from_template("site/privacy_policy.html")
+    terms = _extract_legal_text_from_template("site/terms_of_service.html")
+    refund = _extract_legal_text_from_template("site/refund_policy.html")
+
     return JsonResponse({
         "status": "success",
         "store_name": "متجر رقميات | Raqamiyat",
         "official_url": "https://raqamiyatapp.com",
         "support_email": "support@raqamiyatapp.com",
-        "privacy_policy": (
-            "يلتزم متجر رقميات (Raqamiyat) للأجهزة والإلكترونيات بحماية خصوصية بيانات المستخدمين وفق أعلى معايير التشفير والأمان.\n\n"
-            "1. البيانات التي نجمعها: نقتصر على البيانات الأساسية اللازمة لتفعيل الحساب وتنفيذ طلبات الأجهزة التقنية والشحن والتوصيل وإشعارات حالة الدفع (الاسم، البريد الإلكتروني، رقم الهاتف، وعنوان التوصيل).\n"
-            "2. حماية المدفوعات: تتم جميع عمليات الدفع الإلكتروني عبر قنوات HTTPS مشفرة ومرتبطة مباشرة بالبوابات المعتمدة (شام كاش، كاش موبايل MTN، سيريتل كاش، بيميرا، ومحفظة رقميات). لا يقوم التطبيق إطلاقاً بتخزين أرقام بطاقات بنكية أو رموز سرية خاصة ببوابات الدفع.\n"
-            "3. مشاركة البيانات: لا تتم مشاركة أو بيع بيانات المستخدمين لأي طرف ثالث، وتُستخدم حصراً لإتمام وتوصيل وتوثيق الطلبات المطلوبة من قِبل العميل.\n"
-            "4. أمان الجلسات: يتم تخزين رموز الجلسة على جهازك بشكل مشفر مع إمكانية إنهاء الجلسة وتسجيل الخروج في أي وقت."
-        ),
-        "terms_of_service": (
-            "باستخدامك لتطبيق رقميات (Raqamiyat)، فإنك توافق على الشروط والأحكام التنظيمية التالية:\n\n"
-            "1. دقة بيانات الطلب: يتحمل المستخدم مسؤولية التأكد من صحة بيانات التواصل وعنوان الشحن عند طلب الهواتف واللابتوبات والأجهزة التقنية.\n"
-            "2. الشحن والتسليم والضمان: يتم تجهيز وشحن جميع الأجهزة التقنية الأصلية مع فاتورة رسمية ومتابعة كاملة لحالة الطلب من داخل التطبيق.\n"
-            "3. الاستخدام المشروع: يُحظر استخدام الحساب أو وسائل الدفع في أي عمليات مخالفة للأنظمة والقوانين النافذة.\n"
-            "4. الأسعار والعملات: تُعرض الأسعار بالدولار الأمريكي وما يعادلها بالليرة السورية وفق سعر الصرف المعتمد والمحدث لحظياً في المنصة."
-        ),
-        "refund_policy": (
-            "سياسة الاستبدال والاسترجاع واسترداد الأموال في متجر رقميات:\n\n"
-            "1. الأجهزة والمنتجات التقنية: تخضع جميع الهواتف واللابتوبات والإكسسوارات لضمان الجودة، ويحق للعميل طلب الاستبدال أو الاسترجاع في حال وجود عيب مصنعي أو عدم مطابقة للمواصفات المعلنة.\n"
-            "2. الطلبات الملغاة أو المتعذر شحنها: في حال تعذر توفير أو شحن أي طلب، يتم استرداد كامل المبلغ إلى محفظة العميل أو عبر طلب استرداد رسمي من صفحة تفاصيل الطلب.\n"
-            "3. عمليات الإيداع وبوابات الدفع: يمكن تقديم طلب استرداد رسمي من داخل التطبيق ليتم تدقيقه وإعادة المبلغ وفق ضوابط البوابة المعتمدة."
-        ),
+        "privacy_policy": privacy,
+        "terms_of_service": terms,
+        "refund_policy": refund,
     })

@@ -29,8 +29,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,16 +50,17 @@ import com.raqamiyat.app.ui.theme.*
 
 fun Modifier.bounceClick(
     enabled: Boolean = true,
-    scaleDown: Float = 0.96f,
+    scaleDown: Float = 0.965f,
     onClick: () -> Unit
 ): Modifier = composed {
+    val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed && enabled) scaleDown else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
         ),
         label = "bounceScale"
     )
@@ -67,8 +70,63 @@ fun Modifier.bounceClick(
             interactionSource = interactionSource,
             indication = LocalIndication.current,
             enabled = enabled,
-            onClick = onClick
+            onClick = {
+                runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                onClick()
+            }
         )
+}
+
+@Composable
+fun SegmentedOtpBoxes(
+    code: String,
+    length: Int = 6,
+    accent: Color = RaqGold,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        for (idx in 0 until length) {
+            val ch = code.getOrNull(idx)?.toString().orEmpty()
+            val isFocused = idx == code.length.coerceAtMost(length - 1) && code.length < length
+            val filled = ch.isNotEmpty()
+            val borderCol by animateColorAsState(
+                targetValue = when {
+                    filled -> accent
+                    isFocused -> accent.copy(alpha = 0.75f)
+                    else -> RaqBorderSubtle
+                },
+                animationSpec = tween(180),
+                label = "otpBoxBorder_$idx"
+            )
+            val boxScale by animateFloatAsState(
+                targetValue = if (filled) 1.04f else 1f,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                label = "otpBoxScale_$idx"
+            )
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(54.dp)
+                    .scale(boxScale),
+                shape = RoundedCornerShape(16.dp),
+                color = if (filled) accent.copy(alpha = 0.14f) else RaqCardElevated.copy(alpha = 0.65f),
+                border = BorderStroke(if (filled || isFocused) 1.6.dp else 1.dp, borderCol)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = if (filled) ch else "•",
+                        color = if (filled) RaqTextPrimary else RaqTextMuted.copy(alpha = 0.45f),
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = if (filled) 22.sp else 18.sp
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable

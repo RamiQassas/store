@@ -138,6 +138,19 @@ class SecureSessionStorage(context: Context) {
         }
     }
 
+    fun getThemeMode(): String {
+        return plainPrefs.getString(KEY_THEME_MODE, "dark")?.trim().orEmpty().ifBlank { "dark" }
+    }
+
+    fun setThemeMode(mode: String) {
+        val clean = when (mode.lowercase()) {
+            "light" -> "light"
+            "gold" -> "gold"
+            else -> "dark"
+        }
+        plainPrefs.edit().putString(KEY_THEME_MODE, clean).apply()
+    }
+
     fun getPreferredCurrency(): String {
         val cur = try {
             securePrefs.getString(KEY_CURRENCY, null)
@@ -289,6 +302,7 @@ class SecureSessionStorage(context: Context) {
         private const val KEY_ONBOARDING_DONE = "onboarding_completed_v4"
         private const val KEY_AUTH_TOKEN = "app_auth_token_enc"
         private const val KEY_PENDING_GOOGLE_TID = "pending_google_sso_tid"
+        private const val KEY_THEME_MODE = "app_theme_mode_v1"
         private const val KEY_CURRENCY = "preferred_currency"
         private const val KEY_SYP_RATE = "syp_exchange_rate"
         private const val KEY_FAVORITES = "favorite_product_ids"

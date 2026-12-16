@@ -21,6 +21,7 @@ import org.json.JSONObject
 
 data class RaqamiyatUiState(
     val showOnboarding: Boolean = false,
+    val themeMode: String = "dark",
     val activeTab: BottomNavTab = BottomNavTab.HOME,
     val preferredCurrency: String = "USD",
     val sypRate: Double = 15000.0,
@@ -96,6 +97,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     private val _uiState = MutableStateFlow(
         RaqamiyatUiState(
             showOnboarding = !storage.hasCompletedOnboarding(),
+            themeMode = storage.getThemeMode(),
             preferredCurrency = storage.getPreferredCurrency(),
             sypRate = storage.getSypRate(),
             favoriteIds = storage.getFavoriteIds(),
@@ -254,6 +256,27 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         val next = if (_uiState.value.preferredCurrency == "USD") "SYP" else "USD"
         setCurrency(next)
         showToast(if (next == "SYP") "تم التحويل للعرض بالليرة السورية (ل.س)" else "تم التحويل للعرض بالدولار الأمريكي ($)")
+    }
+
+    fun setThemeMode(mode: String) {
+        storage.setThemeMode(mode)
+        val saved = storage.getThemeMode()
+        _uiState.update { it.copy(themeMode = saved) }
+        val label = when (saved) {
+            "light" -> "الوضع النهاري الفاتح ☀️"
+            "gold" -> "الوضع الأسود الذهبي ✨"
+            else -> "الوضع الداكن الأنيق 🌙"
+        }
+        showToast("تم تفعيل $label")
+    }
+
+    fun cycleThemeMode() {
+        val next = when (_uiState.value.themeMode) {
+            "dark" -> "light"
+            "light" -> "gold"
+            else -> "dark"
+        }
+        setThemeMode(next)
     }
 
     fun setCurrency(currency: String) {
@@ -1824,6 +1847,9 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setLegalDoc(docType: String?) {
         _uiState.update { it.copy(activeLegalDoc = docType) }
+        if (docType != null) {
+            fetchLegalPages()
+        }
     }
 
     fun openFallbackWebPage(url: String, title: String) {

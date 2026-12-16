@@ -372,7 +372,7 @@ private fun WelcomeHeroSlide(orbScale: Float) {
             ) {
                 PulsingLiveDot(color = RaqEmerald, size = 6.dp)
                 Text(
-                    text = "متجر الإلكترونيات والأجهزة التقنية الأصلي",
+                    text = "أهلاً بك في عائلة رقميات ✨",
                     color = RaqGoldBright,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp
@@ -383,7 +383,7 @@ private fun WelcomeHeroSlide(orbScale: Float) {
         Spacer(modifier = Modifier.height(14.dp))
 
         Text(
-            text = "تجربة تسوق تقنية بمعايير عالمية",
+            text = "جهازك القادم.. أقرب إليك مما تتخيل",
             style = MaterialTheme.typography.headlineMedium,
             color = RaqTextPrimary,
             textAlign = TextAlign.Center
@@ -392,7 +392,7 @@ private fun WelcomeHeroSlide(orbScale: Float) {
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "اكتشف أحدث الهواتف الذكية واللابتوبات والأجهزة التقنية الأصلية مع شحن سريع وضمان حقيقي وأسعار شفافة بالدولار والليرة.",
+            text = "اخترنا لك بعناية أحدث الهواتف الذكية واللابتوبات والإكسسوارات الأصلية، بأسعار شفافة وضمان حقيقي يريح بالك من اللحظة الأولى.",
             style = MaterialTheme.typography.bodyLarge,
             color = RaqTextSecondary,
             textAlign = TextAlign.Center,
@@ -403,24 +403,24 @@ private fun WelcomeHeroSlide(orbScale: Float) {
 
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             OnboardingFeatureRow(
                 icon = Icons.Filled.Devices,
-                title = "هواتف ولابتوبات وأجهزة تقنية أصلية 100%",
-                subtitle = "تشكيلة مختارة من أحدث الأجهزة والإكسسوارات مع ضمان معتمد ومتابعة لحظية للطلب",
+                title = "أجهزة أصلية 100% بضمان حقيقي",
+                subtitle = "كل هاتف ولابتوب وإكسسوار يصلك مفحوصاً وبضمان رسمي يريح بالك",
                 accent = RaqGoldBright
             )
             OnboardingFeatureRow(
                 icon = Icons.Filled.CurrencyExchange,
-                title = "تسعير مزدوج حي بالدولار والليرة السورية",
-                subtitle = "بدّل عملة العرض في أي وقت مع مزامنة تلقائية لسعر الصرف الرسمي",
+                title = "أسعار واضحة بالدولار والليرة السورية",
+                subtitle = "بدّل عملة العرض متى شئت واستفد من العروض والخصومات الحصرية",
                 accent = RaqEmerald
             )
             OnboardingFeatureRow(
-                icon = Icons.Filled.Shield,
-                title = "حماية متقدمة وتشفير كامل للحساب والمحفظة",
-                subtitle = "توثيق الحساب عبر رمز OTP وتخزين مشفر بمعيار AES-256-GCM",
+                icon = Icons.Filled.Favorite,
+                title = "تجربة تسوق مريحة ودعم يقف بجانبك",
+                subtitle = "تابع طلبك خطوة بخطوة حتى الاستلام مع فريق خدمة عملاء حاضر دائماً",
                 accent = RaqCyan
             )
         }
@@ -480,7 +480,7 @@ private fun LivePaymentGatewaysSlide(
             ) {
                 PulsingLiveDot(color = RaqEmerald, size = 6.dp)
                 Text(
-                    text = "مزامنة تلقائية لبوابات الدفع المعتمدة ⚡",
+                    text = "طرق دفع مريحة ومعتمدة ✨",
                     color = RaqEmerald,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp
@@ -491,7 +491,7 @@ private fun LivePaymentGatewaysSlide(
         Spacer(modifier = Modifier.height(10.dp))
 
         Text(
-            text = "ادفع واشحن محفظتك في ثوانٍ",
+            text = "ادفع بالطريقة التي تحبها بكل سهولة",
             style = MaterialTheme.typography.headlineMedium,
             color = RaqTextPrimary,
             textAlign = TextAlign.Center
@@ -500,7 +500,7 @@ private fun LivePaymentGatewaysSlide(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "وسائل الدفع المفعلة حالياً: $dynamicSummary",
+            text = "اشترِ جهازك أو اشحن محفظتك خلال لحظات عبر: $dynamicSummary",
             style = MaterialTheme.typography.bodyMedium,
             color = RaqTextSecondary,
             textAlign = TextAlign.Center,
@@ -707,7 +707,7 @@ private fun PersonalizeAndLaunchSlide(
             border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.45f))
         ) {
             Text(
-                text = "إعداد سريع لمرة واحدة فقط 🚀",
+                text = "خطوتك الأولى نحو التسوق الذكي ✨",
                 color = RaqGoldBright,
                 fontWeight = FontWeight.Bold,
                 fontSize = 12.sp,
@@ -718,7 +718,7 @@ private fun PersonalizeAndLaunchSlide(
         Spacer(modifier = Modifier.height(10.dp))
 
         Text(
-            text = "اختر عملة العرض المفضلة لديك",
+            text = "خصّص تجربتك كما تحب",
             style = MaterialTheme.typography.headlineMedium,
             color = RaqTextPrimary,
             textAlign = TextAlign.Center
@@ -727,11 +727,34 @@ private fun PersonalizeAndLaunchSlide(
         Spacer(modifier = Modifier.height(6.dp))
 
         Text(
-            text = "يمكنك التبديل بين الدولار والليرة السورية في أي لحظة من الشريط العلوي.",
+            text = "اختر عملة العرض التي تفضّلها، وتصفّح الأجهزة وأضف ما يعجبك للسلة ثم ادفع بالطريقة التي تناسبك.",
             style = MaterialTheme.typography.bodyMedium,
             color = RaqTextSecondary,
             textAlign = TextAlign.Center
         )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = RaqCardSurface,
+            border = BorderStroke(1.dp, RaqBorderSubtle),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("1. اختر جهازك", color = RaqGoldBright, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("•", color = RaqTextMuted, fontSize = 11.sp)
+                Text("2. ادفع بأمان", color = RaqEmerald, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("•", color = RaqTextMuted, fontSize = 11.sp)
+                Text("3. استلم بضمان", color = RaqCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            }
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -788,13 +811,13 @@ private fun PersonalizeAndLaunchSlide(
                         )
                         Column {
                             Text(
-                                text = if (notificationsGranted) "تم تفعيل إشعارات الطلبات ✅" else "تفعيل إشعارات الطلبات والأكواد",
+                                text = if (notificationsGranted) "تم تفعيل إشعارات العروض والطلبات ✅" else "فعّل إشعارات العروض وحالة الطلبات",
                                 color = RaqTextPrimary,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
                             )
                             Text(
-                                text = "تنبيه فوري عند تسليم الكود أو تأكيد شحن الرصيد",
+                                text = "كن أول من يعرف بالخصومات وتحديثات تجهيز وتوصيل طلبك",
                                 color = RaqTextSecondary,
                                 fontSize = 11.sp
                             )

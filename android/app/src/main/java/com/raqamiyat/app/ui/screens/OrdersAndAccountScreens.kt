@@ -752,8 +752,59 @@ fun AccountHubScreen(
 
         // App Preferences & Legal Pages
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("الإعدادات والسياسات القانونية", style = MaterialTheme.typography.titleMedium, color = RaqGold)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("المظهر والإعدادات", style = MaterialTheme.typography.titleMedium, color = RaqGold)
+
+                // Apple-style 3-Theme Selector Card
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = RaqCardSurface,
+                    border = BorderStroke(1.dp, RaqBorderSubtle),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Filled.Palette, contentDescription = null, tint = RaqGoldBright, modifier = Modifier.size(19.dp))
+                            Text("ثيم ومظهر التطبيق", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AppThemeMode.entries.forEach { mode ->
+                                val active = uiState.themeMode.equals(mode.key, ignoreCase = true)
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .bounceClick { viewModel.setThemeMode(mode.key) },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (active) RaqGold.copy(alpha = 0.18f) else RaqCardElevated.copy(alpha = 0.6f),
+                                    border = BorderStroke(
+                                        if (active) 1.6.dp else 1.dp,
+                                        if (active) RaqGoldBright else RaqBorderSubtle
+                                    )
+                                ) {
+                                    Text(
+                                        text = mode.labelAr,
+                                        color = if (active) RaqGoldBright else RaqTextSecondary,
+                                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        fontSize = 11.5.sp,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 AccountMenuTile(
                     icon = Icons.Filled.CurrencyExchange,
                     title = "عملة العرض المفضلة (${uiState.preferredCurrency})",
@@ -1130,6 +1181,8 @@ fun AuthFullScreen(
                         )
                     }
 
+                    SegmentedOtpBoxes(code = resetOtpCode, length = 6, accent = RaqCyan)
+
                     OutlinedTextField(
                         value = resetOtpCode,
                         onValueChange = { resetOtpCode = DigitNormalizer.digitsOnly(it, 6) },
@@ -1286,6 +1339,8 @@ fun AuthFullScreen(
                             modifier = Modifier.padding(12.dp)
                         )
                     }
+
+                    SegmentedOtpBoxes(code = otpCode, length = 6, accent = RaqEmerald)
 
                     OutlinedTextField(
                         value = otpCode,

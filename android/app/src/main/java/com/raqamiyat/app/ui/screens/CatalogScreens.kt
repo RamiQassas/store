@@ -229,6 +229,39 @@ fun HomeScreen(
                 }
             }
 
+            // Apple-style Trust & Conversion Value Strip
+            item {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    color = RaqCardSurface,
+                    border = BorderStroke(1.dp, RaqBorderSubtle.copy(alpha = 0.7f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 11.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(Icons.Filled.Verified, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(16.dp))
+                            Text("أجهزة أصلية 100%", color = RaqTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(Icons.Filled.LocalShipping, contentDescription = null, tint = RaqGoldBright, modifier = Modifier.size(16.dp))
+                            Text("توصيل سريع", color = RaqTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(Icons.Filled.Shield, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(16.dp))
+                            Text("ضمان معتمد", color = RaqTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+
             // Quick Services Access Row
             item {
                 Row(

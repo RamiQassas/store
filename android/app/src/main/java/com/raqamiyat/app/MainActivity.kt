@@ -16,9 +16,12 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -28,9 +31,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,13 +111,27 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            RaqamiyatTheme {
-                val uiState by viewModel.uiState.collectAsState()
-                RaqamiyatMainShell(
-                    uiState = uiState,
-                    viewModel = viewModel,
-                    onLaunchExternalScheme = { openShamCashNativeApp(it) }
-                )
+            val uiState by viewModel.uiState.collectAsState()
+            RaqamiyatTheme(themeMode = AppThemeMode.fromKey(uiState.themeMode)) {
+                var showLaunchSplash by remember { mutableStateOf(true) }
+                LaunchedEffect(Unit) {
+                    kotlinx.coroutines.delay(850)
+                    showLaunchSplash = false
+                }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    RaqamiyatMainShell(
+                        uiState = uiState,
+                        viewModel = viewModel,
+                        onLaunchExternalScheme = { openShamCashNativeApp(it) }
+                    )
+                    AnimatedVisibility(
+                        visible = showLaunchSplash,
+                        enter = fadeIn(tween(120)),
+                        exit = fadeOut(tween(340)) + scaleOut(targetScale = 1.05f, animationSpec = tween(340))
+                    ) {
+                        RaqamiyatLaunchSplashOverlay()
+                    }
+                }
             }
         }
     }
@@ -573,16 +595,34 @@ private fun RaqamiyatTopAppBar(
                         }
                     }
 
+                    // Theme Quick Switch Icon (Dark / Light / Gold)
+                    IconButton(
+                        onClick = { viewModel.cycleThemeMode() },
+                        modifier = Modifier.size(34.dp)
+                    ) {
+                        val themeIcon = when (uiState.themeMode) {
+                            "light" -> Icons.Filled.LightMode
+                            "gold" -> Icons.Filled.AutoAwesome
+                            else -> Icons.Filled.DarkMode
+                        }
+                        Icon(
+                            imageVector = themeIcon,
+                            contentDescription = "تغيير الثيم",
+                            tint = RaqGoldBright,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+
                     // Currency Quick Switch Icon
                     IconButton(
                         onClick = { viewModel.toggleCurrency() },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(34.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Filled.CurrencyExchange,
                             contentDescription = "تبديل العملة",
                             tint = RaqCyan,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
 
@@ -651,72 +691,172 @@ private fun RaqamiyatTopAppBar(
 }
 
 @Composable
+private fun RaqamiyatLaunchSplashOverlay() {
+    val pulse = rememberInfiniteTransition(label = "splashPulse")
+    val logoScale by pulse.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(750, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "splashLogoScale"
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(RaqObsidian, RaqDeepNavy, RaqObsidian)
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(260.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(RaqGold.copy(alpha = 0.22f), Color.Transparent)
+                    )
+                )
+        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(116.dp)
+                    .scale(logoScale)
+                    .shadow(24.dp, CircleShape, ambientColor = RaqGold, spotColor = RaqGold)
+                    .clip(CircleShape)
+                    .background(RaqCardSurface)
+                    .border(
+                        width = 1.8.dp,
+                        brush = Brush.linearGradient(listOf(RaqGoldBright, RaqCyan, RaqGoldDeep)),
+                        shape = CircleShape
+                    )
+                    .padding(14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.raqamiyat_icon),
+                    contentDescription = "شعار رقميات",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Text(
+                text = "رقميات",
+                color = RaqTextPrimary,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 30.sp,
+                letterSpacing = (-0.5).sp
+            )
+            Text(
+                text = "أجهزتك التقنية بثقة وأناقة",
+                color = RaqTextSecondary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .padding(top = 6.dp)
+                    .width(92.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(50)),
+                color = RaqGoldBright,
+                trackColor = RaqBorderSubtle
+            )
+        }
+    }
+}
+
+@Composable
 private fun RaqamiyatBottomNavBar(
     activeTab: BottomNavTab,
     onSelectTab: (BottomNavTab) -> Unit
 ) {
-    Column {
-        Box(
+    val haptic = LocalHapticFeedback.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+    ) {
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(1.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            RaqGold.copy(alpha = 0.40f),
-                            RaqCyan.copy(alpha = 0.30f),
-                            Color.Transparent
-                        )
-                    )
-                )
-        )
-        NavigationBar(
-            containerColor = RaqDeepNavy,
-            tonalElevation = 8.dp
+                .shadow(18.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(alpha = 0.35f)),
+            shape = RoundedCornerShape(28.dp),
+            color = RaqDeepNavy.copy(alpha = 0.96f),
+            border = BorderStroke(1.dp, RaqBorderSubtle.copy(alpha = 0.85f))
         ) {
-            BottomNavTab.entries.forEach { tab ->
-                val selected = activeTab == tab
-                val iconScale by animateFloatAsState(
-                    targetValue = if (selected) 1.16f else 1.0f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMedium
-                    ),
-                    label = "navIconScale_${tab.name}"
-                )
-                val icon: ImageVector = when (tab) {
-                    BottomNavTab.HOME -> Icons.Filled.Home
-                    BottomNavTab.CATEGORIES -> Icons.Filled.GridView
-                    BottomNavTab.SEARCH -> Icons.Filled.Search
-                    BottomNavTab.ORDERS -> Icons.Filled.ReceiptLong
-                    BottomNavTab.ACCOUNT -> Icons.Filled.Person
-                }
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onSelectTab(tab) },
-                    icon = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BottomNavTab.entries.forEach { tab ->
+                    val selected = activeTab == tab
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.14f else 1.0f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "navIconScale_${tab.name}"
+                    )
+                    val pillBg by animateColorAsState(
+                        targetValue = if (selected) RaqGold.copy(alpha = 0.16f) else Color.Transparent,
+                        animationSpec = tween(220),
+                        label = "navPillBg_${tab.name}"
+                    )
+                    val contentCol by animateColorAsState(
+                        targetValue = if (selected) RaqGoldBright else RaqTextMuted,
+                        animationSpec = tween(200),
+                        label = "navCol_${tab.name}"
+                    )
+                    val icon: ImageVector = when (tab) {
+                        BottomNavTab.HOME -> Icons.Filled.Home
+                        BottomNavTab.CATEGORIES -> Icons.Filled.GridView
+                        BottomNavTab.SEARCH -> Icons.Filled.Search
+                        BottomNavTab.ORDERS -> Icons.Filled.ReceiptLong
+                        BottomNavTab.ACCOUNT -> Icons.Filled.Person
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(pillBg)
+                            .clickable {
+                                runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                                onSelectTab(tab)
+                            }
+                            .padding(vertical = 7.dp, horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = tab.labelAr,
-                            modifier = Modifier.scale(iconScale)
+                            tint = contentCol,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .scale(iconScale)
                         )
-                    },
-                    label = {
                         Text(
                             text = tab.labelAr,
+                            color = contentCol,
                             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                            fontSize = 11.sp
+                            fontSize = 10.sp,
+                            maxLines = 1
                         )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = RaqGoldBright,
-                        selectedTextColor = RaqGoldBright,
-                        indicatorColor = RaqGold.copy(alpha = 0.18f),
-                        unselectedIconColor = RaqTextMuted,
-                        unselectedTextColor = RaqTextMuted
-                    )
-                )
+                    }
+                }
             }
         }
     }
