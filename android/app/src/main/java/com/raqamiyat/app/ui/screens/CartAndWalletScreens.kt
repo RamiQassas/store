@@ -32,7 +32,7 @@ import com.raqamiyat.app.viewmodel.RaqamiyatUiState
 import com.raqamiyat.app.viewmodel.RaqamiyatViewModel
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 1. NATIVE CART & SERVER COUPON CHECKOUT SCREEN (Section 8)
+// 1. CART & CHECKOUT SCREEN — Apple Store Bag Experience
 // ═══════════════════════════════════════════════════════════════════════════
 @Composable
 fun CartScreen(
@@ -53,35 +53,58 @@ fun CartScreen(
             .fillMaxSize()
             .background(RaqObsidian)
     ) {
-        // Header Bar
-        Surface(color = RaqDeepNavy, border = BorderStroke(1.dp, RaqBorderSubtle)) {
+        // Minimal Seamless Header
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(RaqObsidian)
+                .statusBarsPadding()
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { viewModel.openCartScreen(false) }) {
-                        Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = RaqTextPrimary)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .bounceClick { viewModel.openCartScreen(false) },
+                        shape = CircleShape,
+                        color = RaqCardSurface
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = RaqTextPrimary, modifier = Modifier.size(19.dp))
+                        }
                     }
-                    Text("سلة المشتريات (${uiState.totalCartCount})", style = MaterialTheme.typography.titleLarge, color = RaqTextPrimary)
+                    Column {
+                        Text("سلة التسوق", color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
+                        if (uiState.totalCartCount > 0) {
+                            Text("${uiState.totalCartCount} منتجات", color = RaqTextMuted, fontSize = 11.5.sp)
+                        }
+                    }
                 }
                 if (uiState.cartItems.isNotEmpty()) {
                     TextButton(onClick = { viewModel.clearCart() }) {
-                        Text("إفراغ السلة", color = RaqCoralRed, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("إفراغ", color = RaqCoralRed, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
                 }
             }
+            HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.5f), thickness = 0.5.dp)
         }
 
         if (uiState.cartItems.isEmpty()) {
             EmptyStateBox(
-                icon = Icons.Filled.ShoppingCartCheckout,
-                title = "سلة المشتريات فارغة",
+                icon = Icons.Filled.ShoppingBag,
+                title = "سلة التسوق فارغة",
                 subtitle = "تصفح أحدث الهواتف واللابتوبات والأجهزة التقنية وأضفها للسلة لإتمام شرائك بسهولة.",
-                actionText = "تصفح المنتجات الآن",
+                actionText = "تصفح المنتجات",
                 onAction = { viewModel.openCartScreen(false) }
             )
             return
@@ -89,80 +112,107 @@ fun CartScreen(
 
         LazyColumn(
             modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // Cart Items List
             items(uiState.cartItems, key = { it.lineKey }) { entry ->
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = RaqCardSurface,
-                    border = BorderStroke(1.dp, RaqBorderSubtle)
+                    shape = RoundedCornerShape(RaqRadius.lg),
+                    color = RaqCardSurface
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
+                            .padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(68.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(RaqDeepNavy),
+                                .size(74.dp)
+                                .clip(RoundedCornerShape(RaqRadius.md))
+                                .background(RaqStudioImageBg)
+                                .padding(6.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             if (entry.imageUrl.isNotBlank()) {
                                 AsyncImage(
                                     model = entry.imageUrl,
                                     contentDescription = entry.productName,
-                                    contentScale = ContentScale.Crop,
+                                    contentScale = ContentScale.Fit,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
-                                Icon(Icons.Filled.Bolt, contentDescription = null, tint = RaqGold)
+                                Icon(Icons.Filled.Devices, contentDescription = null, tint = RaqTextMuted, modifier = Modifier.size(28.dp))
                             }
                         }
 
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(entry.productName, color = RaqTextPrimary, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Text(
+                                    text = entry.productName,
+                                    color = RaqTextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { viewModel.removeCartItem(entry.lineKey) },
+                                    modifier = Modifier.size(26.dp)
+                                ) {
+                                    Icon(Icons.Filled.Close, contentDescription = "حذف", tint = RaqTextMuted, modifier = Modifier.size(16.dp))
+                                }
+                            }
                             if (entry.variantName.isNotBlank()) {
-                                Text(entry.variantName, color = RaqCyan, fontSize = 12.sp)
+                                Text(entry.variantName, color = RaqTextSecondary, fontSize = 12.sp, maxLines = 1)
                             }
                             if (entry.customInput.isNotBlank()) {
-                                Text(entry.customInput, color = RaqTextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(entry.customInput, color = RaqTextMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            Text(
-                                text = CurrencyFormatter.formatPrimary(entry.lineSubtotalUsd, uiState.preferredCurrency, uiState.sypRate),
-                                color = RaqGoldBright,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp
-                            )
-                        }
-
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            IconButton(
-                                onClick = { viewModel.removeCartItem(entry.lineKey) },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(Icons.Filled.DeleteOutline, contentDescription = "حذف", tint = RaqCoralRed, modifier = Modifier.size(19.dp))
-                            }
+                            Spacer(modifier = Modifier.height(2.dp))
                             Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                FilledTonalIconButton(
-                                    onClick = { viewModel.updateCartItemQuantity(entry.lineKey, -1) },
-                                    modifier = Modifier.size(28.dp)
+                                Text(
+                                    text = CurrencyFormatter.formatPrimary(entry.lineSubtotalUsd, uiState.preferredCurrency, uiState.sypRate),
+                                    color = RaqTextPrimary,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 16.sp
+                                )
+
+                                // Sleek Capsule Quantity Stepper
+                                Surface(
+                                    shape = RoundedCornerShape(RaqRadius.pill),
+                                    color = RaqCardElevated
                                 ) {
-                                    Icon(Icons.Filled.Remove, contentDescription = "-", modifier = Modifier.size(15.dp))
-                                }
-                                Text(entry.quantity.toString(), color = RaqTextPrimary, fontWeight = FontWeight.Bold)
-                                FilledTonalIconButton(
-                                    onClick = { viewModel.updateCartItemQuantity(entry.lineKey, +1) },
-                                    modifier = Modifier.size(28.dp)
-                                ) {
-                                    Icon(Icons.Filled.Add, contentDescription = "+", modifier = Modifier.size(15.dp))
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        IconButton(
+                                            onClick = { viewModel.updateCartItemQuantity(entry.lineKey, -1) },
+                                            modifier = Modifier.size(26.dp)
+                                        ) {
+                                            Icon(Icons.Filled.Remove, contentDescription = "-", tint = RaqTextPrimary, modifier = Modifier.size(14.dp))
+                                        }
+                                        Text(entry.quantity.toString(), color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        IconButton(
+                                            onClick = { viewModel.updateCartItemQuantity(entry.lineKey, +1) },
+                                            modifier = Modifier.size(26.dp)
+                                        ) {
+                                            Icon(Icons.Filled.Add, contentDescription = "+", tint = RaqGold, modifier = Modifier.size(14.dp))
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -170,48 +220,60 @@ fun CartScreen(
                 }
             }
 
-            // Server-Validated Coupon Box
+            // Sleek Coupon Section
             item {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = RaqCardSurface,
-                    border = BorderStroke(1.dp, if (uiState.couponState.isValid) RaqEmerald else RaqBorderSubtle)
+                    shape = RoundedCornerShape(RaqRadius.lg),
+                    color = RaqCardSurface
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("كوبون وقسيمة الخصم 🎟️", color = RaqTextPrimary, fontWeight = FontWeight.Bold)
+                        Text("كود الخصم", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            OutlinedTextField(
+                            TextField(
                                 value = couponInput,
                                 onValueChange = { couponInput = it },
-                                placeholder = { Text("أدخل كود الخصم هنا...") },
+                                placeholder = { Text("أدخل رمز القسيمة...", color = RaqTextMuted, fontSize = 13.sp) },
                                 singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(RaqRadius.md),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = RaqCardElevated,
+                                    unfocusedContainerColor = RaqCardElevated,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                    focusedTextColor = RaqTextPrimary,
+                                    unfocusedTextColor = RaqTextPrimary,
+                                    cursorColor = RaqGold
+                                ),
                                 modifier = Modifier.weight(1f)
                             )
                             if (uiState.couponState.isValid) {
-                                OutlinedButton(
-                                    onClick = {
-                                        couponInput = ""
-                                        viewModel.clearCoupon()
-                                    },
-                                    shape = RoundedCornerShape(12.dp)
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(RaqRadius.md))
+                                        .bounceClick {
+                                            couponInput = ""
+                                            viewModel.clearCoupon()
+                                        },
+                                    shape = RoundedCornerShape(RaqRadius.md),
+                                    color = RaqCoralRed.copy(alpha = 0.12f)
                                 ) {
-                                    Text("إلغاء", color = RaqCoralRed)
+                                    Text("إلغاء", color = RaqCoralRed, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 15.dp))
                                 }
                             } else {
                                 Button(
                                     onClick = { viewModel.applyCouponCode(couponInput) },
                                     enabled = !uiState.couponState.isChecking,
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqObsidian)
+                                    shape = RoundedCornerShape(RaqRadius.md),
+                                    colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
+                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 15.dp)
                                 ) {
-                                    Text(if (uiState.couponState.isChecking) "..." else "تطبيق", fontWeight = FontWeight.ExtraBold)
+                                    Text(if (uiState.couponState.isChecking) "..." else "تطبيق", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                             }
                         }
@@ -220,7 +282,7 @@ fun CartScreen(
                                 text = uiState.couponState.message,
                                 color = if (uiState.couponState.isValid) RaqEmerald else RaqCoralRed,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Medium
                             )
                         }
                     }
@@ -229,35 +291,52 @@ fun CartScreen(
 
             // Payment Method Selection
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("اختر طريقة الدفع:", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("طريقة الدفع", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
 
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { selectedPayment = "wallet" },
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (selectedPayment == "wallet") RaqGold.copy(alpha = 0.12f) else RaqCardSurface,
-                        border = BorderStroke(if (selectedPayment == "wallet") 2.dp else 1.dp, if (selectedPayment == "wallet") RaqGold else RaqBorderSubtle)
+                            .clip(RoundedCornerShape(RaqRadius.lg))
+                            .bounceClick { selectedPayment = "wallet" },
+                        shape = RoundedCornerShape(RaqRadius.lg),
+                        color = if (selectedPayment == "wallet") RaqGold.copy(alpha = 0.10f) else RaqCardSurface,
+                        border = BorderStroke(
+                            width = if (selectedPayment == "wallet") 1.8.dp else 1.dp,
+                            color = if (selectedPayment == "wallet") RaqGold else RaqBorderSubtle
+                        )
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = RaqGold)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(42.dp)
+                                        .clip(RoundedCornerShape(RaqRadius.sm))
+                                        .background(RaqGold.copy(alpha = 0.14f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = RaqGold, modifier = Modifier.size(21.dp))
+                                }
                                 Column {
-                                    Text("محفظة رقميات (تنفيذ فوري)", color = RaqTextPrimary, fontWeight = FontWeight.Bold)
+                                    Text("محفظة رقميات", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
                                     Text(
-                                        text = "المتاح: ${CurrencyFormatter.formatPrimary(uiState.walletState.balanceUsd, uiState.preferredCurrency, uiState.sypRate)}",
+                                        text = "الرصيد المتاح: ${CurrencyFormatter.formatPrimary(uiState.walletState.balanceUsd, uiState.preferredCurrency, uiState.sypRate)}",
                                         color = RaqEmerald,
-                                        fontSize = 12.sp
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium
                                     )
                                 }
                             }
-                            RadioButton(selected = selectedPayment == "wallet", onClick = { selectedPayment = "wallet" })
+                            Icon(
+                                imageVector = if (selectedPayment == "wallet") Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked,
+                                contentDescription = null,
+                                tint = if (selectedPayment == "wallet") RaqGold else RaqTextMuted,
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
                     }
 
@@ -277,46 +356,47 @@ fun CartScreen(
                         }
                     } else {
                         Text(
-                            text = "💡 للسلة متعددة المنتجات يتم الخصم الفوري الموحد من محفظة رقميات (يمكنك شحن المحفظة بأي بوابة في ثوانٍ).",
-                            color = RaqTextSecondary,
-                            fontSize = 12.sp
+                            text = "للسلة متعددة المنتجات يتم الدفع الموحد مباشرة من محفظة رقميات (يمكنك شحن المحفظة بأي بوابة في ثوانٍ).",
+                            color = RaqTextMuted,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp
                         )
                     }
                 }
             }
 
-            // Order Summary Breakdown
+            // Clean Order Summary
             item {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = RaqCardSurface,
-                    border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.4f))
+                    shape = RoundedCornerShape(RaqRadius.lg),
+                    color = RaqCardSurface
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        Text("ملخص الطلب", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         SummaryLine(
                             label = "المجموع الفرعي",
                             value = CurrencyFormatter.formatPrimary(uiState.cartSubtotalUsd, uiState.preferredCurrency, uiState.sypRate)
                         )
                         if (uiState.couponState.isValid && uiState.couponState.discountUsd > 0) {
                             SummaryLine(
-                                label = "خصم الكوبون (${uiState.couponState.code})",
+                                label = "الخصم (${uiState.couponState.code})",
                                 value = "- ${CurrencyFormatter.formatPrimary(uiState.couponState.discountUsd, uiState.preferredCurrency, uiState.sypRate)}",
                                 valueColor = RaqEmerald
                             )
                         }
-                        HorizontalDivider(color = RaqBorderSubtle)
+                        HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.6f))
                         SummaryLine(
-                            label = "الإجمالي النهائي المطلوب",
+                            label = "الإجمالي النهائي",
                             value = CurrencyFormatter.formatPrimary(uiState.cartNetTotalUsd, uiState.preferredCurrency, uiState.sypRate),
-                            valueColor = RaqGoldBright,
+                            valueColor = RaqTextPrimary,
                             bold = true
                         )
                         Text(
                             text = CurrencyFormatter.formatSecondary(uiState.cartNetTotalUsd, uiState.preferredCurrency, uiState.sypRate),
-                            color = RaqTextSecondary,
+                            color = RaqTextMuted,
                             fontSize = 12.sp
                         )
                     }
@@ -324,25 +404,29 @@ fun CartScreen(
             }
         }
 
-        // Sticky Checkout CTA
-        Surface(color = RaqDeepNavy, border = BorderStroke(1.dp, RaqBorderSubtle)) {
-            Button(
-                onClick = { viewModel.executeCartCheckout(selectedPayment, gatewayCurrency) },
-                enabled = !uiState.isCheckoutBusy,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqObsidian),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
-                    .height(54.dp)
-            ) {
-                Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = if (uiState.isCheckoutBusy) "جاري تنفيذ الطلب..." else "تأكيد وإتمام الشراء الآن (${CurrencyFormatter.formatPrimary(uiState.cartNetTotalUsd, uiState.preferredCurrency, uiState.sypRate)})",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 15.sp
-                )
+        // Sleek Bottom Sticky Checkout Dock
+        Surface(color = RaqDeepNavy) {
+            Column {
+                HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.55f), thickness = 0.6.dp)
+                Button(
+                    onClick = { viewModel.executeCartCheckout(selectedPayment, gatewayCurrency) },
+                    enabled = !uiState.isCheckoutBusy,
+                    shape = RoundedCornerShape(RaqRadius.pill),
+                    colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 14.dp)
+                        .height(54.dp)
+                ) {
+                    Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (uiState.isCheckoutBusy) "جاري تأكيد الطلب..." else "إتمام الشراء • ${CurrencyFormatter.formatPrimary(uiState.cartNetTotalUsd, uiState.preferredCurrency, uiState.sypRate)}",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                }
             }
         }
     }
@@ -360,13 +444,13 @@ private fun SummaryLine(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = if (bold) RaqTextPrimary else RaqTextSecondary, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
-        Text(value, color = valueColor, fontWeight = if (bold) FontWeight.ExtraBold else FontWeight.SemiBold, fontSize = if (bold) 17.sp else 14.sp)
+        Text(label, color = if (bold) RaqTextPrimary else RaqTextSecondary, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, fontSize = if (bold) 15.sp else 13.5.sp)
+        Text(value, color = valueColor, fontWeight = if (bold) FontWeight.ExtraBold else FontWeight.SemiBold, fontSize = if (bold) 18.sp else 14.sp)
     }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 2. LUXURY FINTECH WALLET & ELECTRONIC GATEWAYS HUB (Section 9)
+// 2. PREMIUM WALLET & PAYMENT GATEWAYS HUB — Obsidian Card Experience
 // ═══════════════════════════════════════════════════════════════════════════
 @Composable
 fun WalletAndGatewaysScreen(
@@ -394,80 +478,90 @@ fun WalletAndGatewaysScreen(
             .fillMaxSize()
             .background(RaqObsidian)
     ) {
-        Surface(color = RaqDeepNavy, border = BorderStroke(1.dp, RaqBorderSubtle)) {
+        // Minimal Seamless Header
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(RaqObsidian)
+                .statusBarsPadding()
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { viewModel.openWalletScreen(false) }) {
-                        Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = RaqTextPrimary)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .bounceClick { viewModel.openWalletScreen(false) },
+                        shape = CircleShape,
+                        color = RaqCardSurface
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = RaqTextPrimary, modifier = Modifier.size(19.dp))
+                        }
                     }
-                    Text("المحفظة وبوابات الدفع ⚡", style = MaterialTheme.typography.titleLarge, color = RaqTextPrimary)
+                    Text("المحفظة", color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
                 }
-                IconButton(onClick = { viewModel.refreshWallet() }) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "تحديث", tint = RaqGold)
+                Surface(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .bounceClick { viewModel.refreshWallet() },
+                    shape = CircleShape,
+                    color = RaqCardSurface
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "تحديث", tint = RaqGold, modifier = Modifier.size(19.dp))
+                    }
                 }
             }
+            HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.5f), thickness = 0.5.dp)
         }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
-            // Luxury Virtual Metal Fintech Balance Card with Metallic Sheen
+            // Signature Obsidian Black & Electric Blue Balance Card
             item {
                 Surface(
-                    shape = RoundedCornerShape(26.dp),
-                    border = BorderStroke(
-                        width = 1.5.dp,
-                        brush = Brush.linearGradient(
-                            listOf(RaqGoldBright.copy(alpha = 0.75f), RaqCyan.copy(alpha = 0.4f), RaqGold.copy(alpha = 0.6f))
-                        )
-                    )
+                    shape = RoundedCornerShape(RaqRadius.xl),
+                    color = Color(0xFF0A0D16)
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(
                                 Brush.linearGradient(
-                                    listOf(RaqCardSurface, RaqCardElevated)
+                                    listOf(Color(0xFF090C14), Color(0xFF10192D), Color(0xFF081428))
                                 )
                             )
                     ) {
-                        // Ambient radial glow orbs
                         Box(
                             modifier = Modifier
-                                .size(180.dp)
+                                .size(200.dp)
                                 .align(Alignment.TopEnd)
                                 .background(
                                     Brush.radialGradient(
-                                        listOf(RaqGold.copy(alpha = 0.22f), Color.Transparent)
+                                        listOf(Color(0xFF0A84FF).copy(alpha = 0.30f), Color.Transparent)
                                     )
                                 )
                         )
-                        Box(
-                            modifier = Modifier
-                                .size(140.dp)
-                                .align(Alignment.BottomStart)
-                                .background(
-                                    Brush.radialGradient(
-                                        listOf(RaqCyan.copy(alpha = 0.14f), Color.Transparent)
-                                    )
-                                )
-                        )
-                        // Animated diagonal metallic sheen
-                        GoldShimmerSweep(modifier = Modifier.matchParentSize(), alpha = 0.11f)
 
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                .padding(22.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -476,108 +570,92 @@ fun WalletAndGatewaysScreen(
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    PulsingLiveDot(color = RaqEmerald, size = 6.dp)
-                                    Text("محفظة رقميات", color = RaqTextSecondary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                }
-                                StatusChipBadge("1$ = ${uiState.sypRate.toLong()} ل.س", RaqCyan)
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Text("الرصيد المتاح حالياً", color = RaqTextMuted, fontSize = 11.5.sp)
-                                        IconButton(
-                                            onClick = { hideBalance = !hideBalance },
-                                            modifier = Modifier.size(22.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = if (hideBalance) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                                contentDescription = "إخفاء أو إظهار الرصيد",
-                                                tint = RaqTextMuted,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
-                                    if (hideBalance) {
-                                        Text(
-                                            text = "••••••",
-                                            color = RaqTextPrimary,
-                                            fontSize = 32.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                    } else {
-                                        AnimatedBalanceText(
-                                            amountUsd = uiState.walletState.balanceUsd,
-                                            preferredCurrency = uiState.preferredCurrency,
-                                            sypRate = uiState.sypRate,
-                                            color = RaqTextPrimary,
-                                            fontSize = 34.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                        Text(
-                                            text = CurrencyFormatter.formatSecondary(uiState.walletState.balanceUsd, uiState.preferredCurrency, uiState.sypRate),
-                                            color = RaqTextSecondary,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontSize = 13.sp
-                                        )
-                                    }
-                                }
-                                // Decorative Metallic EMV Chip
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            Brush.linearGradient(
-                                                listOf(RaqGoldBright.copy(alpha = 0.35f), RaqGoldDeep.copy(alpha = 0.2f))
-                                            )
-                                        )
-                                        .border(1.dp, RaqGold.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Filled.Memory, contentDescription = null, tint = RaqGoldBright, modifier = Modifier.size(24.dp))
-                                }
-                            }
-
-                            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    StatusChipBadge("${gateways.count { !it.isBlocked }} بوابات نشطة", RaqEmerald)
-                                    StatusChipBadge("شحن فوري 24/7", RaqGold)
+                                    PulsingLiveDot(color = Color(0xFF30D158), size = 6.dp)
+                                    Text("محفظة رقميات", color = Color(0xFFB8C1D6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Surface(
+                                    shape = RoundedCornerShape(RaqRadius.pill),
+                                    color = Color.White.copy(alpha = 0.10f)
+                                ) {
+                                    Text(
+                                        text = "1$ = ${uiState.sypRate.toLong()} ل.س",
+                                        color = Color(0xFF7CC0FF),
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("الرصيد المتاح", color = Color(0xFF8E97AD), fontSize = 12.sp)
+                                    IconButton(
+                                        onClick = { hideBalance = !hideBalance },
+                                        modifier = Modifier.size(22.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (hideBalance) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                            contentDescription = "إخفاء أو إظهار الرصيد",
+                                            tint = Color(0xFF8E97AD),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                                if (hideBalance) {
+                                    Text("••••••", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+                                } else {
+                                    AnimatedBalanceText(
+                                        amountUsd = uiState.walletState.balanceUsd,
+                                        preferredCurrency = uiState.preferredCurrency,
+                                        sypRate = uiState.sypRate,
+                                        color = Color.White,
+                                        fontSize = 36.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(
+                                        text = CurrencyFormatter.formatSecondary(uiState.walletState.balanceUsd, uiState.preferredCurrency, uiState.sypRate),
+                                        color = Color(0xFF9AA5BE),
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 13.sp
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${gateways.count { !it.isBlocked }} بوابات نشطة الآن",
+                                    color = Color(0xFF30D158),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Surface(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
+                                        .clip(RoundedCornerShape(RaqRadius.pill))
                                         .bounceClick { viewModel.toggleCurrency() },
-                                    shape = RoundedCornerShape(50),
-                                    color = RaqObsidian.copy(alpha = 0.55f),
-                                    border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.45f))
+                                    shape = RoundedCornerShape(RaqRadius.pill),
+                                    color = Color.White.copy(alpha = 0.12f)
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
-                                        Icon(Icons.Filled.CurrencyExchange, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(13.dp))
+                                        Icon(Icons.Filled.CurrencyExchange, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
                                         Text(
-                                            text = if (uiState.preferredCurrency == "SYP") "ل.س SYP" else "USD $",
-                                            color = RaqTextPrimary,
+                                            text = if (uiState.preferredCurrency == "SYP") "ل.س" else "USD $",
+                                            color = Color.White,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 11.sp
+                                            fontSize = 11.5.sp
                                         )
                                     }
                                 }
@@ -590,16 +668,9 @@ fun WalletAndGatewaysScreen(
             // Electronic & Manual Gateways Selector
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("طرق الشحن المتاحة", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary)
-                        StatusChipBadge("فوري وآمن", RaqEmerald)
-                    }
+                    Text("اختر بوابة الشحن", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     if (gateways.isEmpty()) {
-                        ShimmerBox(modifier = Modifier.fillMaxWidth().height(90.dp), cornerRadius = 18.dp)
+                        ShimmerBox(modifier = Modifier.fillMaxWidth().height(90.dp), cornerRadius = RaqRadius.lg)
                     } else {
                         gateways.forEach { gw ->
                             GatewaySelectorCard(
@@ -620,7 +691,7 @@ fun WalletAndGatewaysScreen(
                 }
             }
 
-            // Deposit Amount & Real-Time Fee/Summary Execution Box
+            // Deposit Amount & Execution Section
             selectedGateway?.let { gw ->
                 item {
                     val parsedAmt = DigitNormalizer.decimalChars(amountInput).toDoubleOrNull() ?: 0.0
@@ -629,105 +700,124 @@ fun WalletAndGatewaysScreen(
                     val netUsd = (amtInUsd - feeUsd).coerceAtLeast(0.0)
 
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = RaqCardSurface,
-                        border = BorderStroke(1.2.dp, RaqGold.copy(alpha = 0.4f))
+                        shape = RoundedCornerShape(RaqRadius.xl),
+                        color = RaqCardSurface
                     ) {
                         Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(13.dp)
+                            modifier = Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("2. تفاصيل الشحن عبر ${gw.name}", style = MaterialTheme.typography.titleMedium, color = RaqGoldBright)
-                                if (gw.depositFeePercent > 0.0) {
-                                    StatusChipBadge("عمولة ${gw.depositFeePercent}%", RaqCyan)
-                                } else {
-                                    StatusChipBadge("بدون عمولة ✨", RaqEmerald)
-                                }
+                                Text("الشحن عبر ${gw.name}", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                StatusChipBadge(
+                                    text = if (gw.depositFeePercent > 0.0) "عمولة ${gw.depositFeePercent}%" else "بدون عمولة",
+                                    accent = if (gw.depositFeePercent > 0.0) RaqCyan else RaqEmerald
+                                )
                             }
 
+                            // Capsule Currency Toggle
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text("عملة الإيداع:", color = RaqTextSecondary, fontSize = 13.sp)
                                 if (gw.supportsUsd) {
-                                    FilterChip(
-                                        selected = depositCurrency == "USD",
-                                        onClick = {
-                                            depositCurrency = "USD"
-                                            amountInput = ""
-                                        },
-                                        label = { Text("USD $", fontWeight = FontWeight.Bold) },
-                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RaqGold, selectedLabelColor = RaqObsidian)
-                                    )
+                                    val active = depositCurrency == "USD"
+                                    Surface(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(RaqRadius.pill))
+                                            .bounceClick {
+                                                depositCurrency = "USD"
+                                                amountInput = ""
+                                            },
+                                        shape = RoundedCornerShape(RaqRadius.pill),
+                                        color = if (active) RaqGold else RaqCardElevated
+                                    ) {
+                                        Text(
+                                            text = "USD $",
+                                            color = if (active) RaqOnPrimary else RaqTextPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.5.sp,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                        )
+                                    }
                                 }
                                 if (gw.supportsSyp) {
-                                    FilterChip(
-                                        selected = depositCurrency == "SYP",
-                                        onClick = {
-                                            depositCurrency = "SYP"
-                                            amountInput = ""
-                                        },
-                                        label = { Text("SYP ل.س", fontWeight = FontWeight.Bold) },
-                                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RaqCyan, selectedLabelColor = RaqObsidian)
-                                    )
+                                    val active = depositCurrency == "SYP"
+                                    Surface(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(RaqRadius.pill))
+                                            .bounceClick {
+                                                depositCurrency = "SYP"
+                                                amountInput = ""
+                                            },
+                                        shape = RoundedCornerShape(RaqRadius.pill),
+                                        color = if (active) RaqGold else RaqCardElevated
+                                    ) {
+                                        Text(
+                                            text = "SYP ل.س",
+                                            color = if (active) RaqOnPrimary else RaqTextPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.5.sp,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                        )
+                                    }
                                 }
                             }
 
-                            OutlinedTextField(
+                            TextField(
                                 value = amountInput,
                                 onValueChange = { amountInput = DigitNormalizer.decimalChars(it) },
-                                label = { Text("المبلغ المطلوب شحنه ($depositCurrency)") },
-                                leadingIcon = {
-                                    Icon(Icons.Filled.Payments, contentDescription = null, tint = RaqGold)
-                                },
+                                placeholder = { Text("أدخل المبلغ ($depositCurrency)", color = RaqTextMuted) },
+                                leadingIcon = { Icon(Icons.Filled.Payments, contentDescription = null, tint = RaqGold) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(RaqRadius.md),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = RaqCardElevated,
+                                    unfocusedContainerColor = RaqCardElevated,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                    focusedTextColor = RaqTextPrimary,
+                                    unfocusedTextColor = RaqTextPrimary,
+                                    cursorColor = RaqGold
+                                ),
                                 modifier = Modifier.fillMaxWidth()
                             )
 
-                            // Tactile Bounce Quick-Amount Pills
+                            // Synced Quick-Amount Pills
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 items(quickAmounts) { preset ->
                                     val isPresetActive = amountInput == preset
                                     Surface(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .clip(RoundedCornerShape(RaqRadius.pill))
                                             .bounceClick { amountInput = preset },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (isPresetActive) RaqGold.copy(alpha = 0.22f) else RaqCardElevated,
-                                        border = BorderStroke(
-                                            width = if (isPresetActive) 1.5.dp else 1.dp,
-                                            color = if (isPresetActive) RaqGoldBright else RaqBorderSubtle
-                                        )
+                                        shape = RoundedCornerShape(RaqRadius.pill),
+                                        color = if (isPresetActive) RaqGold else RaqCardElevated
                                     ) {
                                         Text(
                                             text = if (depositCurrency == "SYP") "$preset ل.س" else "$$preset",
-                                            color = if (isPresetActive) RaqGoldBright else RaqTextPrimary,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 12.sp,
+                                            color = if (isPresetActive) RaqOnPrimary else RaqTextPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.5.sp,
                                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                         )
                                     }
                                 }
                             }
 
-                            // Live Deposit Summary Preview
                             if (parsedAmt > 0.0) {
                                 Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = RaqObsidian.copy(alpha = 0.72f),
-                                    border = BorderStroke(1.dp, RaqEmerald.copy(alpha = 0.35f))
+                                    shape = RoundedCornerShape(RaqRadius.md),
+                                    color = RaqCardElevated
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         SummaryLine(
                                             label = "المبلغ المطلوب",
@@ -742,7 +832,7 @@ fun WalletAndGatewaysScreen(
                                         }
                                         HorizontalDivider(color = RaqBorderSubtle)
                                         SummaryLine(
-                                            label = "صافي الرصيد المضاف لمحفظتك",
+                                            label = "صافي الرصيد المضاف",
                                             value = CurrencyFormatter.formatPrimary(netUsd, uiState.preferredCurrency, uiState.sypRate),
                                             valueColor = RaqEmerald,
                                             bold = true
@@ -753,25 +843,43 @@ fun WalletAndGatewaysScreen(
 
                             if (gw.type == "manual") {
                                 if (gw.manualInstructions.isNotBlank()) {
-                                    Text(gw.manualInstructions, color = RaqTextSecondary, fontSize = 12.sp)
+                                    Text(gw.manualInstructions, color = RaqTextSecondary, fontSize = 12.5.sp, lineHeight = 18.sp)
                                 }
                                 if (gw.accountIdentifier.isNotBlank()) {
-                                    OutlinedButton(
-                                        onClick = { viewModel.copyToClipboard("عنوان / حساب التحويل", gw.accountIdentifier) },
-                                        shape = RoundedCornerShape(12.dp),
-                                        modifier = Modifier.fillMaxWidth()
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(RaqRadius.md))
+                                            .bounceClick { viewModel.copyToClipboard("عنوان التحويل", gw.accountIdentifier) },
+                                        shape = RoundedCornerShape(RaqRadius.md),
+                                        color = RaqCardElevated
                                     ) {
-                                        Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("نسخ الحساب: ${gw.accountIdentifier}", color = RaqCyan)
+                                        Row(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = RaqGold, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text("نسخ الحساب: ${gw.accountIdentifier}", color = RaqGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                        }
                                     }
                                 }
-                                OutlinedTextField(
+                                TextField(
                                     value = manualRefInput,
                                     onValueChange = { manualRefInput = it },
-                                    label = { Text("رقم عملية التحويل / الإشعار") },
+                                    placeholder = { Text("رقم عملية التحويل / الإشعار", color = RaqTextMuted) },
                                     singleLine = true,
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(RaqRadius.md),
+                                    colors = TextFieldDefaults.colors(
+                                        focusedContainerColor = RaqCardElevated,
+                                        unfocusedContainerColor = RaqCardElevated,
+                                        focusedIndicatorColor = Color.Transparent,
+                                        unfocusedIndicatorColor = Color.Transparent,
+                                        focusedTextColor = RaqTextPrimary,
+                                        unfocusedTextColor = RaqTextPrimary,
+                                        cursorColor = RaqGold
+                                    ),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -782,109 +890,69 @@ fun WalletAndGatewaysScreen(
                                     viewModel.initiateWalletDeposit(gw, amt, depositCurrency, manualRefInput)
                                 },
                                 enabled = !uiState.isWalletBusy && !gw.isBlocked,
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqObsidian),
+                                shape = RoundedCornerShape(RaqRadius.pill),
+                                colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(54.dp)
                             ) {
-                                Icon(Icons.Filled.Bolt, contentDescription = null)
-                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = if (uiState.isWalletBusy) "جاري الاتصال بالبوابة..." else "متابعة الشحن الآمن عبر ${gw.name}",
-                                    fontWeight = FontWeight.ExtraBold,
+                                    text = if (uiState.isWalletBusy) "جاري الاتصال بالبوابة..." else "متابعة الشحن عبر ${gw.name}",
+                                    fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp
                                 )
                             }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(13.dp))
-                                Spacer(modifier = Modifier.width(5.dp))
-                                Text(
-                                    text = "دفع آمن ومضمون بالكامل",
-                                    color = RaqTextMuted,
-                                    fontSize = 11.sp
-                                )
-                            }
                         }
                     }
                 }
             }
 
-            // Raqamiyat Prepaid Recharge Card Box (temporarily hidden; set true to restore)
-            val showRechargeCardsSection = false
-            if (showRechargeCardsSection) {
+            // Recent Transactions History
+            item {
+                Text("سجل المعاملات", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            }
+            if (uiState.walletState.recentTransactions.isEmpty()) {
                 item {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = RaqCardSurface,
-                        border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.4f))
+                        shape = RoundedCornerShape(RaqRadius.lg),
+                        color = RaqCardSurface
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Filled.CardGiftcard, contentDescription = null, tint = RaqCyan)
-                                Text("شحن عبر بطاقة رقميات المسبقة الدفع", color = RaqTextPrimary, fontWeight = FontWeight.Bold)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(
-                                    value = rechargeCardPin,
-                                    onValueChange = { rechargeCardPin = it },
-                                    placeholder = { Text("أدخل كود بطاقة الشحن...") },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Button(
-                                    onClick = {
-                                        viewModel.redeemRechargeCard(rechargeCardPin)
-                                        rechargeCardPin = ""
-                                    },
-                                    enabled = !uiState.isWalletBusy,
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = RaqCyan, contentColor = RaqObsidian)
-                                ) {
-                                    Text("تفعيل", fontWeight = FontWeight.ExtraBold)
-                                }
-                            }
+                            Icon(Icons.Filled.ReceiptLong, contentDescription = null, tint = RaqTextMuted, modifier = Modifier.size(30.dp))
+                            Text("لا توجد معاملات بعد", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("ستظهر هنا جميع عمليات الشحن والإيداع فور تنفيذها.", color = RaqTextMuted, fontSize = 12.sp)
                         }
                     }
                 }
-            }
-
-            // Recent Deposits & Transactions
-            if (uiState.walletState.recentTransactions.isNotEmpty()) {
-                item {
-                    Text("آخر عمليات الإيداع والشحن:", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary)
-                }
+            } else {
                 items(uiState.walletState.recentTransactions, key = { it.id }) { tx ->
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = RaqCardSurface,
-                        border = BorderStroke(1.dp, RaqBorderSubtle)
+                        shape = RoundedCornerShape(RaqRadius.lg),
+                        color = RaqCardSurface
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
+                                .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(tx.methodName, color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Text(tx.createdAt, color = RaqTextMuted, fontSize = 11.sp)
+                                Text(tx.createdAt, color = RaqTextMuted, fontSize = 11.5.sp)
                             }
-                            Column(horizontalAlignment = Alignment.End) {
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
                                     text = "${tx.amount} ${tx.currency}",
-                                    color = RaqGoldBright,
-                                    fontWeight = FontWeight.ExtraBold
+                                    color = RaqTextPrimary,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 15.sp
                                 )
                                 StatusChipBadge(
                                     text = tx.statusAr,
@@ -899,6 +967,7 @@ fun WalletAndGatewaysScreen(
                     }
                 }
             }
+            item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
 }
