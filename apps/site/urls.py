@@ -213,6 +213,7 @@ urlpatterns = [
     path("api/app/profile/change-password/", views_app_api.api_app_change_password, name="api_app_change_password"),
     path("api/app/coupons/validate/", views_app_api.api_app_validate_coupon, name="api_app_validate_coupon"),
     path("api/app/legal/", views_app_api.api_app_legal_pages, name="api_app_legal_pages"),
+    path("api/app/support/chat/", views_app_api.api_app_support_chat, name="api_app_support_chat"),
     path("api/app/version/", views.api_app_version_info, name="api_app_version_info"),
     path("api/app/notifications/", views.api_app_notifications, name="api_app_notifications"),
     path("api/app/notifications/mark-read/", views_app_api.api_app_notifications_mark_read, name="api_app_notifications_mark_read"),

@@ -1133,8 +1133,124 @@ def api_app_legal_pages(request):
         "status": "success",
         "store_name": "متجر رقميات | Raqamiyat",
         "official_url": "https://raqamiyatapp.com",
-        "support_email": "support@raqamiyatapp.com",
+        "support_email": "raqamiyatapp@gmail.com",
         "privacy_policy": privacy,
         "terms_of_service": terms,
         "refund_policy": refund,
+    })
+
+
+@csrf_exempt
+def api_app_support_chat(request):
+    """
+    Native Live Support Chat API connected directly to the website's `apps.support`
+    ChatRoom & ChatMessage models so app messages appear live for support staff.
+    """
+    from apps.site.views import _get_app_user
+    from apps.support.models import ChatMessage, ChatRoom, SupportSettings
+
+    active_store = getattr(request, "store", None)
+    user = _get_app_user(request)
+    is_auth = bool(user and user.is_authenticated)
+
+    if not is_auth:
+        if request.method == "POST":
+            return JsonResponse({
+                "status": "error",
+                "requires_auth": True,
+                "message": "يرجى تسجيل الدخول أولاً لبدء الدردشة المباشرة مع فريق الدعم.",
+            }, status=401)
+        settings_obj = SupportSettings.objects.first()
+        welcome_text = (
+            settings_obj.welcome_message
+            if settings_obj and getattr(settings_obj, "welcome_message", "")
+            else "مرحباً بك في دعم رقميات! سجّل دخولك لبدء المحادثة المباشرة مع فريقنا."
+        )
+        return JsonResponse({
+            "status": "ok",
+            "requires_auth": True,
+            "room_id": "",
+            "messages": [{
+                "id": "welcome",
+                "text": welcome_text,
+                "is_staff": True,
+                "sender_name": "دعم رقميات",
+                "created_at": "",
+            }],
+        })
+
+    room = (
+        ChatRoom.objects.filter(store=active_store, user=user)
+        .exclude(status=ChatRoom.Status.CLOSED)
+        .order_by("-updated_at")
+        .first()
+    )
+    if not room:
+        room = ChatRoom.objects.create(
+            store=active_store,
+            user=user,
+            subject="دردشة مباشرة من تطبيق رقميات",
+        )
+        settings_obj = SupportSettings.objects.first()
+        welcome_text = (
+            settings_obj.welcome_message
+            if settings_obj and getattr(settings_obj, "welcome_message", "")
+            else "مرحباً بك في دعم رقميات! كيف يمكننا مساعدتك اليوم؟"
+        )
+        UserModel = get_user_model()
+        staff_sender = UserModel.objects.filter(is_superuser=True).first() or UserModel.objects.filter(is_staff=True).first()
+        if staff_sender:
+            ChatMessage.objects.create(
+                room=room,
+                sender=staff_sender,
+                text=welcome_text,
+                is_staff_reply=True,
+            )
+
+    if request.method == "POST":
+        data = _parse_json_body(request)
+        text = str(data.get("text") or data.get("message") or "").strip()
+        if not text:
+            return JsonResponse({"status": "error", "message": "يرجى كتابة رسالتك أولاً."}, status=400)
+        if len(text) > 2000:
+            text = text[:2000]
+        ChatMessage.objects.create(
+            room=room,
+            sender=user,
+            text=text,
+            is_staff_reply=False,
+        )
+        room.unread_staff_count = (room.unread_staff_count or 0) + 1
+        room.save(update_fields=["unread_staff_count", "updated_at"])
+        try:
+            from apps.notifications.services import notify_staff
+            notify_staff(
+                title=f"رسالة دعم جديدة من {user.display_name or user.email}",
+                body=text[:140],
+                action_url=f"/support/chats/{room.id}/",
+                store=active_store,
+            )
+        except Exception:
+            pass
+    else:
+        if room.unread_user_count:
+            room.unread_user_count = 0
+            room.save(update_fields=["unread_user_count"])
+
+    msgs = []
+    for m in room.messages.select_related("sender").order_by("created_at")[:100]:
+        sender_name = "فريق دعم رقميات" if m.is_staff_reply else (user.display_name or user.username or "أنت")
+        msgs.append({
+            "id": str(m.id),
+            "text": m.text or "",
+            "is_staff": bool(m.is_staff_reply),
+            "sender_name": sender_name,
+            "created_at": timezone.localtime(m.created_at).strftime("%H:%M") if m.created_at else "",
+        })
+
+    return JsonResponse({
+        "status": "success",
+        "room_id": str(room.id),
+        "room_status": room.status,
+        "messages": msgs,
     })

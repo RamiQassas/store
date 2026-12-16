@@ -825,7 +825,10 @@ fun AccountHubScreen(
                 AccountMenuTile(Icons.Filled.Assignment, "سياسة الاستبدال واسترداد الأموال", "آلية ضمان الطلبات واسترجاع الرصيد", RaqGold) {
                     viewModel.setLegalDoc("refund")
                 }
-                AccountMenuTile(Icons.Filled.SupportAgent, "تواصل معنا والدعم الفني", uiState.legalPages.supportEmail, RaqEmerald) {
+                AccountMenuTile(Icons.Filled.Chat, "الدردشة المباشرة مع الدعم الفني", "تحدث معنا مباشرة لحل أي استفسار فوراً", RaqEmerald) {
+                    viewModel.openSupportChat()
+                }
+                AccountMenuTile(Icons.Filled.SupportAgent, "تواصل معنا والبريد الرسمي", uiState.legalPages.supportEmail, RaqGoldBright) {
                     viewModel.setLegalDoc("contact")
                 }
 
@@ -1960,5 +1963,182 @@ fun FallbackHostedWebScreen(
                 }
             }
         )
+    }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// 6. NATIVE LIVE SUPPORT CHAT SCREEN (Apple iMessage Style — Synced with Web)
+// ═══════════════════════════════════════════════════════════════════════════
+@Composable
+fun LiveSupportChatScreen(
+    uiState: RaqamiyatUiState,
+    viewModel: RaqamiyatViewModel
+) {
+    var draft by remember { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(4500)
+            viewModel.refreshSupportChat(silent = true)
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(RaqObsidian)
+            .imePadding()
+    ) {
+        // Header Bar
+        Surface(color = RaqDeepNavy) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    IconButton(onClick = { viewModel.closeSupportChat() }) {
+                        Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = RaqTextPrimary)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(RaqEmerald.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.SupportAgent, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(22.dp))
+                    }
+                    Column {
+                        Text("دعم رقميات المباشر", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            PulsingLiveDot(color = RaqEmerald, size = 5.dp)
+                            Text("متصل الآن • نرد خلال دقائق", color = RaqEmerald, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                IconButton(onClick = { viewModel.refreshSupportChat(silent = false) }) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "تحديث", tint = RaqGoldBright)
+                }
+            }
+        }
+
+        // Chat Messages List
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (uiState.supportMessages.isEmpty() && uiState.isSupportChatBusy) {
+                item {
+                    ShimmerBox(modifier = Modifier.fillMaxWidth(0.75f).height(56.dp), cornerRadius = 20.dp)
+                }
+            }
+            items(uiState.supportMessages, key = { it.id }) { msg ->
+                val isIncoming = msg.isStaff
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (isIncoming) Arrangement.Start else Arrangement.End
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(
+                            topStart = 20.dp,
+                            topEnd = 20.dp,
+                            bottomStart = if (isIncoming) 6.dp else 20.dp,
+                            bottomEnd = if (isIncoming) 20.dp else 6.dp
+                        ),
+                        color = if (isIncoming) RaqCardSurface else RaqGold,
+                        modifier = Modifier.widthIn(max = 290.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (isIncoming && msg.senderName.isNotBlank()) {
+                                Text(msg.senderName, color = RaqEmerald, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Text(
+                                text = msg.text,
+                                color = if (isIncoming) RaqTextPrimary else Color.White,
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp
+                            )
+                            if (msg.createdAt.isNotBlank()) {
+                                Text(
+                                    text = msg.createdAt,
+                                    color = if (isIncoming) RaqTextMuted else Color.White.copy(alpha = 0.75f),
+                                    fontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Composer Bar
+        Surface(color = RaqDeepNavy) {
+            if (!uiState.isAuthenticated) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Button(
+                        onClick = { viewModel.openAuthScreen("login") },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = Color.White),
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) {
+                        Text("سجّل دخولك لبدء الدردشة المباشرة", fontWeight = FontWeight.Bold)
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        placeholder = { Text("اكتب رسالتك لفريق الدعم...") },
+                        maxLines = 3,
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilledIconButton(
+                        onClick = {
+                            if (draft.isNotBlank()) {
+                                val toSend = draft
+                                draft = ""
+                                runCatching { focusManager.clearFocus() }
+                                viewModel.sendSupportMessage(toSend)
+                            }
+                        },
+                        enabled = !uiState.isSupportChatBusy && draft.isNotBlank(),
+                        shape = CircleShape,
+                        colors = IconButtonDefaults.filledIconButtonColors(
+                            containerColor = RaqGold,
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(Icons.Filled.Send, contentDescription = "إرسال", modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        }
     }
 }

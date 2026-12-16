@@ -237,10 +237,18 @@ data class AppNotificationModel(
 data class LegalPagesModel(
     val storeName: String = "متجر رقميات | Raqamiyat",
     val officialUrl: String = "https://raqamiyatapp.com",
-    val supportEmail: String = "support@raqamiyatapp.com",
+    val supportEmail: String = "raqamiyatapp@gmail.com",
     val privacyPolicy: String = "",
     val termsOfService: String = "",
     val refundPolicy: String = ""
+)
+
+data class SupportChatMessageModel(
+    val id: String,
+    val text: String,
+    val isStaff: Boolean,
+    val senderName: String,
+    val createdAt: String
 )
 
 data class PendingMtnPaymentState(

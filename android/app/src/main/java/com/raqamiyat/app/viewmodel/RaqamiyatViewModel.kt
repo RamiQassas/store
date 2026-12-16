@@ -63,6 +63,9 @@ data class RaqamiyatUiState(
     val showChangePasswordDialog: Boolean = false,
     val notifications: List<AppNotificationModel> = emptyList(),
     val showNotificationsScreen: Boolean = false,
+    val showSupportChat: Boolean = false,
+    val supportMessages: List<SupportChatMessageModel> = emptyList(),
+    val isSupportChatBusy: Boolean = false,
     val legalPages: LegalPagesModel = LegalPagesModel(),
     val activeLegalDoc: String? = null, // privacy, terms, refund, contact
     val fallbackWebUrl: String? = null,
@@ -331,6 +334,10 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update { it.copy(showNotificationsScreen = false) }
                 true
             }
+            s.showSupportChat -> {
+                _uiState.update { it.copy(showSupportChat = false) }
+                true
+            }
             s.selectedOrderDetail != null -> {
                 _uiState.update { it.copy(selectedOrderDetail = null) }
                 true
@@ -535,7 +542,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                         legalPages = LegalPagesModel(
                             storeName = j.optString("store_name", "متجر رقميات | Raqamiyat"),
                             officialUrl = j.optString("official_url", "https://raqamiyatapp.com"),
-                            supportEmail = j.optString("support_email", "support@raqamiyatapp.com"),
+                            supportEmail = j.optString("support_email", "raqamiyatapp@gmail.com"),
                             privacyPolicy = j.optString("privacy_policy"),
                             termsOfService = j.optString("terms_of_service"),
                             refundPolicy = j.optString("refund_policy")
@@ -1849,6 +1856,80 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(activeLegalDoc = docType) }
         if (docType != null) {
             fetchLegalPages()
+        }
+    }
+
+    fun openSupportChat() {
+        _uiState.update { it.copy(showSupportChat = true, activeLegalDoc = null) }
+        refreshSupportChat(silent = false)
+    }
+
+    fun closeSupportChat() {
+        _uiState.update { it.copy(showSupportChat = false) }
+    }
+
+    fun refreshSupportChat(silent: Boolean = false) {
+        if (!silent) _uiState.update { it.copy(isSupportChatBusy = true) }
+        safeLaunch {
+            val res = api.requestJson("/api/app/support/chat/")
+            if (!silent) _uiState.update { it.copy(isSupportChatBusy = false) }
+            if (res.httpCode == 200) {
+                val arr = res.json.optJSONArray("messages") ?: JSONArray()
+                val msgs = buildList {
+                    for (i in 0 until arr.length()) {
+                        val m = arr.optJSONObject(i) ?: continue
+                        add(
+                            SupportChatMessageModel(
+                                id = m.optString("id", "m_$i"),
+                                text = m.optString("text"),
+                                isStaff = m.optBoolean("is_staff", false),
+                                senderName = m.optString("sender_name"),
+                                createdAt = m.optString("created_at")
+                            )
+                        )
+                    }
+                }
+                _uiState.update { it.copy(supportMessages = msgs) }
+            }
+        }
+    }
+
+    fun sendSupportMessage(text: String) {
+        val clean = text.trim()
+        if (clean.isBlank() || _uiState.value.isSupportChatBusy) return
+        if (!_uiState.value.isAuthenticated) {
+            showToast("يرجى تسجيل الدخول أولاً لبدء الدردشة المباشرة مع الدعم.")
+            openAuthScreen("login")
+            return
+        }
+        _uiState.update { it.copy(isSupportChatBusy = true) }
+        safeLaunch {
+            val res = api.requestJson(
+                path = "/api/app/support/chat/",
+                method = "POST",
+                bodyJson = JSONObject().put("text", clean)
+            )
+            _uiState.update { it.copy(isSupportChatBusy = false) }
+            if (res.isOk) {
+                val arr = res.json.optJSONArray("messages") ?: JSONArray()
+                val msgs = buildList {
+                    for (i in 0 until arr.length()) {
+                        val m = arr.optJSONObject(i) ?: continue
+                        add(
+                            SupportChatMessageModel(
+                                id = m.optString("id", "m_$i"),
+                                text = m.optString("text"),
+                                isStaff = m.optBoolean("is_staff", false),
+                                senderName = m.optString("sender_name"),
+                                createdAt = m.optString("created_at")
+                            )
+                        )
+                    }
+                }
+                _uiState.update { it.copy(supportMessages = msgs) }
+            } else {
+                showToast(res.errorMessage)
+            }
         }
     }
 

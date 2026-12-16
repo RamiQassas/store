@@ -329,6 +329,7 @@ private fun RaqamiyatMainShell(
             uiState.showEditProfileDialog ||
             uiState.showChangePasswordDialog ||
             uiState.showNotificationsScreen ||
+            uiState.showSupportChat ||
             uiState.activeLegalDoc != null ||
             uiState.fallbackWebUrl != null ||
             uiState.pendingMtnState != null ||
@@ -367,11 +368,13 @@ private fun RaqamiyatMainShell(
         uiState.showWalletScreen ||
         uiState.selectedOrderDetail != null ||
         uiState.showNotificationsScreen ||
+        uiState.showSupportChat ||
         uiState.activeLegalDoc != null
 
     val screenRouteKey = when {
         uiState.fallbackWebUrl != null -> "fallback"
         uiState.showAuthScreen -> "auth"
+        uiState.showSupportChat -> "support_chat"
         uiState.activeLegalDoc != null -> "legal_${uiState.activeLegalDoc}"
         uiState.showNotificationsScreen -> "notifications"
         uiState.selectedOrderDetail != null -> "order_${uiState.selectedOrderDetail.id}"
@@ -446,6 +449,9 @@ private fun RaqamiyatMainShell(
                     }
                     route == "auth" && uiState.showAuthScreen -> {
                         AuthFullScreen(uiState = uiState, viewModel = viewModel)
+                    }
+                    route == "support_chat" && uiState.showSupportChat -> {
+                        LiveSupportChatScreen(uiState = uiState, viewModel = viewModel)
                     }
                     route.startsWith("legal_") && uiState.activeLegalDoc != null -> {
                         LegalDocumentScreen(
