@@ -79,46 +79,74 @@ fun OrdersListScreen(
             .fillMaxSize()
             .background(RaqObsidian)
     ) {
-        SectionHeaderRow(
-            title = "طلباتي وفواتيري",
-            subtitle = "اضغط على أي طلب لعرض حالته وتفاصيل الشحن والضمان",
-            actionLabel = "تحديث",
-            onActionClick = { viewModel.refreshOrders() }
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Text(
+                    text = "طلباتي",
+                    color = RaqTextPrimary,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 28.sp,
+                    letterSpacing = (-0.6).sp
+                )
+                Text(
+                    text = "${uiState.orders.size} طلب محفوظ في حسابك",
+                    color = RaqTextSecondary,
+                    fontSize = 13.sp
+                )
+            }
+            Surface(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .bounceClick { viewModel.refreshOrders() },
+                shape = CircleShape,
+                color = RaqCardSurface
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "تحديث", tint = RaqGold, modifier = Modifier.size(19.dp))
+                }
+            }
+        }
 
+        // Sleek Capsule Status Filter Tabs (Zero Clunky Default Chips)
+        val tabs = listOf(
+            "all" to "الكل (${uiState.orders.size})",
+            "completed" to "المكتملة",
+            "processing" to "قيد المعالجة"
+        )
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            item {
-                FilterChip(
-                    selected = statusFilter == "all",
-                    onClick = { statusFilter = "all" },
-                    label = { Text("كل الطلبات (${uiState.orders.size})") },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RaqGold, selectedLabelColor = RaqObsidian)
-                )
-            }
-            item {
-                FilterChip(
-                    selected = statusFilter == "completed",
-                    onClick = { statusFilter = "completed" },
-                    label = { Text("المكتملة ✅") },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RaqEmerald, selectedLabelColor = RaqObsidian)
-                )
-            }
-            item {
-                FilterChip(
-                    selected = statusFilter == "processing",
-                    onClick = { statusFilter = "processing" },
-                    label = { Text("قيد المعالجة / الانتظار ⏳") },
-                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = RaqCyan, selectedLabelColor = RaqObsidian)
-                )
+            items(tabs, key = { it.first }) { (key, label) ->
+                val selected = statusFilter == key
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(RaqRadius.pill))
+                        .bounceClick { statusFilter = key },
+                    shape = RoundedCornerShape(RaqRadius.pill),
+                    color = if (selected) RaqGold else RaqCardSurface
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) RaqOnPrimary else RaqTextPrimary,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                    )
+                }
             }
         }
 
         if (uiState.isOrdersLoading && uiState.orders.isEmpty()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                repeat(4) { ShimmerBox(modifier = Modifier.fillMaxWidth().height(104.dp), cornerRadius = 18.dp) }
+            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                repeat(4) { ShimmerBox(modifier = Modifier.fillMaxWidth().height(104.dp), cornerRadius = RaqRadius.lg) }
             }
         } else if (filteredOrders.isEmpty()) {
             EmptyStateBox(
@@ -130,7 +158,7 @@ fun OrdersListScreen(
             )
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 108.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(filteredOrders, key = { it.id }) { ord ->
@@ -515,7 +543,7 @@ fun OrderDetailScreen(
                         showRefundDialog = false
                         viewModel.performOrderAction(detail.id, "request_refund", refundReason)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqObsidian)
+                    colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary)
                 ) {
                     Text("إرسال الطلب", fontWeight = FontWeight.Bold)
                 }
@@ -543,179 +571,179 @@ fun AccountHubScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(RaqObsidian),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 108.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
+        item {
+            Text(
+                text = "حسابي",
+                color = RaqTextPrimary,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 28.sp,
+                letterSpacing = (-0.6).sp
+            )
+        }
+
         if (!uiState.isAuthenticated) {
             item {
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = RaqCardSurface,
-                    border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.45f))
+                    shape = RoundedCornerShape(RaqRadius.xl),
+                    color = RaqCardSurface
                 ) {
                     Column(
-                        modifier = Modifier.padding(22.dp),
+                        modifier = Modifier.padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         RaqamiyatBrandLogo()
                         Text(
                             text = "سجّل دخولك للوصول إلى محفظتك، متابعة طلباتك، المفضلة، وكوبونات الخصم الحصرية.",
                             color = RaqTextSecondary,
-                            fontSize = 13.sp
+                            fontSize = 13.5.sp,
+                            textAlign = TextAlign.Center,
+                            lineHeight = 20.sp
                         )
                         Button(
                             onClick = { viewModel.openAuthScreen("login") },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqObsidian),
-                            modifier = Modifier.fillMaxWidth().height(50.dp)
+                            shape = RoundedCornerShape(RaqRadius.pill),
+                            colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
+                            modifier = Modifier.fillMaxWidth().height(52.dp)
                         ) {
-                            Text("تسجيل الدخول", fontWeight = FontWeight.ExtraBold)
+                            Text("تسجيل الدخول", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
-                        OutlinedButton(
-                            onClick = { viewModel.openAuthScreen("register") },
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, RaqCyan),
-                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                                .clip(RoundedCornerShape(RaqRadius.pill))
+                                .bounceClick { viewModel.openAuthScreen("register") },
+                            shape = RoundedCornerShape(RaqRadius.pill),
+                            color = RaqCardElevated
                         ) {
-                            Text("إنشاء حساب جديد في رقميات", color = RaqCyan, fontWeight = FontWeight.Bold)
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("إنشاء حساب جديد", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                            }
                         }
                     }
                 }
             }
         } else {
-            // Luxury VIP Authenticated Profile Header Card with Metallic Shimmer
+            // Obsidian Premium Profile Card
             item {
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(
-                        width = 1.4.dp,
-                        brush = Brush.linearGradient(
-                            listOf(RaqGoldBright.copy(alpha = 0.7f), RaqCyan.copy(alpha = 0.4f), RaqGold.copy(alpha = 0.5f))
-                        )
-                    )
+                    shape = RoundedCornerShape(RaqRadius.xl),
+                    color = Color(0xFF0A0D16)
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(
                                 Brush.linearGradient(
-                                    listOf(RaqCardSurface, RaqCardElevated)
+                                    listOf(Color(0xFF090C14), Color(0xFF10192D), Color(0xFF081428))
                                 )
                             )
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(150.dp)
+                                .size(180.dp)
                                 .align(Alignment.TopEnd)
                                 .background(
                                     Brush.radialGradient(
-                                        listOf(RaqGold.copy(alpha = 0.2f), Color.Transparent)
+                                        listOf(Color(0xFF0A84FF).copy(alpha = 0.28f), Color.Transparent)
                                     )
                                 )
                         )
-                        GoldShimmerSweep(modifier = Modifier.matchParentSize(), alpha = 0.1f)
 
-                        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(64.dp)
+                                        .size(58.dp)
                                         .clip(CircleShape)
-                                        .background(Brush.linearGradient(listOf(RaqGoldBright, RaqGold, RaqGoldDeep)))
-                                        .border(2.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+                                        .background(Color(0xFF0A84FF)),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = prof.fullName.firstOrNull()?.uppercase() ?: "R",
-                                        color = RaqObsidian,
+                                        color = Color.White,
                                         fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 26.sp
+                                        fontSize = 24.sp
                                     )
                                 }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(prof.fullName.ifBlank { prof.username }, style = MaterialTheme.typography.titleLarge, color = RaqTextPrimary)
-                                    Text(prof.email, color = RaqTextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text(
+                                        text = prof.fullName.ifBlank { prof.username },
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 18.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(prof.email, color = Color(0xFFA6B0C6), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Row(
-                                        modifier = Modifier
-                                            .padding(top = 6.dp)
-                                            .horizontalScroll(rememberScrollState()),
+                                        modifier = Modifier.padding(top = 4.dp),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        StatusChipBadge("UID: ${prof.uid}", RaqCyan)
-                                        StatusChipBadge(prof.tierAr, RaqGold)
-                                        if (prof.emailVerified) StatusChipBadge("موثق ✓", RaqEmerald)
+                                        Surface(shape = RoundedCornerShape(RaqRadius.pill), color = Color.White.copy(alpha = 0.12f)) {
+                                            Text(prof.tierAr, color = Color(0xFF7CC0FF), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
+                                        }
+                                        if (prof.emailVerified) {
+                                            Surface(shape = RoundedCornerShape(RaqRadius.pill), color = Color(0xFF30D158).copy(alpha = 0.18f)) {
+                                                Text("حساب موثق", color = Color(0xFF30D158), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
+                                            }
+                                        }
                                     }
                                 }
                             }
 
-                            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+                            HorizontalDivider(color = Color.White.copy(alpha = 0.10f), thickness = 0.6.dp)
 
-                            // Interactive 3-Column Live Stats Bar
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.SpaceEvenly
                             ) {
-                                Surface(
+                                Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .bounceClick { viewModel.openWalletScreen(true) },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = RaqObsidian.copy(alpha = 0.55f),
-                                    border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.35f))
+                                        .clip(RoundedCornerShape(RaqRadius.md))
+                                        .bounceClick { viewModel.openWalletScreen(true) }
+                                        .padding(vertical = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        AnimatedBalanceText(
-                                            amountUsd = uiState.walletState.balanceUsd,
-                                            preferredCurrency = uiState.preferredCurrency,
-                                            sypRate = uiState.sypRate,
-                                            color = RaqGoldBright,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                        Text("رصيد المحفظة", color = RaqTextSecondary, fontSize = 10.sp)
-                                    }
+                                    AnimatedBalanceText(
+                                        amountUsd = uiState.walletState.balanceUsd,
+                                        preferredCurrency = uiState.preferredCurrency,
+                                        sypRate = uiState.sypRate,
+                                        color = Color.White,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text("المحفظة", color = Color(0xFF8E97AD), fontSize = 11.sp)
                                 }
-                                Surface(
+                                Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .bounceClick { viewModel.selectTab(BottomNavTab.ORDERS) },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = RaqObsidian.copy(alpha = 0.55f),
-                                    border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.3f))
+                                        .clip(RoundedCornerShape(RaqRadius.md))
+                                        .bounceClick { viewModel.selectTab(BottomNavTab.ORDERS) }
+                                        .padding(vertical = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Text(prof.ordersTotal.toString(), color = RaqCyan, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                                        Text("إجمالي الطلبات", color = RaqTextSecondary, fontSize = 10.sp)
-                                    }
+                                    Text(prof.ordersTotal.toString(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                    Text("الطلبات", color = Color(0xFF8E97AD), fontSize = 11.sp)
                                 }
-                                Surface(
+                                Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .bounceClick { viewModel.openSearchWithFilter("favorites") },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = RaqObsidian.copy(alpha = 0.55f),
-                                    border = BorderStroke(1.dp, RaqCoralRed.copy(alpha = 0.3f))
+                                        .clip(RoundedCornerShape(RaqRadius.md))
+                                        .bounceClick { viewModel.openSearchWithFilter("favorites") }
+                                        .padding(vertical = 4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    ) {
-                                        Text(uiState.favoriteIds.size.toString(), color = RaqCoralRed, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                                        Text("المفضلة", color = RaqTextSecondary, fontSize = 10.sp)
-                                    }
+                                    Text(uiState.favoriteIds.size.toString(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                    Text("المفضلة", color = Color(0xFF8E97AD), fontSize = 11.sp)
                                 }
                             }
                         }
@@ -723,158 +751,175 @@ fun AccountHubScreen(
                 }
             }
 
-            // Account Actions Group
+            // Grouped iOS-Style Account Settings List
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("إدارة الحساب والمحفظة", style = MaterialTheme.typography.titleMedium, color = RaqGold)
+                    Text("الحساب والمحفظة", color = RaqTextMuted, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 4.dp))
                     val liveGatewayNames = remember(uiState.walletState.gateways, uiState.homeFeed?.gateways) {
                         val list = uiState.walletState.gateways.ifEmpty { uiState.homeFeed?.gateways.orEmpty() }
-                        list.filter { !it.isBlocked }.joinToString("، ") { it.name }.ifBlank { "وسائل الدفع المفعّلة حالياً في الموقع" }
+                        list.filter { !it.isBlocked }.joinToString("، ") { it.name }.ifBlank { "وسائل الدفع المفعّلة حالياً" }
                     }
-                    AccountMenuTile(Icons.Filled.AccountBalanceWallet, "المحفظة وشحن الرصيد", liveGatewayNames, RaqGold) {
-                        viewModel.openWalletScreen(true)
-                    }
-                    AccountMenuTile(Icons.Filled.Edit, "تعديل البيانات الشخصية", "الاسم الكامل ورقم الهاتف", RaqCyan) {
-                        viewModel.setEditProfileDialog(true)
-                    }
-                    AccountMenuTile(Icons.Filled.VpnKey, "تغيير كلمة المرور", "تحديث كلمة مرور الحساب بأمان", RaqEmerald) {
-                        viewModel.setChangePasswordDialog(true)
-                    }
-                    if (prof.isAdmin) {
-                        AccountMenuTile(Icons.Filled.AdminPanelSettings, "لوحة تحكم الإدارة", "إدارة الطلبات، المنتجات، المحافظ، والمستخدمين", RaqGoldBright) {
-                            viewModel.openAdminControlPanel()
-                        }
-                        AccountMenuTile(Icons.Filled.PhotoCamera, "استوديو تصوير المنتجات بالذكاء الاصطناعي", "عزل الخلفية ورفع صور المنتجات فوراً", RaqCyan) {
-                            viewModel.launchAdminCameraStudio()
+                    Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface) {
+                        Column {
+                            AccountMenuTile(Icons.Filled.AccountBalanceWallet, "المحفظة وشحن الرصيد", liveGatewayNames, RaqGold) {
+                                viewModel.openWalletScreen(true)
+                            }
+                            HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                            AccountMenuTile(Icons.Filled.Edit, "تعديل البيانات الشخصية", "الاسم الكامل ورقم الهاتف", RaqCyan) {
+                                viewModel.setEditProfileDialog(true)
+                            }
+                            HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                            AccountMenuTile(Icons.Filled.VpnKey, "تغيير كلمة المرور", "تحديث كلمة مرور الحساب بأمان", RaqEmerald) {
+                                viewModel.setChangePasswordDialog(true)
+                            }
+                            if (prof.isAdmin) {
+                                HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                                AccountMenuTile(Icons.Filled.AdminPanelSettings, "لوحة تحكم الإدارة", "إدارة الطلبات، المنتجات، والمحافظ", RaqGold) {
+                                    viewModel.openAdminControlPanel()
+                                }
+                                HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                                AccountMenuTile(Icons.Filled.PhotoCamera, "استوديو تصوير المنتجات", "عزل الخلفية ورفع الصور", RaqCyan) {
+                                    viewModel.launchAdminCameraStudio()
+                                }
+                            }
                         }
                     }
                 }
             }
         }
 
-        // App Preferences & Legal Pages
+        // Apple Segmented Theme & Preferences Group
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("المظهر والإعدادات", style = MaterialTheme.typography.titleMedium, color = RaqGold)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("المظهر والإعدادات", color = RaqTextMuted, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 4.dp))
 
-                // Apple-style 3-Theme Selector Card
+                // Sleek 2-Mode Segmented Control
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(RaqRadius.xl),
                     color = RaqCardSurface,
-                    border = BorderStroke(1.dp, RaqBorderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Text("مظهر التطبيق", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Surface(
+                            shape = RoundedCornerShape(RaqRadius.pill),
+                            color = RaqCardElevated,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Icon(Icons.Filled.Palette, contentDescription = null, tint = RaqGoldBright, modifier = Modifier.size(19.dp))
-                            Text("ثيم ومظهر التطبيق", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            AppThemeMode.entries.forEach { mode ->
-                                val active = uiState.themeMode.equals(mode.key, ignoreCase = true)
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .bounceClick { viewModel.setThemeMode(mode.key) },
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = if (active) RaqGold.copy(alpha = 0.18f) else RaqCardElevated.copy(alpha = 0.6f),
-                                    border = BorderStroke(
-                                        if (active) 1.6.dp else 1.dp,
-                                        if (active) RaqGoldBright else RaqBorderSubtle
-                                    )
-                                ) {
-                                    Text(
-                                        text = mode.labelAr,
-                                        color = if (active) RaqGoldBright else RaqTextSecondary,
-                                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        fontSize = 11.sp,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
-                                    )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                AppThemeMode.entries.forEach { mode ->
+                                    val active = uiState.themeMode.equals(mode.key, ignoreCase = true)
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(RaqRadius.pill))
+                                            .bounceClick { viewModel.setThemeMode(mode.key) },
+                                        shape = RoundedCornerShape(RaqRadius.pill),
+                                        color = if (active) RaqGold else Color.Transparent
+                                    ) {
+                                        Text(
+                                            text = mode.labelAr,
+                                            color = if (active) RaqOnPrimary else RaqTextSecondary,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 13.sp,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.padding(vertical = 10.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                AccountMenuTile(
-                    icon = Icons.Filled.CurrencyExchange,
-                    title = "عملة العرض المفضلة (${uiState.preferredCurrency})",
-                    subtitle = "اضغط للتبديل الفوري بين الدولار ($) والليرة السورية (ل.س)",
-                    accent = RaqGold
-                ) {
-                    viewModel.toggleCurrency()
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface) {
+                    Column {
+                        AccountMenuTile(
+                            icon = Icons.Filled.CurrencyExchange,
+                            title = "العملة المفضلة (${uiState.preferredCurrency})",
+                            subtitle = "التبديل بين الدولار ($) والليرة السورية (ل.س)",
+                            accent = RaqGold
+                        ) {
+                            viewModel.toggleCurrency()
+                        }
+                        HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                        AccountMenuTile(Icons.Filled.Notifications, "الإشعارات", "تحديثات الطلبات والعروض", RaqCyan) {
+                            viewModel.setNotificationsScreen(true)
+                        }
+                        HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                        AccountMenuTile(Icons.Filled.Chat, "الدردشة المباشرة مع الدعم", "تحدث مع فريق رقميات مباشرة", RaqEmerald) {
+                            viewModel.openSupportChat()
+                        }
+                        HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                        AccountMenuTile(Icons.Filled.SupportAgent, "تواصل معنا", uiState.legalPages.supportEmail, RaqGold) {
+                            viewModel.setLegalDoc("contact")
+                        }
+                    }
                 }
-                AccountMenuTile(Icons.Filled.Notifications, "مركز الإشعارات والتنبيهات", "تنبيهات الطلبات والعروض الجديدة", RaqCyan) {
-                    viewModel.setNotificationsScreen(true)
-                }
-                AccountMenuTile(Icons.Filled.PrivacyTip, "سياسة الخصوصية وحماية البيانات", "ضوابط حماية معلومات المستخدمين", RaqEmerald) {
-                    viewModel.setLegalDoc("privacy")
-                }
-                AccountMenuTile(Icons.Filled.Gavel, "الشروط والأحكام", "القواعد المنظمة لاستخدام متجر رقميات", RaqCyan) {
-                    viewModel.setLegalDoc("terms")
-                }
-                AccountMenuTile(Icons.Filled.Assignment, "سياسة الاستبدال واسترداد الأموال", "آلية ضمان الطلبات واسترجاع الرصيد", RaqGold) {
-                    viewModel.setLegalDoc("refund")
-                }
-                AccountMenuTile(Icons.Filled.Chat, "الدردشة المباشرة مع الدعم الفني", "تحدث معنا مباشرة لحل أي استفسار فوراً", RaqEmerald) {
-                    viewModel.openSupportChat()
-                }
-                AccountMenuTile(Icons.Filled.SupportAgent, "تواصل معنا والبريد الرسمي", uiState.legalPages.supportEmail, RaqGoldBright) {
-                    viewModel.setLegalDoc("contact")
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Text("السياسات والضمان", color = RaqTextMuted, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface) {
+                    Column {
+                        AccountMenuTile(Icons.Filled.PrivacyTip, "سياسة الخصوصية", "ضوابط حماية بياناتك", RaqEmerald) {
+                            viewModel.setLegalDoc("privacy")
+                        }
+                        HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                        AccountMenuTile(Icons.Filled.Gavel, "الشروط والأحكام", "قواعد استخدام متجر رقميات", RaqCyan) {
+                            viewModel.setLegalDoc("terms")
+                        }
+                        HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                        AccountMenuTile(Icons.Filled.Assignment, "سياسة الاستبدال والاسترداد", "ضمان الطلبات واسترجاع الرصيد", RaqGold) {
+                            viewModel.setLegalDoc("refund")
+                        }
+                    }
                 }
 
                 if (uiState.isAuthenticated) {
                     Spacer(modifier = Modifier.height(6.dp))
-                    OutlinedButton(
-                        onClick = { viewModel.logoutNative() },
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, RaqCoralRed),
-                        modifier = Modifier.fillMaxWidth().height(50.dp)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(RaqRadius.pill))
+                            .bounceClick { viewModel.logoutNative() },
+                        shape = RoundedCornerShape(RaqRadius.pill),
+                        color = RaqCoralRed.copy(alpha = 0.12f)
                     ) {
-                        Icon(Icons.Filled.Logout, contentDescription = null, tint = RaqCoralRed)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("تسجيل الخروج من الحساب", color = RaqCoralRed, fontWeight = FontWeight.ExtraBold)
+                        Row(
+                            modifier = Modifier.padding(vertical = 15.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Filled.Logout, contentDescription = null, tint = RaqCoralRed, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("تسجيل الخروج", color = RaqCoralRed, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = RaqCardSurface.copy(alpha = 0.85f),
-                    border = BorderStroke(1.dp, RaqBorderSubtle),
-                    modifier = Modifier.fillMaxWidth()
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            PulsingLiveDot(color = if (uiState.isOnline) RaqEmerald else RaqCoralRed, size = 7.dp)
-                            Column {
-                                Text("تطبيق رقميات الرسمي", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                Text("متجر الإلكترونيات والتقنية", color = RaqTextSecondary, fontSize = 11.sp)
-                            }
-                        }
-                        StatusChipBadge("الإصدار ${com.raqamiyat.app.BuildConfig.VERSION_NAME}", RaqGoldBright)
-                    }
+                    Text("تطبيق رقميات الرسمي • متجر الأجهزة التقنية", color = RaqTextMuted, fontSize = 11.5.sp)
+                    Text("الإصدار ${com.raqamiyat.app.BuildConfig.VERSION_NAME}", color = RaqTextMuted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -904,40 +949,28 @@ private fun AccountMenuTile(
     accent: Color,
     onClick: () -> Unit
 ) {
-    Surface(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .bounceClick(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        color = RaqCardSurface,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.22f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(accent.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(
-                        Brush.radialGradient(
-                            listOf(accent.copy(alpha = 0.28f), accent.copy(alpha = 0.08f))
-                        )
-                    )
-                    .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(13.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(21.dp))
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text(subtitle, color = RaqTextSecondary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Icon(Icons.Filled.ChevronLeft, contentDescription = null, tint = accent.copy(alpha = 0.75f))
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
         }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(title, color = RaqTextPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp)
+            Text(subtitle, color = RaqTextMuted, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(Icons.Filled.ChevronLeft, contentDescription = null, tint = RaqTextMuted, modifier = Modifier.size(19.dp))
     }
 }
 
@@ -972,7 +1005,7 @@ private fun EditProfileDialog(
             Button(
                 onClick = { viewModel.updatePersonalProfile(firstName, lastName, phone) },
                 enabled = !isBusy,
-                colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqObsidian)
+                colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary)
             ) {
                 Text("حفظ التعديلات", fontWeight = FontWeight.Bold)
             }
@@ -1055,7 +1088,7 @@ private fun ChangePasswordDialog(
             Button(
                 onClick = { viewModel.changePasswordNative(currentPw, newPw, confirmPw) },
                 enabled = !isBusy,
-                colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqObsidian)
+                colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary)
             ) {
                 Text("تحديث كلمة المرور", fontWeight = FontWeight.Bold)
             }
@@ -1272,7 +1305,7 @@ fun AuthFullScreen(
                         },
                         enabled = !uiState.isAuthBusy,
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqObsidian),
+                        colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
                         modifier = Modifier.fillMaxWidth().height(52.dp)
                     ) {
                         Text(
@@ -1392,7 +1425,7 @@ fun AuthFullScreen(
                         },
                         enabled = !uiState.isAuthBusy,
                         shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqObsidian),
+                        colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
                         modifier = Modifier.fillMaxWidth().height(52.dp)
                     ) {
                         Text(
@@ -1558,7 +1591,7 @@ fun AuthFullScreen(
                             },
                             enabled = !uiState.isAuthBusy,
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqObsidian),
+                            colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
                             modifier = Modifier.fillMaxWidth().height(52.dp)
                         ) {
                             Text(if (uiState.isAuthBusy) "جاري تسجيل الدخول..." else "تسجيل الدخول الآن", fontWeight = FontWeight.ExtraBold)
@@ -1686,7 +1719,7 @@ fun AuthFullScreen(
                             },
                             enabled = !uiState.isAuthBusy,
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqObsidian),
+                            colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
                             modifier = Modifier.fillMaxWidth().height(52.dp)
                         ) {
                             Text(
@@ -1751,7 +1784,7 @@ fun AuthFullScreen(
                             },
                             enabled = !uiState.isAuthBusy,
                             shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = RaqCyan, contentColor = RaqObsidian),
+                            colors = ButtonDefaults.buttonColors(containerColor = RaqCyan, contentColor = RaqOnPrimary),
                             modifier = Modifier.fillMaxWidth().height(52.dp)
                         ) {
                             Text(
@@ -1996,11 +2029,16 @@ fun LiveSupportChatScreen(
             .imePadding()
     ) {
         // Header Bar
-        Surface(color = RaqDeepNavy) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(RaqObsidian)
+                .statusBarsPadding()
+        ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -2008,30 +2046,49 @@ fun LiveSupportChatScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    IconButton(onClick = { viewModel.closeSupportChat() }) {
-                        Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = RaqTextPrimary)
+                    Surface(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .bounceClick { viewModel.closeSupportChat() },
+                        shape = CircleShape,
+                        color = RaqCardSurface
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.ArrowForward, contentDescription = "رجوع", tint = RaqTextPrimary, modifier = Modifier.size(19.dp))
+                        }
                     }
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
-                            .background(RaqEmerald.copy(alpha = 0.16f)),
+                            .background(RaqEmerald.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Filled.SupportAgent, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Filled.SupportAgent, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(20.dp))
                     }
                     Column {
-                        Text("دعم رقميات المباشر", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary, fontWeight = FontWeight.Bold)
+                        Text("دعم رقميات المباشر", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             PulsingLiveDot(color = RaqEmerald, size = 5.dp)
-                            Text("متصل الآن • نرد خلال دقائق", color = RaqEmerald, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("متصل الآن • نرد خلال دقائق", color = RaqEmerald, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                         }
                     }
                 }
-                IconButton(onClick = { viewModel.refreshSupportChat(silent = false) }) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "تحديث", tint = RaqGoldBright)
+                Surface(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .bounceClick { viewModel.refreshSupportChat(silent = false) },
+                    shape = CircleShape,
+                    color = RaqCardSurface
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "تحديث", tint = RaqGold, modifier = Modifier.size(19.dp))
+                    }
                 }
             }
+            HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.5f), thickness = 0.5.dp)
         }
 
         // Chat Messages List
