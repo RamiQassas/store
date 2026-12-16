@@ -1,39 +1,51 @@
 {% extends "site/base.html" %}
 {% load static site_tags %}
 
-{% block title %}{% if is_tenant %}{{ STORE_NAME }} | المتجر الإلكتروني{% else %}رقميات | متجر الهواتف واللابتوبات والأجهزة التقنية{% endif %}{% endblock %}
+{% block title %}{% if is_tenant %}{{ STORE_NAME }} | المتجر الإلكتروني{% else %}رقميات | متجر الإلكترونيات والتقنية والخدمات الرقمية{% endif %}{% endblock %}
 
 {% block content %}
 <div class="rq-container">
 
   <!-- ====================================================================
-       1. APPLE-INSPIRED EDITORIAL TECH HERO SHOWCASE
+       1. CYBER-CIRCUIT BRAND HERO SHOWCASE
        ==================================================================== -->
-  <section class="rq-ds-hero rq-reveal">
-    <div class="rq-ds-hero-grid">
+  <section class="rq-retail-hero">
+    <div class="rq-retail-hero-grid">
       <div>
-        <span class="rq-ds-eyebrow">
-          <i class="fas fa-microchip"></i>
-          <span>{% if is_tenant %}{{ STORE_NAME }}{% else %}رقميات — متجر التقنية والأجهزة الأصلية{% endif %}</span>
-        </span>
-        <h1 class="rq-ds-hero-title">
+        <div class="rq-hero-brand-row">
+          <div class="rq-hero-brand-emblem">
+            {% if is_tenant and STORE_LOGO %}
+            <img src="{{ STORE_LOGO.url }}" alt="{{ STORE_NAME }}">
+            {% else %}
+            <img src="{% static 'site/img/logo.png' %}?v=20261210_r" alt="شعار رقميات">
+            {% endif %}
+          </div>
+          <div>
+            <span class="rq-hero-eyebrow" style="margin-bottom: 0.25rem;">
+              <i class="fas fa-bolt"></i>
+              <span>{% if is_tenant %}{{ STORE_NAME }}{% else %}متجر رقميات — عالم التقنية بين يديك{% endif %}</span>
+            </span>
+            <div style="font-size: 0.78rem; color: #94a3b8; font-weight: 700;">جودة أصلية مضمونة • تسليم فوري • دفع سهل عبر شام كاش وبيميرا</div>
+          </div>
+        </div>
+        <h1 class="rq-hero-title">
           {% if is_tenant %}
-            اكتشف أحدث إصدارات <span class="rq-ds-hero-accent">{{ STORE_NAME }}</span>
+            اكتشف أحدث إصدارات <span class="rq-hero-title-accent">{{ STORE_NAME }}</span>
           {% else %}
-            أحدث الهواتف واللابتوبات <span class="rq-ds-hero-accent">بجودة أصلية</span> وضمان حقيقي
+            أحدث التقنيات والأجهزة <span class="rq-hero-title-accent">بجودة أصلية</span> وتوصيل فوري
           {% endif %}
         </h1>
-        <p class="rq-ds-hero-desc">
-          تشكيلة مختارة بعناية من الأجهزة الذكية والحواسيب والإكسسوارات التقنية بأسعار واضحة بالدولار والليرة، ودفع آمن عبر شام كاش وكاش موبايل وسيريتل كاش وبيميرا ومحفظة رقميات.
+        <p class="rq-hero-desc">
+          كل ما تحتاجه من أجهزة ذكية، إكسسوارات تقنية، وخدمات رقمية مختارة بعناية بأسعار واضحة ودفع آمن وسريع عبر شام كاش أو بيميرا أو محفظتك في رقميات.
         </p>
 
-        <div class="rq-ds-cta-row">
-          <a href="{% url 'catalog' %}" class="rq-ds-btn-primary">
+        <div class="rq-hero-actions">
+          <a href="{% url 'catalog' %}" class="rq-btn-solid-white">
             <i class="fas fa-shopping-bag"></i>
-            <span>تصفح المنتجات الآن</span>
+            <span>تصفح المنتجات</span>
           </a>
-          <a href="{% url 'download_android_apk' %}" class="rq-ds-btn-secondary">
-            <i class="fab fa-android" style="color: var(--rq-accent);"></i>
+          <a href="{% url 'download_android_apk' %}" class="rq-btn-secondary" style="background: rgba(34, 211, 238, 0.12); border: 1px solid rgba(34, 211, 238, 0.40); color: #cffafe; font-weight: 800; height: 46px; padding: 0 1.25rem;">
+            <i class="fab fa-android" style="color: #2dd4bf;"></i>
             <span>تطبيق الأندرويد</span>
           </a>
         </div>
@@ -43,22 +55,20 @@
       {% if featured_products %}
       {% with spot=featured_products.0 %}
       {% product_display_image spot as spot_img %}
-      <a href="{% url 'product_detail' spot.id %}" class="rq-ds-spotlight">
-        <div class="rq-ds-spotlight-stage">
+      <a href="{% url 'product_detail' spot.id %}" class="rq-hero-spotlight">
+        <div class="rq-hero-spotlight-img">
           {% if spot_img %}
           <img src="{{ spot_img }}" alt="{{ spot.name }}">
           {% else %}
-          <i class="fas fa-laptop" style="font-size: 2.75rem; color: var(--rq-text-muted);"></i>
+          <i class="fas fa-box-open" style="font-size: 2.5rem; color: #64748b;"></i>
           {% endif %}
         </div>
-        <div class="rq-ds-spotlight-meta">
-          <div style="min-width: 0;">
-            <span style="font-size: 0.72rem; font-weight: 700; color: var(--rq-primary-light); display: block; margin-bottom: 0.2rem;">{{ spot.category.name|default:"مختارات رقميات" }}</span>
-            <h3 style="font-size: 1rem; font-weight: 800; color: var(--rq-text-primary); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ spot.name|truncatechars:42 }}</h3>
-          </div>
-          <div style="text-align: left; flex-shrink: 0;">
-            <strong class="tabular-nums" style="font-size: 1.05rem; font-weight: 800; color: var(--rq-text-primary); display: block;">{% product_starting_price spot %}</strong>
-            <span style="font-size: 0.76rem; font-weight: 700; color: var(--rq-primary-light);">عرض التفاصيل <i class="fas fa-arrow-left" style="font-size: 0.65rem;"></i></span>
+        <div class="rq-hero-spotlight-info">
+          <span class="rq-hero-spotlight-tag">{{ spot.category.name|default:"مختارات رقميات" }}</span>
+          <h3 class="rq-hero-spotlight-title">{{ spot.name|truncatechars:42 }}</h3>
+          <div class="rq-hero-spotlight-foot">
+            <strong class="tabular-nums font-mono">{% product_starting_price spot %}</strong>
+            <span class="rq-hero-spotlight-btn">عرض المنتج <i class="fas fa-arrow-left"></i></span>
           </div>
         </div>
       </a>
@@ -68,7 +78,7 @@
         {% for hcat in categories|slice:":4" %}
         {% category_display_image hcat as hcat_img %}
         <a href="{% url 'catalog' %}?category={{ hcat.id }}&view=products" class="rq-hero-mini-card">
-          <div style="width: 44px; height: 44px; border-radius: 12px; overflow: hidden; margin: 0 auto 0.45rem; background: var(--rq-bg-elevated); display: flex; align-items: center; justify-content: center;">
+          <div style="width: 38px; height: 38px; border-radius: 10px; overflow: hidden; margin: 0 auto 0.4rem; background: rgba(255,255,255,0.08); display: flex; align-items: center; justify-content: center;">
             <img src="{{ hcat_img }}" alt="{{ hcat.name }}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null; this.src='/media/categories/raqamiyat_category_brand.jpg';">
           </div>
           <span>{{ hcat.name|truncatechars:18 }}</span>
@@ -279,7 +289,7 @@
           <i class="fas fa-clock" style="color: var(--rq-accent);"></i>
           <span>وصل حديثاً</span>
         </h2>
-        <p class="rq-section-subtitle">أحدث الهواتف واللابتوبات والأجهزة المضافة إلى المتجر</p>
+        <p class="rq-section-subtitle">أحدث المنتجات والبطاقات والخدمات المضافة إلى المتجر</p>
       </div>
       <a href="{% url 'catalog' %}?sort=newest" class="rq-section-link">
         <span>عرض الأحدث</span>
@@ -359,7 +369,7 @@
           تسوق أسرع، ادفع بلمسة، وتابع طلباتك لحظياً
         </h2>
         <p style="font-size: 0.86rem; color: #cbd5e1; margin: 0;">
-          يدعم الشحن والدفع عبر شام كاش وكاش موبايل وسيريتل كاش وبيميرا مع دردشة دعم مباشرة.
+          يدعم الشحن والدفع عبر شام كاش وبيميرا وتصفح المنتجات حتى بدون إنترنت.
         </p>
       </div>
       <div style="display: flex; flex-wrap: wrap; gap: 0.75rem;">
