@@ -1,15 +1,39 @@
 package com.raqamiyat.app.ui.components
 
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Bundle
+import android.os.Looper
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -20,20 +44,30 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -51,13 +85,18 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.raqamiyat.app.R
+import com.raqamiyat.app.model.ActionFeedbackState
 import com.raqamiyat.app.model.CurrencyFormatter
+import com.raqamiyat.app.model.DeliveryAddressInput
 import com.raqamiyat.app.model.GatewayModel
+import com.raqamiyat.app.model.GovernorateShippingModel
 import com.raqamiyat.app.model.ProductModel
 import com.raqamiyat.app.ui.theme.*
+import java.util.Locale
 
 /**
  * Tactile Apple-style press spring + subtle haptic feedback for all interactive elements.
@@ -680,22 +719,28 @@ fun GatewaySelectorCard(
     val bgColor by animateColorAsState(
         targetValue = when {
             gateway.isBlocked -> RaqCardSurface.copy(alpha = 0.55f)
-            isSelected -> brandAccent.copy(alpha = 0.11f)
+            isSelected -> brandAccent.copy(alpha = 0.13f)
             else -> RaqCardSurface
         },
         animationSpec = tween(RaqMotion.Fast),
         label = "gwBg"
     )
+    val cardScale by animateFloatAsState(
+        targetValue = if (isSelected && !gateway.isBlocked) 1.015f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        label = "gwScale"
+    )
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
+            .scale(cardScale)
             .clip(RoundedCornerShape(RaqRadius.lg))
             .bounceClick(enabled = !gateway.isBlocked, onClick = onClick),
         shape = RoundedCornerShape(RaqRadius.lg),
         color = bgColor,
-        border = BorderStroke(if (isSelected && !gateway.isBlocked) 1.6.dp else 0.9.dp, borderColor),
-        shadowElevation = if (isSelected) 4.dp else 1.dp
+        border = BorderStroke(if (isSelected && !gateway.isBlocked) 1.8.dp else 0.9.dp, borderColor),
+        shadowElevation = if (isSelected) 6.dp else 1.dp
     ) {
         Row(
             modifier = Modifier
@@ -857,6 +902,778 @@ fun OfflineStatusBanner(onRetry: () -> Unit) {
             }
             TextButton(onClick = onRetry) {
                 Text("تحديث", color = RaqGold, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+/**
+ * Global expressive feedback overlay:
+ * - Loading: orbital Electric Blue sweep ring + crisp Arabic title
+ * - Success: animated drawn Emerald checkmark + bounce
+ * - Error: horizontal damped shake + animated Coral X + dismiss action
+ */
+@Composable
+fun ActionFeedbackOverlay(
+    state: ActionFeedbackState,
+    onDismiss: () -> Unit
+) {
+    AnimatedVisibility(
+        visible = state.visible,
+        enter = fadeIn(tween(200)) + scaleIn(initialScale = 0.9f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)),
+        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.94f)
+    ) {
+        val haptic = LocalHapticFeedback.current
+        LaunchedEffect(state.visible, state.isLoading, state.isSuccess) {
+            if (state.visible && !state.isLoading) {
+                haptic.performHapticFeedback(
+                    if (state.isSuccess) HapticFeedbackType.LongPress else HapticFeedbackType.TextHandleMove
+                )
+            }
+        }
+
+        val shakeOffset = remember { Animatable(0f) }
+        val drawProgress = remember { Animatable(0f) }
+        LaunchedEffect(state.visible, state.isLoading, state.isSuccess, state.title) {
+            drawProgress.snapTo(0f)
+            if (state.visible && !state.isLoading) {
+                drawProgress.animateTo(1f, animationSpec = tween(420, easing = FastOutSlowInEasing))
+                if (!state.isSuccess) {
+                    shakeOffset.animateTo(
+                        targetValue = 0f,
+                        animationSpec = keyframes {
+                            durationMillis = 360
+                            -14f at 60
+                            14f at 120
+                            -10f at 180
+                            10f at 240
+                            -4f at 300
+                            0f at 360
+                        }
+                    )
+                }
+            }
+        }
+
+        val spin = rememberInfiniteTransition(label = "feedbackSpin")
+        val spinAngle by spin.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(1050, easing = LinearEasing)),
+            label = "arcSpin"
+        )
+
+        val accent = when {
+            state.isLoading -> RaqGold
+            state.isSuccess -> RaqEmerald
+            else -> RaqCoralRed
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.64f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    enabled = !state.isLoading
+                ) { onDismiss() },
+            contentAlignment = Alignment.Center
+        ) {
+            Surface(
+                modifier = Modifier
+                    .padding(horizontal = 32.dp)
+                    .fillMaxWidth()
+                    .graphicsLayer { translationX = shakeOffset.value }
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {},
+                shape = RoundedCornerShape(RaqRadius.xxl),
+                color = RaqDeepNavy,
+                border = BorderStroke(1.2.dp, accent.copy(alpha = 0.45f)),
+                shadowElevation = 24.dp
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(82.dp)
+                            .clip(CircleShape)
+                            .background(accent.copy(alpha = 0.14f))
+                            .border(1.5.dp, accent.copy(alpha = 0.35f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (state.isLoading) {
+                            Canvas(modifier = Modifier.size(64.dp)) {
+                                drawArc(
+                                    color = accent,
+                                    startAngle = spinAngle,
+                                    sweepAngle = 250f,
+                                    useCenter = false,
+                                    style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Filled.VerifiedUser,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        } else if (state.isSuccess) {
+                            Canvas(modifier = Modifier.size(44.dp)) {
+                                val p = drawProgress.value
+                                val path = Path().apply {
+                                    val x1 = size.width * 0.18f
+                                    val y1 = size.height * 0.54f
+                                    val x2 = size.width * 0.42f
+                                    val y2 = size.height * 0.78f
+                                    val x3 = size.width * 0.84f
+                                    val y3 = size.height * 0.25f
+                                    moveTo(x1, y1)
+                                    val firstSeg = (p / 0.42f).coerceIn(0f, 1f)
+                                    lineTo(x1 + (x2 - x1) * firstSeg, y1 + (y2 - y1) * firstSeg)
+                                    if (p > 0.42f) {
+                                        val secondSeg = ((p - 0.42f) / 0.58f).coerceIn(0f, 1f)
+                                        lineTo(x2 + (x3 - x2) * secondSeg, y2 + (y3 - y2) * secondSeg)
+                                    }
+                                }
+                                drawPath(
+                                    path = path,
+                                    color = RaqEmerald,
+                                    style = Stroke(width = 4.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                )
+                            }
+                        } else {
+                            Canvas(modifier = Modifier.size(38.dp)) {
+                                val p = drawProgress.value
+                                val s1 = (p / 0.5f).coerceIn(0f, 1f)
+                                val s2 = ((p - 0.5f) / 0.5f).coerceIn(0f, 1f)
+                                val pad = size.width * 0.18f
+                                drawLine(
+                                    color = RaqCoralRed,
+                                    start = Offset(pad, pad),
+                                    end = Offset(pad + (size.width - 2 * pad) * s1, pad + (size.height - 2 * pad) * s1),
+                                    strokeWidth = 4.4.dp.toPx(),
+                                    cap = StrokeCap.Round
+                                )
+                                if (s2 > 0f) {
+                                    drawLine(
+                                        color = RaqCoralRed,
+                                        start = Offset(size.width - pad, pad),
+                                        end = Offset((size.width - pad) - (size.width - 2 * pad) * s2, pad + (size.height - 2 * pad) * s2),
+                                        strokeWidth = 4.4.dp.toPx(),
+                                        cap = StrokeCap.Round
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = state.title,
+                        color = RaqTextPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 18.sp,
+                        textAlign = TextAlign.Center
+                    )
+
+                    if (state.subtitle.isNotBlank()) {
+                        Text(
+                            text = state.subtitle,
+                            color = RaqTextSecondary,
+                            fontSize = 13.sp,
+                            lineHeight = 20.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+
+                    if (!state.isLoading && !state.isSuccess) {
+                        Button(
+                            onClick = onDismiss,
+                            shape = RoundedCornerShape(RaqRadius.pill),
+                            colors = ButtonDefaults.buttonColors(containerColor = RaqCoralRed, contentColor = Color.White),
+                            modifier = Modifier
+                                .padding(top = 4.dp)
+                                .fillMaxWidth()
+                                .height(46.dp)
+                        ) {
+                            Text("حسناً", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fun builtinSyrianGovernorates(sypRate: Double): List<GovernorateShippingModel> {
+    fun g(code: String, name: String, fee: Double, free: Boolean, aleppo: Boolean, eta: String, areas: List<String>) =
+        GovernorateShippingModel(
+            code = code, name = name, feeUsd = fee, feeSyp = fee * sypRate,
+            isFree = free, isAleppo = aleppo, sameDay = aleppo, eta = eta, enabled = true, areas = areas
+        )
+    return listOf(
+        g("aleppo", "حلب", 0.0, true, true, "بنفس اليوم (خلال ساعات)", listOf(
+            "الفرقان", "الموكامبو", "الشهباء الجديدة", "الشهباء القديمة", "السريان الجديدة",
+            "الحمدانية", "الأعظمية", "جميلة", "المحافظة", "الميدان", "السليمانية",
+            "حلب الجديدة", "صلاح الدين", "سيف الدولة", "الإذاعة", "الجميلية", "مارتيني", "الأنصاري"
+        )),
+        g("damascus", "دمشق", 3.0, false, false, "24 - 48 ساعة", listOf(
+            "المزة", "المالكي", "أبو رمانة", "كفرسوسة", "الشعلان", "الميدان",
+            "باب توما", "مشروع دمر", "برزة", "العدوي", "المهاجرين", "ركن الدين"
+        )),
+        g("rif_damascus", "ريف دمشق", 3.5, false, false, "24 - 48 ساعة", listOf(
+            "جرمانا", "صحنايا", "أشرفية صحنايا", "قدسيا", "الضاحية", "التل", "يبرود", "النبك", "قطنا"
+        )),
+        g("homs", "حمص", 2.5, false, false, "24 - 48 ساعة", listOf(
+            "الإنشاءات", "الحمرا", "الوعر", "عكرمة", "الزهراء", "الحضارة", "الغوطة", "باب السباع"
+        )),
+        g("hama", "حماة", 2.5, false, false, "24 - 48 ساعة", listOf(
+            "القصور", "الحاضر", "جنوب الملعب", "الشريعة", "الصابونية", "السوق", "مصياف", "سلمية"
+        )),
+        g("latakia", "اللاذقية", 3.0, false, false, "24 - 48 ساعة", listOf(
+            "الأميركان", "الزراعة", "مشروع صليبة", "الرمل الشمالي", "الأوقاف", "الصليبة", "جبلة", "القرداحة"
+        )),
+        g("tartus", "طرطوس", 3.0, false, false, "24 - 48 ساعة", listOf(
+            "الكورنيش البحري", "المشبكة", "الإنشاءات", "الغدير", "بانياس", "صافيتا", "الدريكيش"
+        )),
+        g("idlib", "إدلب", 2.0, false, false, "24 ساعة", listOf(
+            "مركز المدينة", "الضبيط", "الجامعة", "القصور", "سرمين", "الدانا", "أريحا", "معرة مصرين"
+        )),
+        g("deir_ez_zor", "دير الزور", 4.5, false, false, "48 - 72 ساعة", listOf(
+            "الجورة", "القصور", "الجبيلة", "الميادين", "البوكمال"
+        )),
+        g("raqqa", "الرقة", 4.0, false, false, "48 ساعة", listOf(
+            "الرميلة", "المشلب", "الثكنة", "الفردوس", "الطبقة"
+        )),
+        g("hasakah", "الحسكة", 5.0, false, false, "48 - 72 ساعة", listOf(
+            "النشوة", "المفتي", "العزيزية", "القامشلي", "المالكية", "رأس العين"
+        )),
+        g("daraa", "درعا", 4.0, false, false, "48 - 72 ساعة", listOf(
+            "المطار", "السبيل", "الصحاري", "درعا المحطة", "إزرع", "الصنمين"
+        )),
+        g("as_suwayda", "السويداء", 4.0, false, false, "48 - 72 ساعة", listOf(
+            "طريق قنوات", "الشعب", "المشنف", "صلخد", "شهبا"
+        )),
+        g("quneitra", "القنيطرة", 4.5, false, false, "48 - 72 ساعة", listOf(
+            "مدينة البعث", "خان أرنبة", "جبا"
+        ))
+    )
+}
+
+/**
+ * Interactive Syrian Governorates & Districts Delivery + Google Maps GPS Location Card.
+ * Features Aleppo Same-Day Free Delivery celebration banner + Manual Area fallback + Courier GPS link.
+ */
+@Composable
+fun SyrianDeliveryLocationCard(
+    governorates: List<GovernorateShippingModel>,
+    value: DeliveryAddressInput,
+    onChange: (DeliveryAddressInput) -> Unit,
+    preferredCurrency: String,
+    sypRate: Double,
+    onNotify: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val resolvedGovs = remember(governorates, sypRate) {
+        governorates.filter { it.enabled }.ifEmpty { builtinSyrianGovernorates(sypRate) }
+    }
+    val selectedGov = remember(resolvedGovs, value.governorateCode, value.governorateName) {
+        resolvedGovs.firstOrNull {
+            it.code.equals(value.governorateCode, ignoreCase = true) || it.name == value.governorateName
+        } ?: resolvedGovs.first()
+    }
+
+    LaunchedEffect(selectedGov.code) {
+        if (value.governorateCode != selectedGov.code || value.governorateName != selectedGov.name) {
+            onChange(
+                value.copy(
+                    governorateCode = selectedGov.code,
+                    governorateName = selectedGov.name,
+                    area = if (value.area.isBlank() && selectedGov.areas.isNotEmpty()) selectedGov.areas.first() else value.area
+                )
+            )
+        }
+    }
+
+    var showGovDropdown by remember { mutableStateOf(false) }
+    var showAreaDropdown by remember { mutableStateOf(false) }
+    var showDetailsFields by remember { mutableStateOf(false) }
+    var isFetchingGps by remember { mutableStateOf(false) }
+
+    val shimmer = rememberInfiniteTransition(label = "aleppoShimmer")
+    val shimmerX by shimmer.animateFloat(
+        initialValue = -300f,
+        targetValue = 900f,
+        animationSpec = infiniteRepeatable(tween(2200, easing = LinearEasing)),
+        label = "aleppoShine"
+    )
+    val aleppoPulse by shimmer.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "aleppoPulse"
+    )
+
+    @SuppressLint("MissingPermission")
+    fun captureDeviceGps() {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        if (lm == null) {
+            onNotify("تعذر الوصول لخدمة الموقع على هذا الجهاز.")
+            return
+        }
+        val gpsEnabled = runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) }.getOrDefault(false)
+        val netEnabled = runCatching { lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false)
+        if (!gpsEnabled && !netEnabled) {
+            onNotify("يرجى تفعيل الموقع (GPS) من إعدادات الهاتف ثم الضغط مجدداً.")
+            return
+        }
+
+        isFetchingGps = true
+        val bestLast: Location? = listOf(
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER
+        ).mapNotNull { prov ->
+            runCatching { lm.getLastKnownLocation(prov) }.getOrNull()
+        }.maxByOrNull { it.time }
+
+        if (bestLast != null && (System.currentTimeMillis() - bestLast.time) < 10 * 60 * 1000L) {
+            val mapUrl = String.format(Locale.US, "https://www.google.com/maps?q=%.6f,%.6f", bestLast.latitude, bestLast.longitude)
+            onChange(value.copy(latitude = bestLast.latitude, longitude = bestLast.longitude, googleMapsUrl = mapUrl))
+            isFetchingGps = false
+            onNotify("تم التقاط موقعك الدقيق لخرائط Google للمندوب بنجاح! 📍")
+            return
+        }
+
+        val targetProvider = if (gpsEnabled) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
+        val listener = object : LocationListener {
+            override fun onLocationChanged(loc: Location) {
+                val mapUrl = String.format(Locale.US, "https://www.google.com/maps?q=%.6f,%.6f", loc.latitude, loc.longitude)
+                onChange(value.copy(latitude = loc.latitude, longitude = loc.longitude, googleMapsUrl = mapUrl))
+                isFetchingGps = false
+                runCatching { lm.removeUpdates(this) }
+                onNotify("تم تحديد موقعك بدقة وإرفاقه للمندوب بنجاح! 📍")
+            }
+            @Suppress("DEPRECATION")
+            override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
+            override fun onProviderEnabled(p: String) {}
+            override fun onProviderDisabled(p: String) {}
+        }
+        runCatching {
+            lm.requestLocationUpdates(targetProvider, 0L, 0f, listener, Looper.getMainLooper())
+        }.onFailure {
+            if (bestLast != null) {
+                val mapUrl = String.format(Locale.US, "https://www.google.com/maps?q=%.6f,%.6f", bestLast.latitude, bestLast.longitude)
+                onChange(value.copy(latitude = bestLast.latitude, longitude = bestLast.longitude, googleMapsUrl = mapUrl))
+                onNotify("تم إرفاق آخر موقع معروف على خرائط Google.")
+            } else {
+                onNotify("تعذر التقاط إشارة GPS حالياً، يمكنك إدخال العنوان التفصيلي.")
+            }
+            isFetchingGps = false
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        val granted = perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            captureDeviceGps()
+        } else {
+            onNotify("لم يتم منح إذن الموقع، يمكنك إدخال العنوان والتفاصيل يدوياً.")
+        }
+    }
+
+    Surface(
+        shape = RoundedCornerShape(RaqRadius.xl),
+        color = RaqCardSurface,
+        border = BorderStroke(1.dp, RaqCardStroke)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Filled.LocalShipping, contentDescription = null, tint = RaqGold, modifier = Modifier.size(20.dp))
+                    Text("عنوان التوصيل داخل سوريا", color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                }
+                StatusChipBadge(
+                    text = if (selectedGov.isFree) "مجاني" else CurrencyFormatter.formatPrimary(selectedGov.feeUsd, preferredCurrency, sypRate),
+                    accent = if (selectedGov.isFree) RaqEmerald else RaqGold
+                )
+            }
+
+            // Governorate Dropdown + Quick Scrollable Pills
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(RaqRadius.md))
+                        .bounceClick { showGovDropdown = true },
+                    shape = RoundedCornerShape(RaqRadius.md),
+                    color = RaqCardElevated,
+                    border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.35f))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("المحافظة السورية", color = RaqTextMuted, fontSize = 11.sp)
+                            Text(selectedGov.name, color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = if (selectedGov.isFree) "مجاني" else CurrencyFormatter.formatPrimary(selectedGov.feeUsd, preferredCurrency, sypRate),
+                                color = if (selectedGov.isFree) RaqEmerald else RaqCyan,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp
+                            )
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = RaqGold)
+                        }
+                    }
+                }
+                DropdownMenu(
+                    expanded = showGovDropdown,
+                    onDismissRequest = { showGovDropdown = false },
+                    modifier = Modifier.background(RaqDeepNavy)
+                ) {
+                    resolvedGovs.forEach { gov ->
+                        DropdownMenuItem(
+                            text = {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(gov.name, color = RaqTextPrimary, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(
+                                        text = if (gov.isFree) "مجاني ⚡" else CurrencyFormatter.formatPrimary(gov.feeUsd, preferredCurrency, sypRate),
+                                        color = if (gov.isFree) RaqEmerald else RaqCyan,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            },
+                            onClick = {
+                                showGovDropdown = false
+                                onChange(
+                                    value.copy(
+                                        governorateCode = gov.code,
+                                        governorateName = gov.name,
+                                        isManualArea = false,
+                                        area = gov.areas.firstOrNull().orEmpty()
+                                    )
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Creative Aleppo Free Same-Day Delivery Celebration Banner vs Paid Inter-City Banner
+            AnimatedVisibility(
+                visible = selectedGov.isAleppo || selectedGov.isFree,
+                enter = fadeIn(tween(300)) + expandVertically(),
+                exit = fadeOut(tween(180)) + shrinkVertically()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(RaqRadius.lg))
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    RaqEmerald.copy(alpha = 0.22f),
+                                    RaqGold.copy(alpha = 0.16f),
+                                    RaqEmerald.copy(alpha = 0.14f)
+                                ),
+                                start = Offset(shimmerX - 240f, 0f),
+                                end = Offset(shimmerX + 240f, 160f)
+                            )
+                        )
+                        .border(1.3.dp, RaqEmerald.copy(alpha = 0.5f), RoundedCornerShape(RaqRadius.lg))
+                        .padding(14.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .scale(aleppoPulse)
+                                .clip(CircleShape)
+                                .background(RaqEmerald.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Filled.Bolt, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(22.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = if (selectedGov.isAleppo) "توصيل مجاني بنفس اليوم في حلب! ⚡" else "توصيل مجاني متاح إلى ${selectedGov.name}!",
+                                color = RaqEmerald,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.5.sp
+                            )
+                            Text(
+                                text = "رسوم الشحن: $0.00 • المدة: ${selectedGov.eta}",
+                                color = RaqTextSecondary,
+                                fontSize = 11.5.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = !selectedGov.isAleppo && !selectedGov.isFree,
+                enter = fadeIn(tween(240)) + expandVertically(),
+                exit = fadeOut(tween(150)) + shrinkVertically()
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(RaqRadius.md),
+                    color = RaqGold.copy(alpha = 0.1f),
+                    border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.35f))
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("شحن مؤمّن إلى ${selectedGov.name}", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                            Text("المدة المتوقعة: ${selectedGov.eta}", color = RaqTextMuted, fontSize = 11.sp)
+                        }
+                        Text(
+                            text = "${CurrencyFormatter.formatPrimary(selectedGov.feeUsd, preferredCurrency, sypRate)}",
+                            color = RaqGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            }
+
+            // District / Area Selector + Manual Entry Fallback
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(RaqRadius.md))
+                            .bounceClick { showAreaDropdown = true },
+                        shape = RoundedCornerShape(RaqRadius.md),
+                        color = RaqCardElevated
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("المنطقة / الحي في ${selectedGov.name}", color = RaqTextMuted, fontSize = 11.sp)
+                                Text(
+                                    text = if (value.isManualArea) "إدخال يدوي مخصص" else value.area.ifBlank { "اختر المنطقة أو الحي" },
+                                    color = RaqTextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                            }
+                            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = RaqTextSecondary)
+                        }
+                    }
+                    DropdownMenu(
+                        expanded = showAreaDropdown,
+                        onDismissRequest = { showAreaDropdown = false },
+                        modifier = Modifier.background(RaqDeepNavy)
+                    ) {
+                        selectedGov.areas.forEach { areaItem ->
+                            DropdownMenuItem(
+                                text = { Text(areaItem, color = RaqTextPrimary) },
+                                onClick = {
+                                    showAreaDropdown = false
+                                    onChange(value.copy(area = areaItem, isManualArea = false))
+                                }
+                            )
+                        }
+                        HorizontalDivider(color = RaqBorderSubtle)
+                        DropdownMenuItem(
+                            leadingIcon = { Icon(Icons.Filled.EditLocationAlt, contentDescription = null, tint = RaqGold) },
+                            text = { Text("منطقة أخرى (إدخال يدوي)", color = RaqGold, fontWeight = FontWeight.Bold) },
+                            onClick = {
+                                showAreaDropdown = false
+                                onChange(value.copy(isManualArea = true, area = if (selectedGov.areas.contains(value.area)) "" else value.area))
+                            }
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = value.isManualArea) {
+                    OutlinedTextField(
+                        value = value.area,
+                        onValueChange = { onChange(value.copy(area = it)) },
+                        label = { Text("اكتب اسم المنطقة أو القرية يدوياً") },
+                        leadingIcon = { Icon(Icons.Filled.EditLocation, contentDescription = null, tint = RaqGold) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(RaqRadius.md),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            // GPS Live Location Picker for Courier Google Maps Link
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(RaqRadius.md))
+                    .bounceClick {
+                        val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        if (hasFine || hasCoarse) {
+                            captureDeviceGps()
+                        } else {
+                            permissionLauncher.launch(
+                                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                            )
+                        }
+                    },
+                shape = RoundedCornerShape(RaqRadius.md),
+                color = if (value.googleMapsUrl.isNotBlank()) RaqEmerald.copy(alpha = 0.14f) else RaqGold.copy(alpha = 0.11f),
+                border = BorderStroke(1.dp, if (value.googleMapsUrl.isNotBlank()) RaqEmerald.copy(alpha = 0.45f) else RaqGold.copy(alpha = 0.35f))
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (isFetchingGps) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = RaqGold)
+                    } else {
+                        Icon(
+                            imageVector = if (value.googleMapsUrl.isNotBlank()) Icons.Filled.MyLocation else Icons.Filled.AddLocationAlt,
+                            contentDescription = null,
+                            tint = if (value.googleMapsUrl.isNotBlank()) RaqEmerald else RaqGold,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = when {
+                                isFetchingGps -> "جاري التقاط إحداثيات GPS بدقة..."
+                                value.googleMapsUrl.isNotBlank() -> "تم إرفاق موقعك الدقيق لخرائط المندوب ✓"
+                                else -> "مشاركة موقعي عبر خرائط Google للمندوب (اختياري)"
+                            },
+                            color = if (value.googleMapsUrl.isNotBlank()) RaqEmerald else RaqTextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.5.sp
+                        )
+                        if (value.googleMapsUrl.isNotBlank()) {
+                            Text(
+                                text = "سيتمكن المندوب من فتح موقعك مباشرة للوصول إليك",
+                                color = RaqTextSecondary,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                    if (value.googleMapsUrl.isNotBlank()) {
+                        IconButton(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(value.googleMapsUrl)))
+                                }
+                            },
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(Icons.Filled.OpenInNew, contentDescription = "معاينة", tint = RaqEmerald, modifier = Modifier.size(17.dp))
+                        }
+                    }
+                }
+            }
+
+            // Expandable Optional Detailed Address Fields (Street, Building, Home/Floor, Notes)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(RaqRadius.sm))
+                    .bounceClick { showDetailsFields = !showDetailsFields },
+                shape = RoundedCornerShape(RaqRadius.sm),
+                color = Color.Transparent
+            ) {
+                Row(
+                    modifier = Modifier.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = if (showDetailsFields) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                        tint = RaqCyan,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (showDetailsFields) "إخفاء تفاصيل الشارع والبناء الاختيارية" else "إضافة اسم الشارع، البناء، المنزل، أو ملاحظات (اختياري)",
+                        color = RaqCyan,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = showDetailsFields) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = value.street,
+                        onValueChange = { onChange(value.copy(street = it)) },
+                        label = { Text("اسم الشارع أو الجادة (اختياري)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(RaqRadius.md),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = value.building,
+                            onValueChange = { onChange(value.copy(building = it)) },
+                            label = { Text("رقم/اسم البناء") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(RaqRadius.md),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = value.floor,
+                            onValueChange = { onChange(value.copy(floor = it)) },
+                            label = { Text("المنزل / الطابق") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(RaqRadius.md),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = value.notes,
+                        onValueChange = { onChange(value.copy(notes = it)) },
+                        label = { Text("ملاحظات أو علامة مميزة للمندوب (اختياري)") },
+                        maxLines = 2,
+                        shape = RoundedCornerShape(RaqRadius.md),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
     }

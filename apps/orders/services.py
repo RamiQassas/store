@@ -450,7 +450,8 @@ class WholesaleInsufficientBalanceError(ValueError):
 @transaction.atomic
 def _create_order_atomic(customer, variant_id, quantity=1, fulfillment_data=None,
                          coupon=None, metadata=None,
-                         shipping_name=None, shipping_phone=None, shipping_address=None):
+                         shipping_name=None, shipping_phone=None, shipping_address=None,
+                         shipping_fee=Decimal("0.00")):
     """
     Creates a new order, debits the customer's wallet, and calls the API
     provider if needed.
@@ -616,6 +617,11 @@ def _create_order_atomic(customer, variant_id, quantity=1, fulfillment_data=None
         coupon.refresh_from_db(fields=["used_count"])
 
     total = max(subtotal - discount, Decimal("0.00"))
+    clean_shipping_fee = max(Decimal(str(shipping_fee or "0.00")), Decimal("0.00")).quantize(Decimal("0.01"))
+    if clean_shipping_fee > Decimal("0.00"):
+        total += clean_shipping_fee
+        metadata = dict(metadata or {})
+        metadata["shipping_fee_usd"] = float(clean_shipping_fee)
 
     order_store = getattr(variant.product, "store", None)
     if not order_store:
@@ -899,7 +905,8 @@ def _create_order_atomic(customer, variant_id, quantity=1, fulfillment_data=None
 
 def create_order(customer, variant_id, quantity=1, fulfillment_data=None,
                  coupon=None, metadata=None,
-                 shipping_name=None, shipping_phone=None, shipping_address=None):
+                 shipping_name=None, shipping_phone=None, shipping_address=None,
+                 shipping_fee=Decimal("0.00")):
     """
     Public order creation entrypoint.
     Executes atomic order creation. If store owner has insufficient wholesale
@@ -917,6 +924,7 @@ def create_order(customer, variant_id, quantity=1, fulfillment_data=None,
             shipping_name=shipping_name,
             shipping_phone=shipping_phone,
             shipping_address=shipping_address,
+            shipping_fee=shipping_fee,
         )
     except WholesaleInsufficientBalanceError as e:
         try:
@@ -958,6 +966,7 @@ def create_pending_gateway_order(
     shipping_address=None,
     gateway_code="paymera",
     exact_unit_price=None,
+    shipping_fee=Decimal("0.00"),
 ):
     """
     Creates an Order in PENDING status for direct payment through an electronic gateway.
@@ -1082,10 +1091,15 @@ def create_pending_gateway_order(
         coupon.save(update_fields=["used_count"])
 
     total = max(subtotal - discount, Decimal("0.00"))
+    clean_shipping_fee = max(Decimal(str(shipping_fee or "0.00")), Decimal("0.00")).quantize(Decimal("0.01"))
+    if clean_shipping_fee > Decimal("0.00"):
+        total += clean_shipping_fee
 
     order_meta = dict(metadata or {})
     order_meta["payment_gateway"] = gateway_code
     order_meta["is_direct_gateway_purchase"] = True
+    if clean_shipping_fee > Decimal("0.00"):
+        order_meta["shipping_fee_usd"] = float(clean_shipping_fee)
 
     with transaction.atomic():
         order = Order.objects.create(
@@ -1120,6 +1134,149 @@ def create_pending_gateway_order(
     return order
 
 
+def create_multi_item_wallet_order(
+    customer,
+    items_data,
+    coupon=None,
+    metadata=None,
+    shipping_name=None,
+    shipping_phone=None,
+    shipping_address=None,
+    shipping_fee=Decimal("0.00"),
+):
+    """
+    Atomic multi-item cart purchase using Raqamiyat Wallet balance + optional coupon & shipping fee.
+    """
+    if customer.restriction_purchases:
+        raise ValueError("حسابك مقيد من عمليات الشراء.")
+    if not items_data:
+        raise ValueError("سلة المشتريات فارغة.")
+
+    from decimal import ROUND_HALF_UP
+    from apps.common.tenant_utils import bypass_tenant_filter, get_current_store
+    from apps.wallets.services import get_or_create_wallet, debit_wallet
+    from apps.wallets.models import WalletTransaction
+
+    with transaction.atomic():
+        validated_items = []
+        subtotal = Decimal("0.00")
+        order_store = None
+        fulfillment_data = {}
+
+        for idx, item in enumerate(items_data, start=1):
+            v_id = item["variant_id"]
+            qty = max(1, int(item.get("quantity") or 1))
+            with bypass_tenant_filter():
+                variant = (
+                    ProductVariant.all_objects
+                    .select_related("product")
+                    .filter(id=v_id, is_active=True, is_temporarily_disabled=False, product__is_active=True)
+                    .first()
+                )
+            if not variant:
+                raise ValueError("أحد المنتجات المختارة غير متوفر حالياً في المخزون.")
+            product = Product.objects.select_for_update().get(id=variant.product_id)
+            if product.is_out_of_stock or not product.is_active:
+                raise ValueError(f"المنتج '{product.name}' غير متوفر حالياً (نفد المخزون).")
+            if product.track_inventory:
+                if product.quantity < qty:
+                    raise ValueError(f"الكمية المطلوبة من '{product.name}' غير متوفرة حالياً.")
+                product.quantity -= qty
+                if product.quantity <= 0:
+                    product.quantity = 0
+                    product.is_out_of_stock = True
+                    product.save(update_fields=["quantity", "is_out_of_stock"])
+                else:
+                    product.save(update_fields=["quantity"])
+            if not order_store:
+                order_store = getattr(product, "store", None)
+
+            unit_price = (
+                variant.get_price_for_user(customer)
+                if (customer and customer.is_authenticated)
+                else variant.price
+            )
+            if not unit_price or unit_price <= Decimal("0.00"):
+                unit_price = Decimal(str(variant.price or "0.00"))
+            unit_price = unit_price.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            line_total = (unit_price * Decimal(qty)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            subtotal += line_total
+            item_meta = dict(item.get("metadata") or {})
+            for mk, mv in item_meta.items():
+                fulfillment_data[f"item_{idx}_{mk}"] = mv
+            validated_items.append({
+                "variant": variant,
+                "quantity": qty,
+                "unit_price": unit_price,
+                "unit_cost": variant.cost or Decimal("0.00"),
+                "total_price": line_total,
+            })
+
+        discount = Decimal("0.00")
+        if coupon:
+            from apps.orders.models import Coupon
+            from django.db.models import F
+            coupon = Coupon.objects.select_for_update().get(id=coupon.id)
+            discount = validate_coupon(coupon, customer, validated_items[0]["variant"], subtotal=subtotal)
+            Coupon.objects.filter(id=coupon.id).update(used_count=F("used_count") + 1)
+            coupon.refresh_from_db(fields=["used_count"])
+
+        clean_shipping_fee = max(Decimal(str(shipping_fee or "0.00")), Decimal("0.00")).quantize(Decimal("0.01"))
+        total_amount = max(subtotal - discount, Decimal("0.00")) + clean_shipping_fee
+
+        wallet = get_or_create_wallet(customer)
+        debit_amount = total_amount
+        if wallet.currency and wallet.currency.code != "USD":
+            debit_amount = wallet.currency.from_base(total_amount)
+        if wallet.available_balance < debit_amount:
+            raise ValueError(f"رصيد محفظتك غير كافٍ لإتمام الطلب. المطلوب: {debit_amount} {wallet.currency.code}")
+
+        order_meta = dict(metadata or {})
+        order_meta["is_cart_order"] = True
+        order_meta["items_count"] = len(validated_items)
+        if clean_shipping_fee > Decimal("0.00"):
+            order_meta["shipping_fee_usd"] = float(clean_shipping_fee)
+
+        order = Order.objects.create(
+            customer=customer,
+            store=order_store or get_current_store(),
+            number=next_order_number(),
+            status=Order.Status.PROCESSING,
+            total_amount=total_amount,
+            original_total=subtotal,
+            coupon=coupon,
+            fulfillment_data=fulfillment_data,
+            metadata=order_meta,
+            shipping_name=shipping_name or "",
+            shipping_phone=shipping_phone or "",
+            shipping_address=shipping_address or "",
+        )
+        for vi in validated_items:
+            OrderItem.objects.create(
+                order=order,
+                variant=vi["variant"],
+                quantity=vi["quantity"],
+                unit_price=vi["unit_price"],
+                unit_cost=vi["unit_cost"],
+                total_price=vi["total_price"],
+            )
+        debit_wallet(
+            wallet=wallet,
+            amount=debit_amount,
+            tx_type=WalletTransaction.Type.ORDER_PAYMENT,
+            description=f"سداد طلب سلة المشتريات #{order.number}",
+            reference_id=str(order.number),
+            actor=customer,
+        )
+        OrderLog.objects.create(
+            order=order,
+            status=Order.Status.PROCESSING,
+            note=f"تم تأكيد طلب سلة المشتريات (#{order.number}) وخصم المبلغ من المحفظة.",
+            created_by=customer,
+        )
+        return order
+
+
 def create_pending_gateway_cart_order(
     customer,
     cart_items,
@@ -1129,6 +1286,7 @@ def create_pending_gateway_cart_order(
     gateway_code="sham_cash",
     gateway_currency="USD",
     metadata=None,
+    shipping_fee=Decimal("0.00"),
 ):
     """
     Creates an Order in PENDING status for direct payment of all items in the shopping cart through an electronic gateway.
@@ -1191,6 +1349,10 @@ def create_pending_gateway_cart_order(
             "total_price": item_total,
         })
 
+    clean_shipping_fee = max(Decimal(str(shipping_fee or "0.00")), Decimal("0.00")).quantize(Decimal("0.01"))
+    if clean_shipping_fee > Decimal("0.00"):
+        total_amount += clean_shipping_fee
+
     order_meta = dict(metadata or {})
     order_meta["payment_gateway"] = gateway_code
     order_meta["is_direct_gateway_purchase"] = True
@@ -1198,6 +1360,8 @@ def create_pending_gateway_cart_order(
     order_meta["selected_currency"] = gateway_currency
     order_meta["is_cart_order"] = True
     order_meta["items_count"] = len(validated_items)
+    if clean_shipping_fee > Decimal("0.00"):
+        order_meta["shipping_fee_usd"] = float(clean_shipping_fee)
 
     with transaction.atomic():
         order = Order.objects.create(

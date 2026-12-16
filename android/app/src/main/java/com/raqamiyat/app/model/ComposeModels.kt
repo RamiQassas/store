@@ -73,6 +73,58 @@ data class ProductModel(
     val variants: List<VariantModel> = emptyList()
 )
 
+data class GovernorateShippingModel(
+    val code: String,
+    val name: String,
+    val feeUsd: Double,
+    val feeSyp: Double,
+    val isFree: Boolean,
+    val isAleppo: Boolean,
+    val sameDay: Boolean,
+    val eta: String,
+    val enabled: Boolean = true,
+    val areas: List<String> = emptyList()
+)
+
+data class DeliveryAddressInput(
+    val governorateCode: String = "aleppo",
+    val governorateName: String = "حلب",
+    val area: String = "",
+    val isManualArea: Boolean = false,
+    val street: String = "",
+    val building: String = "",
+    val floor: String = "",
+    val notes: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val googleMapsUrl: String = ""
+)
+
+data class ActionFeedbackState(
+    val visible: Boolean = false,
+    val isLoading: Boolean = false,
+    val isSuccess: Boolean = false,
+    val title: String = "",
+    val subtitle: String = ""
+)
+
+data class OrderShippingInfo(
+    val name: String = "",
+    val phone: String = "",
+    val address: String = "",
+    val governorate: String = "",
+    val area: String = "",
+    val street: String = "",
+    val building: String = "",
+    val floor: String = "",
+    val notes: String = "",
+    val eta: String = "",
+    val feeUsd: Double = 0.0,
+    val feeSyp: Double = 0.0,
+    val isFree: Boolean = false,
+    val googleMapsUrl: String = ""
+)
+
 data class HomeFeedData(
     val sypRate: Double,
     val banners: List<BannerModel>,
@@ -83,7 +135,10 @@ data class HomeFeedData(
     val digitalProducts: List<ProductModel>,
     val latestProducts: List<ProductModel>,
     val allProducts: List<ProductModel>,
-    val gateways: List<GatewayModel>
+    val gateways: List<GatewayModel>,
+    val shippingGovernorates: List<GovernorateShippingModel> = emptyList(),
+    val quickAmountsUsd: List<String> = emptyList(),
+    val quickAmountsSyp: List<String> = emptyList()
 )
 
 data class CartEntry(
@@ -197,6 +252,7 @@ data class OrderDetailModel(
     val discountUsd: Double,
     val totalUsd: Double,
     val totalSyp: Double,
+    val shippingInfo: OrderShippingInfo? = null,
     val createdAt: String,
     val items: List<OrderLineItem>,
     val fulfillment: Map<String, String>,

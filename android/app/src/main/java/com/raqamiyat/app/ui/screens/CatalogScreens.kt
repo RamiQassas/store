@@ -1868,7 +1868,7 @@ fun ProductDetailScreen(
                             .height(52.dp)
                     ) {
                         Text(
-                            text = if (product.isOutOfStock) "غير متوفر" else "شراء الآن",
+                            text = if (product.isOutOfStock) "غير متوفر" else "شراء مباشر ⚡",
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp
                         )
@@ -1940,6 +1940,18 @@ private fun DirectCheckoutBottomSheet(
     var selectedMethod by remember { mutableStateOf("wallet") }
     var gatewayCurrency by remember { mutableStateOf(uiState.preferredCurrency) }
     var couponCode by remember { mutableStateOf("") }
+    var deliveryInput by remember {
+        mutableStateOf(DeliveryAddressInput(governorateCode = "aleppo", governorateName = "حلب", area = "الفرقان"))
+    }
+
+    val govList = remember(uiState.shippingGovernorates, uiState.sypRate) {
+        uiState.shippingGovernorates.filter { it.enabled }.ifEmpty { builtinSyrianGovernorates(uiState.sypRate) }
+    }
+    val selectedGovObj = remember(govList, deliveryInput.governorateCode) {
+        govList.firstOrNull { it.code.equals(deliveryInput.governorateCode, ignoreCase = true) } ?: govList.firstOrNull()
+    }
+    val shippingFeeUsd = if (selectedGovObj != null && !selectedGovObj.isFree) selectedGovObj.feeUsd else 0.0
+    val grandTotalUsd = totalUsd + shippingFeeUsd
 
     val apiGateways = remember(uiState.walletState.gateways, uiState.homeFeed?.gateways) {
         val list = uiState.walletState.gateways.ifEmpty { uiState.homeFeed?.gateways.orEmpty() }
@@ -2046,6 +2058,31 @@ private fun DirectCheckoutBottomSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            // Syrian Governorate / District / Optional Details + Google Maps GPS
+            SyrianDeliveryLocationCard(
+                governorates = uiState.shippingGovernorates,
+                value = deliveryInput,
+                onChange = { deliveryInput = it },
+                preferredCurrency = uiState.preferredCurrency,
+                sypRate = uiState.sypRate,
+                onNotify = { viewModel.showToast(it) }
+            )
+
+            if (shippingFeeUsd > 0.0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("رسوم الشحن (${deliveryInput.governorateName})", color = RaqTextSecondary, fontSize = 12.5.sp)
+                    Text(
+                        text = CurrencyFormatter.formatPrimary(shippingFeeUsd, uiState.preferredCurrency, uiState.sypRate),
+                        color = RaqGold,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp
+                    )
+                }
+            }
+
             Button(
                 onClick = {
                     onDismiss()
@@ -2056,7 +2093,8 @@ private fun DirectCheckoutBottomSheet(
                         formInputs = formValues,
                         paymentMethod = selectedMethod,
                         gatewayCurrency = gatewayCurrency,
-                        couponCode = couponCode
+                        couponCode = couponCode,
+                        delivery = deliveryInput
                     )
                 },
                 enabled = !uiState.isCheckoutBusy,
@@ -2064,12 +2102,14 @@ private fun DirectCheckoutBottomSheet(
                 colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqObsidian),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .defaultMinSize(minHeight = 54.dp)
             ) {
                 Text(
-                    text = "تأكيد ودفع ${CurrencyFormatter.formatPrimary(totalUsd, uiState.preferredCurrency, uiState.sypRate)}",
+                    text = "تأكيد ودفع ${CurrencyFormatter.formatPrimary(grandTotalUsd, uiState.preferredCurrency, uiState.sypRate)}",
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 16.sp
+                    fontSize = 15.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }

@@ -236,6 +236,26 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
         val digital = parseProductsArray("digital_products").ifEmpty { allProducts.filter { it.productType == "digital" }.take(12) }
         val latest = parseProductsArray("latest_products").ifEmpty { allProducts.take(12) }
         val gateways = parseGatewaysArray(root.optJSONArray("gateways"))
+        val shippingGovernorates = parseShippingGovernoratesArray(root.optJSONArray("shipping_governorates"), sypRate)
+
+        val quickUsd = buildList {
+            val arr = root.optJSONArray("quick_amounts_usd") ?: root.optJSONObject("quick_amounts")?.optJSONArray("USD")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val v = arr.optString(i).trim()
+                    if (v.isNotEmpty()) add(v)
+                }
+            }
+        }
+        val quickSyp = buildList {
+            val arr = root.optJSONArray("quick_amounts_syp") ?: root.optJSONObject("quick_amounts")?.optJSONArray("SYP")
+            if (arr != null) {
+                for (i in 0 until arr.length()) {
+                    val v = arr.optString(i).trim()
+                    if (v.isNotEmpty()) add(v)
+                }
+            }
+        }
 
         return HomeFeedData(
             sypRate = sypRate,
@@ -247,8 +267,42 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
             digitalProducts = digital,
             latestProducts = latest,
             allProducts = allProducts,
-            gateways = gateways
+            gateways = gateways,
+            shippingGovernorates = shippingGovernorates,
+            quickAmountsUsd = quickUsd,
+            quickAmountsSyp = quickSyp
         )
+    }
+
+    fun parseShippingGovernoratesArray(arr: JSONArray?, sypRate: Double = 15000.0): List<GovernorateShippingModel> {
+        if (arr == null) return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val g = arr.optJSONObject(i) ?: continue
+                val areasArr = g.optJSONArray("areas") ?: JSONArray()
+                val areas = buildList {
+                    for (j in 0 until areasArr.length()) {
+                        val a = areasArr.optString(j).trim()
+                        if (a.isNotEmpty()) add(a)
+                    }
+                }
+                val feeUsd = g.optDouble("fee_usd", 0.0)
+                add(
+                    GovernorateShippingModel(
+                        code = g.optString("code"),
+                        name = g.optString("name"),
+                        feeUsd = feeUsd,
+                        feeSyp = g.optDouble("fee_syp", feeUsd * sypRate),
+                        isFree = g.optBoolean("is_free", feeUsd == 0.0),
+                        isAleppo = g.optBoolean("is_aleppo", g.optString("code") == "aleppo"),
+                        sameDay = g.optBoolean("same_day", g.optString("code") == "aleppo"),
+                        eta = g.optString("eta", "24 - 48 ساعة"),
+                        enabled = g.optBoolean("enabled", true),
+                        areas = areas
+                    )
+                )
+            }
+        }
     }
 
     private fun parseProductJson(p: JSONObject, sypRate: Double): ProductModel {
@@ -426,7 +480,7 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                     if (v.isNotEmpty()) add(v)
                 }
             }
-        }.ifEmpty { listOf("5", "10", "25", "50", "100") }
+        }.ifEmpty { listOf("5", "10", "20", "50", "100", "250", "500") }
 
         val quickSyp = buildList {
             val qArr = root.optJSONArray("quick_amounts_syp")
@@ -437,7 +491,7 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                     if (v.isNotEmpty()) add(v)
                 }
             }
-        }.ifEmpty { listOf("10000", "25000", "50000", "100000") }
+        }.ifEmpty { listOf("10000", "25000", "50000", "100000", "250000", "500000") }
 
         return WalletState(
             isAuthenticated = root.optBoolean("is_authenticated", false),
@@ -545,6 +599,26 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                 )
             }
         }
+        val shipObj = o.optJSONObject("shipping_info")
+        val shipInfo = if (shipObj != null) {
+            OrderShippingInfo(
+                name = shipObj.optString("name"),
+                phone = shipObj.optString("phone"),
+                address = shipObj.optString("address"),
+                governorate = shipObj.optString("governorate"),
+                area = shipObj.optString("area"),
+                street = shipObj.optString("street"),
+                building = shipObj.optString("building"),
+                floor = shipObj.optString("floor"),
+                notes = shipObj.optString("notes"),
+                eta = shipObj.optString("eta"),
+                feeUsd = shipObj.optDouble("fee_usd", 0.0),
+                feeSyp = shipObj.optDouble("fee_syp", 0.0),
+                isFree = shipObj.optBoolean("is_free", true),
+                googleMapsUrl = shipObj.optString("google_maps_url")
+            )
+        } else null
+
         return OrderDetailModel(
             id = o.optString("id"),
             number = o.optString("number"),
@@ -556,6 +630,7 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
             discountUsd = o.optDouble("discount_usd", 0.0),
             totalUsd = o.optDouble("total_usd", 0.0),
             totalSyp = o.optDouble("total_syp", 0.0),
+            shippingInfo = shipInfo,
             createdAt = o.optString("created_at"),
             items = items,
             fulfillment = ffMap,

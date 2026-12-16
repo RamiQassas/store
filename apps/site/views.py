@@ -9199,15 +9199,15 @@ def api_app_wallet_info(request):
     mtn_pay_on = any(g["code"] == "mtn_pay" and not g["is_unavailable"] for g in gateways)
     syriatel_cash_on = any(g["code"] == "syriatel_cash" and not g["is_unavailable"] for g in gateways)
 
-    quick_amounts_data = {"USD": [5, 10, 25, 50, 100], "SYP": [10000, 25000, 50000, 100000]}
+    quick_amounts_data = {"USD": [5, 10, 20, 50, 100, 250, 500], "SYP": [10000, 25000, 50000, 100000, 250000, 500000]}
     try:
-        from apps.common.models import KYCSettings
+        from apps.accounts.models import KYCSettings
         qa = KYCSettings.get_settings().get_quick_amounts()
         if isinstance(qa, dict) and qa:
             quick_amounts_data = qa
     except Exception:
         pass
-    quick_usd = [str(v) for v in (quick_amounts_data.get("USD") or [5, 10, 25, 50, 100])]
+    quick_usd = [str(v) for v in (quick_amounts_data.get("USD") or [5, 10, 20, 50, 100])]
     quick_syp = [str(v) for v in (quick_amounts_data.get("SYP") or [10000, 25000, 50000, 100000])]
 
     if not is_auth:
@@ -9893,15 +9893,18 @@ def _api_app_create_order_impl(request):
     import json as _json
     import uuid as _uuid
     from decimal import Decimal
+    from apps.accounts.models import KYCSettings
     from apps.common.models import SiteMaintenanceMode
     from apps.common.tenant_utils import bypass_tenant_filter
     from apps.orders.services import (
         create_order,
-        create_multi_item_order,
+        create_multi_item_wallet_order,
         create_pending_gateway_order,
+        create_pending_gateway_cart_order,
         resolve_variant_provider_and_product,
         mark_variant_unavailable,
     )
+    from apps.orders.syria_shipping import compute_governorate_shipping_fee
     from apps.payments.models import PaymentGatewayIntegration
     from apps.payments.gateways import gateway_for, PaymentGatewayError
     from apps.wallets.services import get_or_create_wallet
@@ -9933,93 +9936,310 @@ def _api_app_create_order_impl(request):
         gateway_curr = "USD"
     coupon_code = str(payload.get("coupon_code") or "").strip() or None
 
-    shipping_name = str(payload.get("shipping_name", "")).strip() or getattr(user, "display_name", "") or user.username or "عميل رقميات"
-    shipping_phone = str(payload.get("shipping_phone", "")).strip() or getattr(user, "phone_number", "") or getattr(user, "phone", "") or ""
-    shipping_address = str(payload.get("shipping_address", "")).strip() or "طلب مباشر من تطبيق رقميات للأندرويد"
-
     req_store = getattr(request, "store", None)
     syp_curr, syp_buy_rate, _ = _get_app_syp_currency_and_rates(req_store)
 
-    # Multi-item Native Cart Checkout support (Wallet)
+    # Resolve optional Coupon object cleanly so order service never sees raw string
+    coupon_obj = None
+    if coupon_code:
+        try:
+            from apps.orders.models import Coupon as _Coupon
+            store_filter_c = {"store": req_store} if req_store else {"store__isnull": True}
+            coupon_obj = _Coupon.all_objects.filter(code__iexact=coupon_code, is_active=True, **store_filter_c).first()
+            if not coupon_obj and not req_store:
+                coupon_obj = _Coupon.all_objects.filter(code__iexact=coupon_code, is_active=True).first()
+        except Exception:
+            coupon_obj = None
+
+    # Structured Syrian Governorate & Area Delivery Address + Optional Google Maps GPS
+    shipping_name = str(payload.get("shipping_name", "")).strip() or getattr(user, "display_name", "") or user.username or "عميل رقميات"
+    shipping_phone = str(payload.get("shipping_phone", "")).strip() or getattr(user, "phone_number", "") or getattr(user, "phone", "") or ""
+    ship_gov = str(payload.get("shipping_governorate", "")).strip()
+    ship_area = str(payload.get("shipping_area", "")).strip()
+    ship_street = str(payload.get("shipping_street", "")).strip()
+    ship_building = str(payload.get("shipping_building", "")).strip()
+    ship_floor = str(payload.get("shipping_floor", "")).strip()
+    ship_notes = str(payload.get("shipping_notes", "")).strip()
+    ship_lat_raw = str(payload.get("shipping_lat", "")).strip()
+    ship_lng_raw = str(payload.get("shipping_lng", "")).strip()
+    ship_map_url = str(payload.get("shipping_map_url", "")).strip()
+    if not ship_map_url and ship_lat_raw and ship_lng_raw:
+        try:
+            lat_f = float(ship_lat_raw)
+            lng_f = float(ship_lng_raw)
+            if -90 <= lat_f <= 90 and -180 <= lng_f <= 180 and (lat_f != 0.0 or lng_f != 0.0):
+                ship_map_url = f"https://www.google.com/maps?q={lat_f:.6f},{lng_f:.6f}"
+        except ValueError:
+            pass
+
+    shipping_fee_usd = Decimal("0.00")
+    canonical_gov = ship_gov
+    shipping_eta = ""
+    is_free_shipping = False
+    if ship_gov:
+        try:
+            saved_shipping_overrides = KYCSettings.get_settings().governorate_shipping_fees
+            shipping_fee_usd, canonical_gov, is_free_shipping, shipping_eta = compute_governorate_shipping_fee(
+                ship_gov, saved_overrides=saved_shipping_overrides
+            )
+        except ValueError as ship_err:
+            return JsonResponse({"status": "error", "message": str(ship_err)}, status=400)
+        except Exception:
+            shipping_fee_usd = Decimal("0.00")
+
+    addr_parts = []
+    if canonical_gov:
+        addr_parts.append(f"المحافظة: {canonical_gov}")
+    if ship_area:
+        addr_parts.append(f"المنطقة: {ship_area}")
+    if ship_street:
+        addr_parts.append(f"الشارع: {ship_street}")
+    if ship_building:
+        addr_parts.append(f"البناء: {ship_building}")
+    if ship_floor:
+        addr_parts.append(f"المنزل/الطابق: {ship_floor}")
+    if ship_notes:
+        addr_parts.append(f"ملاحظات: {ship_notes}")
+    raw_shipping_addr = str(payload.get("shipping_address", "")).strip()
+    shipping_address = " • ".join(addr_parts) if addr_parts else (raw_shipping_addr or "توصيل داخل سوريا - حسب التواصل")
+
+    shipping_meta = {}
+    if canonical_gov:
+        shipping_meta["shipping_governorate"] = canonical_gov
+    if ship_area:
+        shipping_meta["shipping_area"] = ship_area
+    if ship_street:
+        shipping_meta["shipping_street"] = ship_street
+    if ship_building:
+        shipping_meta["shipping_building"] = ship_building
+    if ship_floor:
+        shipping_meta["shipping_floor"] = ship_floor
+    if ship_notes:
+        shipping_meta["shipping_notes"] = ship_notes
+    if ship_lat_raw and ship_lng_raw:
+        shipping_meta["shipping_lat"] = ship_lat_raw
+        shipping_meta["shipping_lng"] = ship_lng_raw
+    if ship_map_url:
+        shipping_meta["shipping_map_url"] = ship_map_url
+    if shipping_eta:
+        shipping_meta["shipping_eta"] = shipping_eta
+    shipping_meta["shipping_fee_usd"] = float(shipping_fee_usd)
+    shipping_meta["shipping_is_free"] = bool(is_free_shipping)
+
+    def _safe_uuid(val):
+        try:
+            return _uuid.UUID(str(val).strip())
+        except Exception:
+            return None
+
+    def _resolve_selected_gateway(method_key):
+        gw_prov = None
+        if method_key in ("shamcash", "sham_cash", "direct_sham_cash"):
+            gw_prov = PaymentGatewayIntegration.Provider.SHAM_CASH
+        elif method_key in ("paymera", "direct_paymera"):
+            gw_prov = PaymentGatewayIntegration.Provider.PAYMERA
+        elif method_key in ("mtn_pay", "mtn", "direct_mtn_pay", "cash_mobile"):
+            gw_prov = PaymentGatewayIntegration.Provider.MTN_PAY
+        elif method_key in ("syriatel_cash", "syriatel", "direct_syriatel_cash"):
+            gw_prov = PaymentGatewayIntegration.Provider.SYRIATEL_CASH
+        gw_obj = None
+        if gw_prov:
+            gw_f = {"store": req_store} if req_store else {"store__isnull": True}
+            with bypass_tenant_filter():
+                gw_obj = PaymentGatewayIntegration.all_objects.filter(
+                    provider=gw_prov, is_active=True, **gw_f
+                ).first()
+                if not gw_obj and not req_store:
+                    gw_obj = PaymentGatewayIntegration.all_objects.filter(
+                        provider=gw_prov, is_active=True
+                    ).first()
+        return gw_prov, gw_obj
+
+    def _gateway_response_for_order(order, gw_prov, selected_gw):
+        gw_instance = gateway_for(selected_gw if selected_gw else gw_prov)
+        gw_res = gw_instance.create_order_payment(order, request=request)
+        raw_pay_url = gw_res.get("url") or gw_res.get("paymentUrl") or ""
+        payment_url = _resolve_abs_app_url(request, raw_pay_url) if raw_pay_url else ""
+
+        if gw_prov == PaymentGatewayIntegration.Provider.MTN_PAY:
+            inv_num = gw_res.get("invoice_number") or (order.metadata or {}).get("mtn_invoice_number")
+            syp_amt = (order.metadata or {}).get("syp_amount") or round(float(order.total_amount) * syp_buy_rate)
+            fee_syp, total_syp, eq_str = _compute_mtn_fee_equation(syp_amt)
+            return JsonResponse({
+                "status": "success",
+                "payment_mode": "mtn_native",
+                "provider": "mtn_pay",
+                "order_id": str(order.id),
+                "order_number": str(order.number),
+                "mtn_invoice_number": int(inv_num) if inv_num else 0,
+                "syp_amount": float(syp_amt),
+                "mtn_fee_syp": fee_syp,
+                "mtn_total_syp": total_syp,
+                "mtn_equation": eq_str,
+                "saved_mtn_phones": _get_saved_mtn_phones_for_user(user),
+                "payment_url": payment_url,
+                "message": "تم تجهيز فاتورة كاش موبايل، أدخل رقم هاتف MTN لإرسال رمز التأكيد.",
+            })
+
+        if gw_prov == PaymentGatewayIntegration.Provider.SYRIATEL_CASH:
+            from apps.payments.views_syriatel import get_saved_syriatel_phones_for_user
+            tx_id = gw_res.get("transaction_id") or (order.metadata or {}).get("syriatel_transaction_id") or ""
+            syp_amt = (order.metadata or {}).get("syp_amount") or round(float(order.total_amount) * syp_buy_rate)
+            return JsonResponse({
+                "status": "success",
+                "payment_mode": "syriatel_native",
+                "provider": "syriatel_cash",
+                "order_id": str(order.id),
+                "order_number": str(order.number),
+                "transaction_id": str(tx_id),
+                "syp_amount": float(syp_amt),
+                "saved_syriatel_phones": get_saved_syriatel_phones_for_user(user),
+                "payment_url": payment_url,
+                "message": "تم تجهيز عملية سيريتل كاش، أدخل رقم سيريتل كاش لإرسال رمز التأكيد (OTP).",
+            })
+
+        if not payment_url:
+            raise PaymentGatewayError("لم يتم استلام رابط الدفع من بوابة الدفع.")
+
+        return JsonResponse({
+            "status": "success",
+            "payment_mode": "gateway",
+            "provider": gw_prov,
+            "order_id": str(order.id),
+            "order_number": str(order.number),
+            "payment_url": payment_url,
+            "message": "تم تجهيز رابط الدفع بنجاح",
+        })
+
+    # Multi-item Native Cart Checkout support (Wallet & Direct Electronic Gateways)
     cart_items_raw = payload.get("cart_items")
-    if isinstance(cart_items_raw, list) and len(cart_items_raw) > 0 and payment_method == "wallet":
+    if isinstance(cart_items_raw, list) and len(cart_items_raw) > 1:
         items_data = []
         total_needed = Decimal("0.00")
         for ci in cart_items_raw:
             if not isinstance(ci, dict):
                 continue
-            p_id = str(ci.get("product_id") or "").strip()
-            v_id = str(ci.get("variant_id") or "").strip()
-            qty_i = max(1, int(ci.get("quantity") or 1))
-            prod_i = Product.all_objects.filter(pk=p_id, is_active=True, is_publicly_visible=True).first() if p_id else None
-            if not prod_i:
+            p_uid = _safe_uuid(ci.get("product_id"))
+            if not p_uid:
                 continue
-            var_i = ProductVariant.all_objects.filter(id=v_id, product=prod_i).first() if (v_id and v_id != "default") else prod_i.variants.filter(is_active=True).first()
+            prod_i = Product.all_objects.filter(pk=p_uid, is_active=True, is_publicly_visible=True).prefetch_related("variants").first()
+            if not prod_i or prod_i.is_out_of_stock:
+                continue
+            v_uid = _safe_uuid(ci.get("variant_id"))
+            var_i = ProductVariant.all_objects.filter(id=v_uid, product=prod_i, is_active=True).first() if v_uid else prod_i.variants.filter(is_active=True).first()
             if not var_i:
-                continue
-            u_price = Decimal(str(var_i.price)) if (var_i.price and var_i.price > Decimal("0.00")) else var_i.get_price_for_user(user)
-            total_needed += u_price * Decimal(qty_i)
+                var_i = prod_i.variants.filter(is_active=True).first()
+            if not var_i:
+                p_price_i = getattr(prod_i, "base_price", None) or Decimal("0.00")
+                var_i = ProductVariant.objects.create(
+                    product=prod_i,
+                    name=prod_i.name,
+                    sku=f"AUTO-{str(prod_i.id)[:8]}-{_uuid.uuid4().hex[:6].upper()}",
+                    price=p_price_i,
+                    wholesale_price=p_price_i,
+                    cost=prod_i.cost_price or Decimal("0.00"),
+                    is_active=True,
+                    metadata={"qty_type": "fixed", "qty_min": 1, "qty_max": 1},
+                )
+            qty_i = max(1, int(ci.get("quantity") or 1))
+            u_price = var_i.get_price_for_user(user) if (user and user.is_authenticated) else var_i.price
+            if not u_price or u_price <= Decimal("0.00"):
+                u_price = Decimal(str(var_i.price or "0.00"))
+            total_needed += Decimal(str(u_price)) * Decimal(qty_i)
             item_meta = {"client_platform": "app", "from_android_app": True}
             if ci.get("custom_input"):
                 item_meta["note"] = str(ci.get("custom_input")).strip()
-                item_meta["player_id"] = str(ci.get("custom_input")).strip()
-            items_data.append({"variant_id": var_i.id, "quantity": qty_i, "metadata": item_meta})
+            items_data.append({
+                "variant_id": var_i.id,
+                "name": prod_i.name,
+                "quantity": qty_i,
+                "metadata": item_meta,
+            })
 
         if not items_data:
-            return JsonResponse({"status": "error", "message": "السلة فارغة أو المنتجات غير متوفرة حالياً"}, status=400)
+            return JsonResponse({"status": "error", "message": "السلة فارغة أو المنتجات المختارة غير متوفرة حالياً"}, status=400)
 
-        if coupon_code:
+        if payment_method in ("wallet", ""):
+            if coupon_obj:
+                try:
+                    from apps.orders.services import validate_coupon as _validate_coupon
+                    first_v = ProductVariant.all_objects.select_related("product").filter(id=items_data[0]["variant_id"]).first()
+                    if first_v:
+                        disc_c = _validate_coupon(coupon_obj, user, first_v, subtotal=total_needed)
+                        total_needed = max(Decimal("0.00"), total_needed - disc_c)
+                except Exception:
+                    pass
+            total_needed_with_ship = total_needed + shipping_fee_usd
+            wallet = get_or_create_wallet(user)
+            if wallet.available_balance < total_needed_with_ship:
+                missing_usd = float(total_needed_with_ship - wallet.available_balance)
+                missing_syp = round(missing_usd * syp_buy_rate)
+                return JsonResponse({
+                    "status": "error",
+                    "insufficient_balance": True,
+                    "message": f"رصيد محفظتك غير كافٍ لإتمام السلة. ينقصك ${missing_usd:,.2f} (حوالي {missing_syp:,.0f} ل.س). اشحن محفظتك أو اختر إحدى بوابات الدفع المباشرة.",
+                }, status=400)
             try:
-                from apps.orders.models import Coupon as _Coupon
-                from apps.orders.services import validate_coupon as _validate_coupon
-                store_filter_c = {"store": req_store} if req_store else {"store__isnull": True}
-                c_obj = _Coupon.all_objects.filter(code__iexact=coupon_code, is_active=True, **store_filter_c).first()
-                first_v = ProductVariant.all_objects.select_related("product").filter(id=items_data[0]["variant_id"]).first()
-                if c_obj and first_v:
-                    disc_c = _validate_coupon(c_obj, user, first_v, subtotal=total_needed)
-                    total_needed = max(Decimal("0.00"), total_needed - disc_c)
-            except Exception:
-                pass
-
-        wallet = get_or_create_wallet(user)
-        if wallet.available_balance < total_needed:
-            missing_usd = float(total_needed - wallet.available_balance)
-            missing_syp = round(missing_usd * syp_buy_rate)
-            return JsonResponse({
-                "status": "error",
-                "insufficient_balance": True,
-                "message": f"رصيد محفظتك غير كافٍ لإتمام السلة. ينقصك ${missing_usd:,.2f} (حوالي {missing_syp:,.0f} ل.س). اشحن محفظتك فوراً عبر شام كاش أو كاش موبايل.",
-            }, status=400)
-
-        try:
-            order = create_multi_item_order(
-                customer=user,
-                items_data=items_data,
-                coupon_code=coupon_code,
-                metadata={"client_platform": "app", "from_android_app": True},
-                shipping_name=shipping_name,
-                shipping_phone=shipping_phone,
-                shipping_address=shipping_address,
-            )
-            wallet.refresh_from_db()
-            bal_data = _wallet_balances_dict(wallet, syp_curr, syp_buy_rate)
-            from apps.site.templatetags.site_tags import clean_fulfillment_items
-            ff_clean = dict(clean_fulfillment_items(order.fulfillment_data))
-            resp = {
-                "status": "success",
-                "payment_mode": "wallet",
-                "order_id": str(order.id),
-                "order_number": str(order.number),
-                "order_status": order.status,
-                "status_display": order.get_status_display(),
-                "fulfillment": ff_clean,
-                "message": f"تم تأكيد طلب السلة بنجاح! رقم الطلب #{order.number}",
-            }
-            resp.update(bal_data)
-            return JsonResponse(resp)
-        except Exception as exc:
-            logger.exception("App multi-item cart order error: %s", exc)
-            return JsonResponse({"status": "error", "message": str(exc) or "تعذر إتمام طلب السلة"}, status=400)
+                base_meta = {"client_platform": "app", "from_android_app": True, **shipping_meta}
+                order = create_multi_item_wallet_order(
+                    customer=user,
+                    items_data=items_data,
+                    coupon=coupon_obj,
+                    metadata=base_meta,
+                    shipping_name=shipping_name,
+                    shipping_phone=shipping_phone,
+                    shipping_address=shipping_address,
+                    shipping_fee=shipping_fee_usd,
+                )
+                wallet.refresh_from_db()
+                bal_data = _wallet_balances_dict(wallet, syp_curr, syp_buy_rate)
+                from apps.site.templatetags.site_tags import clean_fulfillment_items
+                ff_clean = dict(clean_fulfillment_items(order.fulfillment_data))
+                resp = {
+                    "status": "success",
+                    "payment_mode": "wallet",
+                    "order_id": str(order.id),
+                    "order_number": str(order.number),
+                    "order_status": order.status,
+                    "status_display": order.get_status_display(),
+                    "shipping_fee_usd": float(shipping_fee_usd),
+                    "fulfillment": ff_clean,
+                    "message": f"تم تأكيد طلب السلة بنجاح! رقم الطلب #{order.number}",
+                }
+                resp.update(bal_data)
+                return JsonResponse(resp)
+            except Exception as exc:
+                logger.exception("App multi-item wallet cart order error: %s", exc)
+                return JsonResponse({"status": "error", "message": str(exc) or "تعذر إتمام طلب السلة"}, status=400)
+        else:
+            gw_provider, selected_gateway = _resolve_selected_gateway(payment_method)
+            if not selected_gateway:
+                return JsonResponse({"status": "error", "message": "بوابة الدفع المحددة غير مفعلة لهذا المتجر"}, status=400)
+            if selected_gateway.is_temporarily_unavailable:
+                return JsonResponse({"status": "error", "message": selected_gateway.unavailable_message}, status=400)
+            try:
+                cart_meta = {
+                    "client_platform": "app",
+                    "from_android_app": True,
+                    "gateway_currency": gateway_curr,
+                    "selected_currency": gateway_curr,
+                    **shipping_meta,
+                }
+                order = create_pending_gateway_cart_order(
+                    customer=user,
+                    cart_items=items_data,
+                    shipping_name=shipping_name,
+                    shipping_phone=shipping_phone,
+                    shipping_address=shipping_address,
+                    gateway_code=selected_gateway.provider,
+                    gateway_currency=gateway_curr,
+                    metadata=cart_meta,
+                    shipping_fee=shipping_fee_usd,
+                )
+                return _gateway_response_for_order(order, gw_provider, selected_gateway)
+            except Exception as exc:
+                logger.exception("App multi-item gateway cart order error: %s", exc)
+                return JsonResponse({"status": "error", "message": str(exc) or "تعذر إنشاء طلب السلة الإلكتروني"}, status=400)
 
     product_id = str(payload.get("product_id", "")).strip()
     variant_id = str(payload.get("variant_id", "")).strip()
@@ -10054,9 +10274,10 @@ def _api_app_create_order_impl(request):
         return JsonResponse({"status": "error", "message": "هذا المنتج غير متوفر في المخزون حالياً"}, status=400)
 
     variant = None
-    if variant_id and variant_id != "default":
+    v_uid_single = _safe_uuid(variant_id)
+    if v_uid_single:
         try:
-            variant = ProductVariant.all_objects.filter(id=variant_id, product=product).first()
+            variant = ProductVariant.all_objects.filter(id=v_uid_single, product=product).first()
         except Exception:
             variant = None
     if not variant:
@@ -10087,7 +10308,7 @@ def _api_app_create_order_impl(request):
         mark_variant_unavailable(variant, reason="Provider product is inactive", provider_product=prov_prod)
         return JsonResponse({"status": "error", "message": "هذا المنتج غير متوفر حالياً في المخزون"}, status=400)
 
-    metadata = {"client_platform": "app", "from_android_app": True}
+    metadata = {"client_platform": "app", "from_android_app": True, **shipping_meta}
     raw_inputs = payload.get("customer_inputs")
     if isinstance(raw_inputs, dict):
         for k, v in raw_inputs.items():
@@ -10103,7 +10324,6 @@ def _api_app_create_order_impl(request):
             f_key = schema_fields[0].get("name") or schema_fields[0].get("id") or schema_fields[0].get("label")
             if f_key:
                 metadata.setdefault(str(f_key), custom_input)
-        metadata.setdefault("player_id", custom_input)
         metadata.setdefault("note", custom_input)
 
     # Validate required form_schema fields if present
@@ -10116,28 +10336,11 @@ def _api_app_create_order_impl(request):
                     return JsonResponse({"status": "error", "message": f"يرجى إدخال الحقل المطلوب: {f_lbl}"}, status=400)
 
     base_unit_price = Decimal(str(variant.price)) if (variant.price and variant.price > Decimal("0.00")) else variant.get_price_for_user(user)
-    total_price = base_unit_price * Decimal(quantity)
+    total_price = (base_unit_price * Decimal(quantity)) + shipping_fee_usd
 
     is_direct_gateway = payment_method not in ("wallet", "")
     if is_direct_gateway:
-        gw_provider = None
-        if payment_method in ("shamcash", "sham_cash", "direct_sham_cash"):
-            gw_provider = PaymentGatewayIntegration.Provider.SHAM_CASH
-        elif payment_method in ("paymera", "direct_paymera"):
-            gw_provider = PaymentGatewayIntegration.Provider.PAYMERA
-        elif payment_method in ("mtn_pay", "mtn", "direct_mtn_pay", "cash_mobile"):
-            gw_provider = PaymentGatewayIntegration.Provider.MTN_PAY
-        elif payment_method in ("syriatel_cash", "syriatel", "direct_syriatel_cash"):
-            gw_provider = PaymentGatewayIntegration.Provider.SYRIATEL_CASH
-
-        selected_gateway = None
-        gw_filter = {"store": req_store} if req_store else {"store__isnull": True}
-        if gw_provider:
-            with bypass_tenant_filter():
-                selected_gateway = PaymentGatewayIntegration.all_objects.filter(
-                    provider=gw_provider, is_active=True, **gw_filter
-                ).first()
-
+        gw_provider, selected_gateway = _resolve_selected_gateway(payment_method)
         if not selected_gateway:
             return JsonResponse({"status": "error", "message": "بوابة الدفع المحددة غير مفعلة لهذا المتجر"}, status=400)
         if selected_gateway.is_temporarily_unavailable:
@@ -10154,7 +10357,7 @@ def _api_app_create_order_impl(request):
                 customer=user,
                 variant_id=variant.id,
                 quantity=quantity,
-                coupon_code=coupon_code,
+                coupon=coupon_obj,
                 fulfillment_data=order_metadata,
                 metadata=order_metadata,
                 shipping_name=shipping_name,
@@ -10162,61 +10365,9 @@ def _api_app_create_order_impl(request):
                 shipping_address=shipping_address,
                 gateway_code=selected_gateway.provider if selected_gateway else gw_provider,
                 exact_unit_price=base_unit_price,
+                shipping_fee=shipping_fee_usd,
             )
-            gw_instance = gateway_for(selected_gateway if selected_gateway else gw_provider)
-            gw_res = gw_instance.create_order_payment(order, request=request)
-            raw_pay_url = gw_res.get("url") or gw_res.get("paymentUrl") or ""
-            payment_url = _resolve_abs_app_url(request, raw_pay_url) if raw_pay_url else ""
-
-            if gw_provider == PaymentGatewayIntegration.Provider.MTN_PAY:
-                inv_num = gw_res.get("invoice_number") or (order.metadata or {}).get("mtn_invoice_number")
-                syp_amt = (order.metadata or {}).get("syp_amount") or round(float(order.total_amount) * syp_buy_rate)
-                fee_syp, total_syp, eq_str = _compute_mtn_fee_equation(syp_amt)
-                return JsonResponse({
-                    "status": "success",
-                    "payment_mode": "mtn_native",
-                    "provider": "mtn_pay",
-                    "order_id": str(order.id),
-                    "order_number": str(order.number),
-                    "mtn_invoice_number": int(inv_num) if inv_num else 0,
-                    "syp_amount": float(syp_amt),
-                    "mtn_fee_syp": fee_syp,
-                    "mtn_total_syp": total_syp,
-                    "mtn_equation": eq_str,
-                    "saved_mtn_phones": _get_saved_mtn_phones_for_user(user),
-                    "payment_url": payment_url,
-                    "message": "تم تجهيز فاتورة كاش موبايل، أدخل رقم هاتف MTN لإرسال رمز التأكيد.",
-                })
-
-            if gw_provider == PaymentGatewayIntegration.Provider.SYRIATEL_CASH:
-                from apps.payments.views_syriatel import get_saved_syriatel_phones_for_user
-                tx_id = gw_res.get("transaction_id") or (order.metadata or {}).get("syriatel_transaction_id") or ""
-                syp_amt = (order.metadata or {}).get("syp_amount") or round(float(order.total_amount) * syp_buy_rate)
-                return JsonResponse({
-                    "status": "success",
-                    "payment_mode": "syriatel_native",
-                    "provider": "syriatel_cash",
-                    "order_id": str(order.id),
-                    "order_number": str(order.number),
-                    "transaction_id": str(tx_id),
-                    "syp_amount": float(syp_amt),
-                    "saved_syriatel_phones": get_saved_syriatel_phones_for_user(user),
-                    "payment_url": payment_url,
-                    "message": "تم تجهيز عملية سيريتل كاش، أدخل رقم سيريتل كاش لإرسال رمز التأكيد (OTP).",
-                })
-
-            if not payment_url:
-                raise PaymentGatewayError("لم يتم استلام رابط الدفع من بوابة الدفع.")
-
-            return JsonResponse({
-                "status": "success",
-                "payment_mode": "gateway",
-                "provider": gw_provider,
-                "order_id": str(order.id),
-                "order_number": str(order.number),
-                "payment_url": payment_url,
-                "message": "تم تجهيز رابط الدفع بنجاح",
-            })
+            return _gateway_response_for_order(order, gw_provider, selected_gateway)
         except Exception as exc:
             logger.exception("App gateway order error: %s", exc)
             return JsonResponse({"status": "error", "message": str(exc) or "تعذر إنشاء طلب الدفع الإلكتروني"}, status=400)
@@ -10243,12 +10394,13 @@ def _api_app_create_order_impl(request):
             customer=user,
             variant_id=variant.id,
             quantity=quantity,
-            coupon_code=coupon_code,
+            coupon=coupon_obj,
             fulfillment_data=metadata,
             metadata=metadata,
             shipping_name=shipping_name,
             shipping_phone=shipping_phone,
             shipping_address=shipping_address,
+            shipping_fee=shipping_fee_usd,
         )
         wallet.refresh_from_db()
         bal_data = _wallet_balances_dict(wallet, syp_curr, syp_buy_rate)
@@ -10261,6 +10413,7 @@ def _api_app_create_order_impl(request):
             "order_number": str(order.number),
             "order_status": order.status,
             "status_display": order.get_status_display(),
+            "shipping_fee_usd": float(shipping_fee_usd),
             "fulfillment": ff_clean,
             "message": f"تم تأكيد طلبك بنجاح! رقم الطلب #{order.number}",
         }
@@ -10478,15 +10631,60 @@ def api_app_native_login(request):
     except Exception:
         payload = request.POST
 
-    identifier = str(payload.get("identifier") or payload.get("email") or payload.get("username") or "").strip()
+    identifier = str(
+        payload.get("identifier") or payload.get("email") or payload.get("username") or payload.get("phone") or ""
+    ).strip()
     password = str(payload.get("password") or "")
     if not identifier or not password:
-        return JsonResponse({"status": "error", "message": "يرجى إدخال البريد الإلكتروني أو اسم المستخدم وكلمة المرور."}, status=400)
+        return JsonResponse({"status": "error", "message": "يرجى إدخال البريد الإلكتروني أو اسم المستخدم أو الهاتف مع كلمة المرور."}, status=400)
+
+    # Normalize Arabic-Indic digits if user typed phone with localized digits
+    arabic_digits_map = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+    norm_id = identifier.translate(arabic_digits_map).strip()
 
     active_store = getattr(request, "store", None)
-    user = authenticate(request, username=identifier, password=password)
+    user = authenticate(request, username=norm_id, password=password)
     if not user:
-        return JsonResponse({"status": "error", "message": "بيانات تسجيل الدخول غير صحيحة، تحقق من البريد وكلمة المرور."}, status=401)
+        # Robust fallback lookup by email, username, or normalized Syrian phone
+        from django.contrib.auth import get_user_model
+        from django.db.models import Q
+        from apps.common.tenant_utils import bypass_tenant_filter
+        UModel = get_user_model()
+        compact_phone = norm_id.replace(" ", "").replace("-", "")
+        phone_variants = {compact_phone}
+        if compact_phone.startswith("09") and len(compact_phone) == 10:
+            phone_variants.add("+963" + compact_phone[1:])
+            phone_variants.add("963" + compact_phone[1:])
+        elif compact_phone.startswith("+963"):
+            phone_variants.add("0" + compact_phone[4:])
+        elif compact_phone.startswith("963") and len(compact_phone) >= 12:
+            phone_variants.add("0" + compact_phone[3:])
+            phone_variants.add("+" + compact_phone)
+
+        with bypass_tenant_filter():
+            store_q = Q(store=active_store) if active_store else Q(store__isnull=True)
+            candidates = list(
+                UModel.objects.filter(store_q).filter(
+                    Q(email__iexact=norm_id)
+                    | Q(username__iexact=norm_id)
+                    | Q(phone__in=list(phone_variants))
+                )[:5]
+            )
+            if not candidates and not active_store:
+                candidates = list(
+                    UModel.objects.filter(
+                        Q(email__iexact=norm_id)
+                        | Q(username__iexact=norm_id)
+                        | Q(phone__in=list(phone_variants))
+                    )[:5]
+                )
+        for cand in candidates:
+            if cand.check_password(password):
+                user = cand
+                break
+
+    if not user:
+        return JsonResponse({"status": "error", "message": "بيانات تسجيل الدخول غير صحيحة، تحقق من البريد/الهاتف وكلمة المرور."}, status=401)
     if not user.is_active:
         return JsonResponse({"status": "error", "message": "هذا الحساب غير مفعل حالياً."}, status=403)
 
@@ -16197,6 +16395,84 @@ def control_quick_amounts(request):
         "quick_amounts": quick_amounts,
         "currencies": currencies,
         "title": "إدارة فئات التعبئة السريعة"
+    })
+
+
+def api_app_shipping_rates(request):
+    """Returns active Syrian governorates, neighborhoods, and server-configured shipping fees."""
+    from apps.accounts.models import KYCSettings
+    req_store = getattr(request, "store", None)
+    _, syp_buy_rate, _ = _get_app_syp_currency_and_rates(req_store)
+    rates = KYCSettings.get_settings().get_shipping_rates(syp_rate=syp_buy_rate)
+    return JsonResponse({
+        "status": "success",
+        "syp_rate": syp_buy_rate,
+        "governorates": rates,
+    })
+
+
+def control_shipping_settings(request):
+    """Admin Control view to configure delivery shipping fees per Syrian governorate."""
+    from decimal import Decimal
+    from apps.accounts.models import KYCSettings
+    from apps.orders.syria_shipping import SYRIAN_GOVERNORATES
+
+    if not request.user.is_authenticated or not _is_app_admin(request.user, getattr(request, "store", None)):
+        messages.error(request, "غير مصرح لك بالوصول لإعدادات التوصيل.")
+        return redirect("control_dashboard")
+
+    settings_obj = KYCSettings.get_settings()
+    req_store = getattr(request, "store", None)
+    _, syp_buy_rate, _ = _get_app_syp_currency_and_rates(req_store)
+
+    if request.method == "POST":
+        action = request.POST.get("action", "save_all").strip()
+        if action == "reset":
+            settings_obj.governorate_shipping_fees = {}
+            settings_obj.save(update_fields=["governorate_shipping_fees", "updated_at"])
+            try:
+                from django.core.cache import cache
+                cache.delete("api_app_home_feed_v7_main")
+            except Exception:
+                pass
+            messages.success(request, "تمت استعادة رسوم التوصيل الافتراضية لجميع المحافظات السورية بنجاح (حلب مجاني بنفس اليوم).")
+            return redirect("control_shipping_settings")
+
+        new_overrides = {}
+        for g in SYRIAN_GOVERNORATES:
+            code = g["code"]
+            fee_raw = str(request.POST.get(f"fee_{code}", g["default_fee_usd"])).strip()
+            try:
+                fee_dec = max(Decimal("0.00"), Decimal(fee_raw or "0")).quantize(Decimal("0.01"))
+                fee_val = float(fee_dec)
+            except Exception:
+                fee_val = float(g["default_fee_usd"])
+            is_free = request.POST.get(f"free_{code}") in ("on", "1", "true") or fee_val == 0.0
+            enabled = request.POST.get(f"enabled_{code}") in ("on", "1", "true")
+            eta = str(request.POST.get(f"eta_{code}", g["default_eta"])).strip() or g["default_eta"]
+            new_overrides[code] = {
+                "fee_usd": 0.0 if is_free else fee_val,
+                "is_free": is_free,
+                "enabled": enabled,
+                "eta": eta,
+            }
+        settings_obj.governorate_shipping_fees = new_overrides
+        settings_obj.save(update_fields=["governorate_shipping_fees", "updated_at"])
+        try:
+            from django.core.cache import cache
+            store_key = str(req_store.id) if req_store else "main"
+            cache.delete(f"api_app_home_feed_v7_{store_key}")
+            cache.delete("api_app_home_feed_v7_main")
+        except Exception:
+            pass
+        messages.success(request, "تم حفظ رسوم الشحن ومدد التوصيل للمحافظات السورية بنجاح وتمت مزامنتها مع التطبيق.")
+        return redirect("control_shipping_settings")
+
+    governorates = settings_obj.get_shipping_rates(syp_rate=syp_buy_rate)
+    return render(request, "site/control_shipping_settings.html", {
+        "governorates": governorates,
+        "syp_rate": syp_buy_rate,
+        "title": "إعدادات التوصيل والمحافظات السورية",
     })
 
 

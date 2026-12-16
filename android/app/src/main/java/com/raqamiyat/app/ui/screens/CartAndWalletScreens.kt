@@ -44,6 +44,18 @@ fun CartScreen(
     var couponInput by remember { mutableStateOf(uiState.couponState.code) }
     var selectedPayment by remember { mutableStateOf("wallet") }
     var gatewayCurrency by remember { mutableStateOf(uiState.preferredCurrency) }
+    var deliveryInput by remember {
+        mutableStateOf(DeliveryAddressInput(governorateCode = "aleppo", governorateName = "حلب", area = "الفرقان"))
+    }
+    val govList = remember(uiState.shippingGovernorates, uiState.sypRate) {
+        uiState.shippingGovernorates.filter { it.enabled }.ifEmpty { builtinSyrianGovernorates(uiState.sypRate) }
+    }
+    val selectedGovObj = remember(govList, deliveryInput.governorateCode) {
+        govList.firstOrNull { it.code.equals(deliveryInput.governorateCode, ignoreCase = true) } ?: govList.firstOrNull()
+    }
+    val shippingFeeUsd = if (selectedGovObj != null && !selectedGovObj.isFree) selectedGovObj.feeUsd else 0.0
+    val finalCartTotalUsd = uiState.cartNetTotalUsd + shippingFeeUsd
+    var gatewayCurrency by remember { mutableStateOf(uiState.preferredCurrency) }
 
     val apiGateways = remember(uiState.walletState.gateways, uiState.homeFeed?.gateways) {
         val list = uiState.walletState.gateways.ifEmpty { uiState.homeFeed?.gateways.orEmpty() }
@@ -342,29 +354,32 @@ fun CartScreen(
                         }
                     }
 
-                    if (uiState.cartItems.size == 1) {
-                        apiGateways.forEach { gw ->
-                            GatewaySelectorCard(
-                                gateway = gw,
-                                isSelected = selectedPayment == gw.provider,
-                                onClick = {
-                                    if (!gw.isBlocked) {
-                                        selectedPayment = gw.provider
-                                        if (!gw.supportsUsd && gw.supportsSyp) gatewayCurrency = "SYP"
-                                        else if (gw.supportsUsd && !gw.supportsSyp) gatewayCurrency = "USD"
-                                    } else viewModel.showToast(if (gw.isMaintenanceMode) "البوابة قيد الصيانة حالياً" else "البوابة ستتوفر قريباً")
-                                }
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = "للسلة متعددة المنتجات يتم الدفع الموحد مباشرة من محفظة رقميات (يمكنك شحن المحفظة بأي بوابة في ثوانٍ).",
-                            color = RaqTextMuted,
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp
+                    apiGateways.forEach { gw ->
+                        GatewaySelectorCard(
+                            gateway = gw,
+                            isSelected = selectedPayment == gw.provider,
+                            onClick = {
+                                if (!gw.isBlocked) {
+                                    selectedPayment = gw.provider
+                                    if (!gw.supportsUsd && gw.supportsSyp) gatewayCurrency = "SYP"
+                                    else if (gw.supportsUsd && !gw.supportsSyp) gatewayCurrency = "USD"
+                                } else viewModel.showToast(if (gw.isMaintenanceMode) "البوابة قيد الصيانة حالياً" else "البوابة ستتوفر قريباً")
+                            }
                         )
                     }
                 }
+            }
+
+            // Syrian Delivery Location + Google Maps GPS Picker
+            item {
+                SyrianDeliveryLocationCard(
+                    governorates = uiState.shippingGovernorates,
+                    value = deliveryInput,
+                    onChange = { deliveryInput = it },
+                    preferredCurrency = uiState.preferredCurrency,
+                    sypRate = uiState.sypRate,
+                    onNotify = { viewModel.showToast(it) }
+                )
             }
 
             // Clean Order Summary
@@ -382,6 +397,11 @@ fun CartScreen(
                             label = "المجموع الفرعي",
                             value = CurrencyFormatter.formatPrimary(uiState.cartSubtotalUsd, uiState.preferredCurrency, uiState.sypRate)
                         )
+                        SummaryLine(
+                            label = "التوصيل (${deliveryInput.governorateName})",
+                            value = if (shippingFeeUsd <= 0.0) "مجاني ⚡" else CurrencyFormatter.formatPrimary(shippingFeeUsd, uiState.preferredCurrency, uiState.sypRate),
+                            valueColor = if (shippingFeeUsd <= 0.0) RaqEmerald else RaqTextPrimary
+                        )
                         if (uiState.couponState.isValid && uiState.couponState.discountUsd > 0) {
                             SummaryLine(
                                 label = "الخصم (${uiState.couponState.code})",
@@ -392,12 +412,12 @@ fun CartScreen(
                         HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.6f))
                         SummaryLine(
                             label = "الإجمالي النهائي",
-                            value = CurrencyFormatter.formatPrimary(uiState.cartNetTotalUsd, uiState.preferredCurrency, uiState.sypRate),
+                            value = CurrencyFormatter.formatPrimary(finalCartTotalUsd, uiState.preferredCurrency, uiState.sypRate),
                             valueColor = RaqTextPrimary,
                             bold = true
                         )
                         Text(
-                            text = CurrencyFormatter.formatSecondary(uiState.cartNetTotalUsd, uiState.preferredCurrency, uiState.sypRate),
+                            text = CurrencyFormatter.formatSecondary(finalCartTotalUsd, uiState.preferredCurrency, uiState.sypRate),
                             color = RaqTextMuted,
                             fontSize = 12.sp
                         )
@@ -411,7 +431,7 @@ fun CartScreen(
             Column {
                 HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.55f), thickness = 0.6.dp)
                 Button(
-                    onClick = { viewModel.executeCartCheckout(selectedPayment, gatewayCurrency) },
+                    onClick = { viewModel.executeCartCheckout(selectedPayment, gatewayCurrency, delivery = deliveryInput) },
                     enabled = !uiState.isCheckoutBusy,
                     shape = RoundedCornerShape(RaqRadius.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
@@ -419,14 +439,16 @@ fun CartScreen(
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .padding(horizontal = 20.dp, vertical = 14.dp)
-                        .height(54.dp)
+                        .defaultMinSize(minHeight = 54.dp)
                 ) {
                     Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (uiState.isCheckoutBusy) "جاري تأكيد الطلب..." else "إتمام الشراء • ${CurrencyFormatter.formatPrimary(uiState.cartNetTotalUsd, uiState.preferredCurrency, uiState.sypRate)}",
+                        text = if (uiState.isCheckoutBusy) "جاري تأكيد الطلب..." else "إتمام الشراء • ${CurrencyFormatter.formatPrimary(finalCartTotalUsd, uiState.preferredCurrency, uiState.sypRate)}",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
+                        fontSize = 15.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -746,10 +768,18 @@ fun WalletAndGatewaysScreen(
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("الشحن عبر ${gw.name}", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text(
+                                    text = "الشحن عبر ${gw.name}",
+                                    color = RaqTextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
                                 StatusChipBadge(
                                     text = if (gw.depositFeePercent > 0.0) "عمولة ${gw.depositFeePercent}%" else "بدون عمولة",
                                     accent = if (gw.depositFeePercent > 0.0) RaqCyan else RaqEmerald
@@ -931,12 +961,14 @@ fun WalletAndGatewaysScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(54.dp)
+                                    .defaultMinSize(minHeight = 54.dp)
                             ) {
                                 Text(
                                     text = if (uiState.isWalletBusy) "جاري الاتصال بالبوابة..." else "متابعة الشحن عبر ${gw.name}",
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp
+                                    fontSize = 14.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }

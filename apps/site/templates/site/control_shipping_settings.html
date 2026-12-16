@@ -1,0 +1,137 @@
+{% extends "site/control_base.html" %}
+{% load static site_tags %}
+
+{% block title %}إعدادات التوصيل والمحافظات السورية | Raqamiyat Admin{% endblock %}
+
+{% block control_content %}
+<div class="page-head flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <div>
+        <span class="eyebrow">Syria Logistics & Delivery</span>
+        <h1 class="text-xl font-bold">إدارة رسوم التوصيل والمحافظات السورية</h1>
+        <p class="text-muted text-xs mt-1">حدد أجور الشحن (بالدولار وتُحسب تلقائياً بالليرة السورية بسعر {{ syp_rate|floatformat:"0" }} ل.س)، أو فعّل التوصيل المجاني لأي محافظة مثل حلب (توصيل مجاني بنفس اليوم).</p>
+    </div>
+    <div class="flex items-center gap-2">
+        <form method="post" onsubmit="return confirm('هل تريد استعادة الأسعار الافتراضية لجميع المحافظات السورية؟');" style="margin:0;">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reset">
+            <button type="submit" class="btn btn-outline btn-sm text-xs">
+                <i class="fas fa-undo ml-1"></i> استعادة الافتراضي
+            </button>
+        </form>
+        <a href="{% url 'control_orders_list' %}" class="btn btn-outline btn-sm text-xs">
+            <i class="fas fa-box-open ml-1"></i> الطلبات
+        </a>
+    </div>
+</div>
+
+<form method="post" class="mt-6">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_all">
+
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {% for gov in governorates %}
+        <div class="management-card p-5 flex flex-col justify-between gap-4 border {% if gov.is_aleppo %}border-emerald-500/40 bg-emerald-950/15{% else %}border-white/5{% endif %}">
+            <div class="flex items-start justify-between gap-3 pb-3 border-b border-white/5">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl {% if gov.is_aleppo %}bg-emerald-500/15 text-emerald-400 border border-emerald-500/30{% else %}bg-cyan/10 text-cyan border border-cyan/20{% endif %} flex items-center justify-center shrink-0">
+                        <i class="fas {% if gov.is_aleppo %}fa-bolt{% else %}fa-map-location-dot{% endif %}"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h3 class="font-bold text-sm text-white">{{ gov.name }}</h3>
+                            {% if gov.is_aleppo %}
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">المركز الرئيسي • بنفس اليوم</span>
+                            {% endif %}
+                        </div>
+                        <span class="text-[11px] text-slate-400">{{ gov.areas|length }} منطقة مسجلة + إدخال يدوي</span>
+                    </div>
+                </div>
+
+                <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="checkbox" name="enabled_{{ gov.code }}" {% if gov.enabled %}checked{% endif %} class="checkbox checkbox-xs checkbox-info">
+                    <span class="text-[11px] text-slate-300 font-semibold">مفعّلة</span>
+                </label>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1">رسوم الشحن ($ USD)</label>
+                    <input
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        name="fee_{{ gov.code }}"
+                        id="fee_{{ gov.code }}"
+                        value="{{ gov.fee_usd|floatformat:'-2' }}"
+                        oninput="updateSypPreview('{{ gov.code }}', this.value)"
+                        class="input input-sm w-full bg-slate-900 border-slate-700 text-xs font-mono text-cyan px-3"
+                    >
+                    <div id="syp_prev_{{ gov.code }}" class="text-[10px] text-slate-400 mt-1 font-mono">
+                        {% if gov.is_free %}توصيل مجاني ($0){% else %}≈ {{ gov.fee_syp|floatformat:'0' }} ل.س{% endif %}
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1">مدة التوصيل المتوقعة</label>
+                    <input
+                        type="text"
+                        name="eta_{{ gov.code }}"
+                        value="{{ gov.eta }}"
+                        placeholder="مثال: 24-48 ساعة"
+                        class="input input-sm w-full bg-slate-900 border-slate-700 text-xs text-slate-100 px-3"
+                    >
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-white/5">
+                <label class="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                        type="checkbox"
+                        name="free_{{ gov.code }}"
+                        {% if gov.is_free %}checked{% endif %}
+                        onchange="toggleFreeFee('{{ gov.code }}', this.checked)"
+                        class="checkbox checkbox-xs checkbox-success"
+                    >
+                    <span class="text-xs font-semibold {% if gov.is_free %}text-emerald-400{% else %}text-slate-300{% endif %}">
+                        توصيل مجاني (0$)
+                    </span>
+                </label>
+
+                <span class="text-[10px] text-slate-500 font-mono uppercase">{{ gov.code }}</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="sticky bottom-4 z-20 mt-6 p-4 rounded-2xl bg-slate-950/95 backdrop-blur border border-cyan/30 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="text-xs text-slate-300 flex items-center gap-2">
+            <i class="fas fa-sync-alt text-cyan"></i>
+            <span>يتم تطبيق جميع الرسوم والمناطق فوراً في تطبيق الأندرويد وعند حساب إجمالي السلة والشراء المباشر.</span>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm px-6 font-bold text-xs w-full sm:w-auto">
+            <i class="fas fa-save ml-1.5"></i> حفظ جميع إعدادات التوصيل
+        </button>
+    </div>
+</form>
+
+<script>
+const SYP_RATE = parseFloat("{{ syp_rate|default:'15000' }}") || 15000;
+function updateSypPreview(code, val) {
+    const el = document.getElementById("syp_prev_" + code);
+    if (!el) return;
+    const v = parseFloat(val || "0");
+    if (!v || v <= 0) {
+        el.textContent = "توصيل مجاني ($0)";
+    } else {
+        el.textContent = "≈ " + Math.round(v * SYP_RATE).toLocaleString("en-US") + " ل.س";
+    }
+}
+function toggleFreeFee(code, checked) {
+    const inp = document.getElementById("fee_" + code);
+    if (inp && checked) {
+        inp.value = "0";
+        updateSypPreview(code, "0");
+    }
+}
+</script>
+{% endblock %}

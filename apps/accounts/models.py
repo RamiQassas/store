@@ -472,6 +472,13 @@ class KYCSettings(TimeStampedModel):
         help_text='{"USD": [1, 5, 10, ...], "SYP": [100, 500, ...]}'
     )
 
+    governorate_shipping_fees = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name="رسوم التوصيل حسب المحافظة",
+        help_text='{"aleppo": {"fee_usd": 0, "is_free": true, "eta": "..."}}'
+    )
+
     DEFAULT_QUICK_AMOUNTS = {
         "USD": [1, 5, 10, 20, 25, 30, 50, 100, 200, 500, 1000],
         "SYP": [100, 500, 1000, 2000, 5000, 10000],
@@ -498,6 +505,10 @@ class KYCSettings(TimeStampedModel):
             if isinstance(v, list):
                 res[k] = v
         return res
+
+    def get_shipping_rates(self, syp_rate=15000.0):
+        from apps.orders.syria_shipping import build_shipping_rates_list
+        return build_shipping_rates_list(self.governorate_shipping_fees, syp_rate=syp_rate)
 
     class Meta:
         verbose_name = "إعدادات التوثيق والحدود"

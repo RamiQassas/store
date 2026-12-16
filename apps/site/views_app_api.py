@@ -145,19 +145,30 @@ def api_app_home_feed(request):
         _resolve_abs_app_url,
     )
 
+    from apps.accounts.models import KYCSettings
     store = getattr(request, "store", None)
     store_key = str(store.id) if store else "main"
     user = _get_app_user(request)
-    # Always build gateways live (never stale-cached) so gateway additions, disabling, logo or name edits sync instantly
+    # Always build gateways, shipping rates & quick amounts live (never stale-cached)
+    _, syp_buy_rate, syp_sell_rate = _get_app_syp_currency_and_rates(store)
     live_gateways = _build_app_gateways_payload(request, user=user if (user and user.is_authenticated) else None)
+    kyc_cfg = KYCSettings.get_settings()
+    live_shipping_govs = kyc_cfg.get_shipping_rates(syp_rate=syp_buy_rate)
+    live_quick_amounts = kyc_cfg.get_quick_amounts()
+    quick_usd = [str(v) for v in (live_quick_amounts.get("USD") or [5, 10, 20, 50, 100])]
+    quick_syp = [str(v) for v in (live_quick_amounts.get("SYP") or [10000, 25000, 50000, 100000])]
     active_gw_names = [g["name"] for g in live_gateways if g.get("type") in ("gateway", "api_gateway") and not g.get("is_unavailable")]
     dynamic_gw_banner_title = " • ".join(active_gw_names[:4]) if active_gw_names else "محفظة رقميات الفورية"
 
-    cache_key = f"api_app_home_feed_v6_{store_key}"
+    cache_key = f"api_app_home_feed_v7_{store_key}"
     cached = cache.get(cache_key)
     if cached and request.GET.get("nocache") != "1":
         fresh_payload = dict(cached)
         fresh_payload["gateways"] = live_gateways
+        fresh_payload["shipping_governorates"] = live_shipping_govs
+        fresh_payload["quick_amounts"] = live_quick_amounts
+        fresh_payload["quick_amounts_usd"] = quick_usd
+        fresh_payload["quick_amounts_syp"] = quick_syp
         fresh_banners = []
         for b in cached.get("banners", []):
             if isinstance(b, dict) and b.get("id") == "promo_gateways":
@@ -169,7 +180,6 @@ def api_app_home_feed(request):
         fresh_payload["banners"] = fresh_banners
         return JsonResponse(fresh_payload)
 
-    _, syp_buy_rate, syp_sell_rate = _get_app_syp_currency_and_rates(store)
     store_filter = {"store": store} if store else {"store__isnull": True}
 
     base_prods = list(
@@ -325,6 +335,10 @@ def api_app_home_feed(request):
         "latest_products": latest_list,
         "all_products": serialized_all,
         "gateways": gateways,
+        "shipping_governorates": live_shipping_govs,
+        "quick_amounts": live_quick_amounts,
+        "quick_amounts_usd": quick_usd,
+        "quick_amounts_syp": quick_syp,
     }
     cache.set(cache_key, payload, 120)
     return JsonResponse(payload)
@@ -1048,6 +1062,12 @@ def api_app_order_detail(request, pk):
         except Exception:
             pass
 
+    ship_fee_usd = float(meta.get("shipping_fee_usd") or 0.0)
+    ship_fee_syp = round(ship_fee_usd * syp_buy_rate, 0)
+    ship_map_url = str(meta.get("shipping_map_url") or "").strip()
+    if not ship_map_url and meta.get("shipping_lat") and meta.get("shipping_lng"):
+        ship_map_url = f"https://www.google.com/maps?q={meta.get('shipping_lat')},{meta.get('shipping_lng')}"
+
     return JsonResponse({
         "status": "success",
         "order": {
@@ -1061,6 +1081,22 @@ def api_app_order_detail(request, pk):
             "discount_usd": round(discount_usd, 2),
             "total_usd": round(total_usd, 2),
             "total_syp": round(total_syp, 0),
+            "shipping_info": {
+                "name": order.shipping_name or "",
+                "phone": order.shipping_phone or "",
+                "address": order.shipping_address or "",
+                "governorate": str(meta.get("shipping_governorate") or ""),
+                "area": str(meta.get("shipping_area") or ""),
+                "street": str(meta.get("shipping_street") or ""),
+                "building": str(meta.get("shipping_building") or ""),
+                "floor": str(meta.get("shipping_floor") or ""),
+                "notes": str(meta.get("shipping_notes") or ""),
+                "eta": str(meta.get("shipping_eta") or ""),
+                "fee_usd": round(ship_fee_usd, 2),
+                "fee_syp": ship_fee_syp,
+                "is_free": bool(meta.get("shipping_is_free", ship_fee_usd == 0.0)),
+                "google_maps_url": ship_map_url,
+            },
             "created_at": timezone.localtime(order.created_at).strftime("%Y-%m-%d %H:%M") if order.created_at else "",
             "items": items_out,
             "fulfillment": ff_dict,

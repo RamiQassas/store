@@ -1,6 +1,8 @@
 package com.raqamiyat.app.ui.screens
 
 import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -30,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -397,6 +400,56 @@ fun OrderDetailScreen(
                                         }
                                         Icon(Icons.Filled.ContentCopy, contentDescription = "نسخ", tint = RaqEmerald)
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Shipping & Courier GPS Location Info
+            detail.shippingInfo?.takeIf {
+                it.address.isNotBlank() || it.governorate.isNotBlank() || it.googleMapsUrl.isNotBlank()
+            }?.let { ship ->
+                item {
+                    val shipContext = LocalContext.current
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = RaqCardSurface,
+                        border = BorderStroke(1.dp, RaqBorderSubtle)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("عنوان التوصيل وموقع المندوب", color = RaqGold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                StatusChipBadge(
+                                    text = if (ship.isFree || ship.feeUsd <= 0.0) "توصيل مجاني" else CurrencyFormatter.formatPrimary(ship.feeUsd, uiState.preferredCurrency, uiState.sypRate),
+                                    accent = if (ship.isFree || ship.feeUsd <= 0.0) RaqEmerald else RaqCyan
+                                )
+                            }
+                            if (ship.governorate.isNotBlank()) {
+                                Text("المحافظة: ${ship.governorate}${if (ship.area.isNotBlank()) " — ${ship.area}" else ""}", color = RaqTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            if (ship.address.isNotBlank()) {
+                                Text(ship.address, color = RaqTextSecondary, fontSize = 12.sp)
+                            }
+                            if (ship.googleMapsUrl.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        runCatching {
+                                            shipContext.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(ship.googleMapsUrl)))
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, RaqEmerald.copy(alpha = 0.55f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Filled.LocationOn, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("فتح موقع التوصيل على خرائط Google", color = RaqEmerald, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
                                 }
                             }
                         }
@@ -1623,6 +1676,7 @@ fun AuthFullScreen(
                                         .clip(RoundedCornerShape(RaqRadius.pill))
                                         .bounceClick {
                                             focusManager.clearFocus()
+                                            viewModel.clearAuthError()
                                             mode = "login"
                                         },
                                     shape = RoundedCornerShape(RaqRadius.pill),
@@ -1643,6 +1697,7 @@ fun AuthFullScreen(
                                         .clip(RoundedCornerShape(RaqRadius.pill))
                                         .bounceClick {
                                             focusManager.clearFocus()
+                                            viewModel.clearAuthError()
                                             mode = "register"
                                         },
                                     shape = RoundedCornerShape(RaqRadius.pill),
@@ -1667,12 +1722,37 @@ fun AuthFullScreen(
                             shadowElevation = 2.dp
                         ) {
                             Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                AnimatedVisibility(visible = uiState.authErrorMessage.isNotBlank()) {
+                                    Surface(
+                                        shape = RoundedCornerShape(RaqRadius.md),
+                                        color = RaqCoralRed.copy(alpha = 0.14f),
+                                        border = BorderStroke(1.dp, RaqCoralRed.copy(alpha = 0.45f))
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = RaqCoralRed, modifier = Modifier.size(18.dp))
+                                            Text(
+                                                text = uiState.authErrorMessage,
+                                                color = RaqCoralRed,
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                }
                                 when (step) {
                                     "login" -> {
                                         TextField(
                                             value = loginId,
-                                            onValueChange = { loginId = it },
-                                            placeholder = { Text("البريد الإلكتروني أو اسم المستخدم", color = RaqTextMuted, fontSize = 13.5.sp) },
+                                            onValueChange = {
+                                                loginId = it
+                                                viewModel.clearAuthError()
+                                            },
+                                            placeholder = { Text("البريد الإلكتروني أو اسم المستخدم أو الهاتف", color = RaqTextMuted, fontSize = 13.sp) },
                                             leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null, tint = RaqGold) },
                                             singleLine = true,
                                             shape = RoundedCornerShape(RaqRadius.md),
@@ -1681,7 +1761,10 @@ fun AuthFullScreen(
                                         )
                                         TextField(
                                             value = loginPw,
-                                            onValueChange = { loginPw = it },
+                                            onValueChange = {
+                                                loginPw = it
+                                                viewModel.clearAuthError()
+                                            },
                                             placeholder = { Text("كلمة المرور", color = RaqTextMuted, fontSize = 13.5.sp) },
                                             leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = RaqGold) },
                                             trailingIcon = {

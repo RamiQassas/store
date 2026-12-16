@@ -987,6 +987,9 @@
             <a href="{% url 'control_quick_amounts' %}" class="admin-nav-link {% if 'quick-amounts' in request.path %}active{% endif %}">
                 <i class="fas fa-layer-group text-amber-400"></i> فئات الشحن السريعة
             </a>
+            <a href="{% url 'control_shipping_settings' %}" class="admin-nav-link {% if 'shipping-settings' in request.path %}active{% endif %}">
+                <i class="fas fa-truck-fast text-cyan-400"></i> رسوم التوصيل والمحافظات
+            </a>
             <a href="{% url 'control_announcements' %}" class="admin-nav-link {% if 'announcements' in request.path %}active{% endif %}">
                 <i class="fas fa-bullhorn"></i> شريط الإعلانات
             </a>

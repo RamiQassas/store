@@ -30,6 +30,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -49,6 +50,7 @@ import coil.ImageLoader
 import coil.decode.SvgDecoder
 import com.raqamiyat.app.model.BottomNavTab
 import com.raqamiyat.app.model.CurrencyFormatter
+import com.raqamiyat.app.ui.components.ActionFeedbackOverlay
 import com.raqamiyat.app.ui.components.AnimatedBalanceText
 import com.raqamiyat.app.ui.components.PulsingLiveDot
 import com.raqamiyat.app.ui.components.RaqamiyatBrandLogo
@@ -115,7 +117,7 @@ class MainActivity : ComponentActivity() {
             RaqamiyatTheme(themeMode = AppThemeMode.fromKey(uiState.themeMode)) {
                 var showLaunchSplash by remember { mutableStateOf(true) }
                 LaunchedEffect(Unit) {
-                    kotlinx.coroutines.delay(850)
+                    kotlinx.coroutines.delay(1650)
                     showLaunchSplash = false
                 }
                 Box(modifier = Modifier.fillMaxSize()) {
@@ -124,10 +126,14 @@ class MainActivity : ComponentActivity() {
                         viewModel = viewModel,
                         onLaunchExternalScheme = { openShamCashNativeApp(it) }
                     )
+                    ActionFeedbackOverlay(
+                        state = uiState.actionFeedback,
+                        onDismiss = { viewModel.dismissActionFeedback() }
+                    )
                     AnimatedVisibility(
                         visible = showLaunchSplash,
-                        enter = fadeIn(tween(120)),
-                        exit = fadeOut(tween(340)) + scaleOut(targetScale = 1.05f, animationSpec = tween(340))
+                        enter = fadeIn(tween(150)),
+                        exit = fadeOut(tween(420)) + scaleOut(targetScale = 1.07f, animationSpec = tween(420))
                     ) {
                         RaqamiyatLaunchSplashOverlay()
                     }
@@ -623,36 +629,60 @@ private fun RaqamiyatTopAppBar(
 @Composable
 private fun RaqamiyatLaunchSplashOverlay() {
     var revealed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { revealed = true }
+    var textRevealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        revealed = true
+        kotlinx.coroutines.delay(240)
+        textRevealed = true
+    }
 
     val entranceScale by animateFloatAsState(
-        targetValue = if (revealed) 1f else 0.72f,
+        targetValue = if (revealed) 1f else 0.68f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
         label = "splashEntrance"
     )
     val entranceAlpha by animateFloatAsState(
         targetValue = if (revealed) 1f else 0f,
-        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        animationSpec = tween(480, easing = FastOutSlowInEasing),
         label = "splashAlpha"
+    )
+    val subOffsetY by animateFloatAsState(
+        targetValue = if (textRevealed) 0f else 18f,
+        animationSpec = tween(520, easing = FastOutSlowInEasing),
+        label = "splashSubY"
+    )
+    val subAlpha by animateFloatAsState(
+        targetValue = if (textRevealed) 1f else 0f,
+        animationSpec = tween(520, easing = FastOutSlowInEasing),
+        label = "splashSubAlpha"
     )
     val pulse = rememberInfiniteTransition(label = "splashPulse")
     val ringScale by pulse.animateFloat(
         initialValue = 0.85f,
-        targetValue = 1.45f,
+        targetValue = 1.55f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
+            animation = tween(1500, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "ringScale"
     )
     val ringAlpha by pulse.animateFloat(
-        initialValue = 0.45f,
+        initialValue = 0.52f,
         targetValue = 0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
+            animation = tween(1500, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "ringAlpha"
+    )
+    val orbitRotation by pulse.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "orbitRotation"
     )
 
     Box(
@@ -660,7 +690,7 @@ private fun RaqamiyatLaunchSplashOverlay() {
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF06080E), Color(0xFF0C1426), Color(0xFF06080E))
+                    listOf(Color(0xFF05070D), Color(0xFF0D172B), Color(0xFF05070D))
                 )
             ),
         contentAlignment = Alignment.Center
@@ -668,17 +698,17 @@ private fun RaqamiyatLaunchSplashOverlay() {
         // Expanding Electric Blue Halo Pulse
         Box(
             modifier = Modifier
-                .size(170.dp)
+                .size(182.dp)
                 .scale(ringScale)
                 .clip(CircleShape)
-                .border(2.dp, Color(0xFF0A84FF).copy(alpha = ringAlpha), CircleShape)
+                .border(2.2.dp, Color(0xFF0A84FF).copy(alpha = ringAlpha), CircleShape)
         )
         Box(
             modifier = Modifier
-                .size(280.dp)
+                .size(320.dp)
                 .background(
                     Brush.radialGradient(
-                        listOf(Color(0xFF0A84FF).copy(alpha = 0.24f), Color.Transparent)
+                        listOf(Color(0xFF0A84FF).copy(alpha = 0.28f), Color.Transparent)
                     )
                 )
         )
@@ -691,33 +721,54 @@ private fun RaqamiyatLaunchSplashOverlay() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(116.dp)
-                    .shadow(28.dp, CircleShape, ambientColor = Color(0xFF0A84FF), spotColor = Color(0xFF0A84FF))
-                    .clip(CircleShape)
-                    .background(Color(0xFF141824))
-                    .border(
-                        width = 2.dp,
-                        brush = Brush.linearGradient(listOf(Color(0xFF60B2FF), Color(0xFF0A84FF), Color(0xFF38BDF8))),
-                        shape = CircleShape
-                    )
-                    .padding(16.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.raqamiyat_icon),
-                    contentDescription = "شعار رقميات",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
+            Box(contentAlignment = Alignment.Center) {
+                // Orbital gradient shimmer halo around brand emblem
+                Box(
+                    modifier = Modifier
+                        .size(134.dp)
+                        .rotate(orbitRotation)
+                        .clip(CircleShape)
+                        .border(
+                            width = 2.dp,
+                            brush = Brush.sweepGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    Color(0xFF38BDF8).copy(alpha = 0.85f),
+                                    Color(0xFF0A84FF),
+                                    Color.Transparent
+                                )
+                            ),
+                            shape = CircleShape
+                        )
                 )
+                Box(
+                    modifier = Modifier
+                        .size(116.dp)
+                        .shadow(32.dp, CircleShape, ambientColor = Color(0xFF0A84FF), spotColor = Color(0xFF0A84FF))
+                        .clip(CircleShape)
+                        .background(Color(0xFF141824))
+                        .border(
+                            width = 2.dp,
+                            brush = Brush.linearGradient(listOf(Color(0xFF60B2FF), Color(0xFF0A84FF), Color(0xFF38BDF8))),
+                            shape = CircleShape
+                        )
+                        .padding(16.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.raqamiyat_icon),
+                        contentDescription = "شعار رقميات",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
 
             Text(
                 text = "رقميات",
                 color = Color.White.copy(alpha = entranceAlpha),
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 32.sp,
+                fontSize = 34.sp,
                 maxLines = 1,
                 softWrap = false,
                 letterSpacing = 0.sp
@@ -725,17 +776,18 @@ private fun RaqamiyatLaunchSplashOverlay() {
 
             Text(
                 text = "تسوّق التقنية بذكاء وثقة",
-                color = Color(0xFFA7B3C8).copy(alpha = entranceAlpha),
-                fontSize = 14.sp,
+                color = Color(0xFF9EC5FE).copy(alpha = subAlpha),
+                fontSize = 14.5.sp,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1
+                maxLines = 1,
+                modifier = Modifier.offset(y = subOffsetY.dp)
             )
 
             LinearProgressIndicator(
                 modifier = Modifier
                     .padding(top = 8.dp)
-                    .width(96.dp)
-                    .height(3.dp)
+                    .width(118.dp)
+                    .height(3.5.dp)
                     .clip(RoundedCornerShape(50)),
                 color = Color(0xFF0A84FF),
                 trackColor = Color(0xFF1E293B)
