@@ -5,10 +5,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>{% block title %}{% if is_tenant %}{{ STORE_NAME }}{% else %}رقميات | متجر الإلكترونيات والتقنية{% endif %}{% endblock %}</title>
-  <meta name="description" content="{% block meta_description %}{{ STORE_DESCRIPTION|default:'رقميات — وجهتك الأولى للأجهزة الذكية والإلكترونيات والخدمات الرقمية بأسعار شفافة ودفع فوري وآمن عبر شام كاش وبيميرا' }}{% endblock %}">
+  <meta name="description" content="{% block meta_description %}{{ STORE_DESCRIPTION|default:'رقميات — متجر الهواتف الذكية واللابتوبات والأجهزة التقنية الأصلية بضمان حقيقي وأسعار شفافة ودفع آمن عبر شام كاش وكاش موبايل وسيريتل كاش وبيميرا' }}{% endblock %}">
   <meta name="robots" content="{% block meta_robots %}index, follow, max-image-preview:large, max-snippet:-1{% endblock %}">
   <link rel="canonical" href="{% block canonical_url %}{{ request.scheme }}://{{ request.get_host }}{{ request.path }}{% endblock %}">
-  <meta name="theme-color" content="#050b16" id="rq-meta-theme-color">
+  <meta name="theme-color" content="#050507" id="rq-meta-theme-color">
   <link rel="icon" type="image/x-icon" href="{% static 'site/img/favicon.ico' %}?v=20261210">
   <link rel="icon" type="image/png" sizes="192x192" href="{% static 'site/img/icon-192.png' %}?v=20261210">
   <link rel="apple-touch-icon" href="{% static 'site/img/apple-touch-icon.png' %}?v=20261210">
@@ -49,12 +49,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preload" href="{% static 'site/css/app.css' %}?v=20261210_cyber_brand_v1" as="style">
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@500;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
 
-  <!-- Raqamiyat Cyber-Circuit Visual Identity Design System -->
-  <link rel="stylesheet" href="{% static 'site/css/app.css' %}?v=20261210_cyber_brand_v1">
+  <!-- Base Storefront Styles + Raqamiyat Premium Tech Design System v4 -->
+  <link rel="stylesheet" href="{% static 'site/css/app.css' %}?v=20261216_ds_v4">
+  <link rel="stylesheet" href="{% static 'site/css/raqamiyat_ds.css' %}?v=20261216_ds_v4">
 
   <!-- Structured Data (Schema.org WebSite & SearchAction) -->
   {% block structured_data %}
@@ -125,7 +126,7 @@
         <div class="rq-header-search rq-hide-mobile">
           <form action="{% url 'catalog' %}" method="get" class="rq-header-search-form">
             <i class="fas fa-search" style="color: var(--rq-text-muted); padding-right: 0.75rem; font-size: 0.85rem;"></i>
-            <input type="search" name="q" value="{{ search_query|default:'' }}" class="rq-header-search-input" placeholder="ابحث عن منتج، جهاز، بطاقة، أو خدمة تقنية..." aria-label="ابحث في المتجر">
+            <input type="search" name="q" value="{{ search_query|default:'' }}" class="rq-header-search-input" placeholder="ابحث عن هاتف، لابتوب، سماعة، أو جهاز تقني..." aria-label="ابحث في المتجر">
             <button type="submit" class="rq-header-search-btn">
               <span>بحث</span>
             </button>
@@ -226,7 +227,11 @@
             <span>{{ nav_cat.name }}</span>
           </a>
           {% endfor %}
-          <a href="{% url 'contact' %}" class="rq-subnav-link {% if request.resolver_match.url_name == 'contact' %}active{% endif %}" style="margin-right: auto;">
+          <a href="{% url 'chat_list' %}" class="rq-subnav-link {% if '/support/chats' in request.path %}active{% endif %}" style="margin-right: auto;">
+            <i class="fas fa-comments"></i>
+            <span>الدردشة المباشرة</span>
+          </a>
+          <a href="{% url 'contact' %}" class="rq-subnav-link {% if request.resolver_match.url_name == 'contact' %}active{% endif %}">
             <i class="fas fa-headset"></i>
             <span>خدمة العملاء</span>
           </a>
@@ -558,8 +563,8 @@
             </div>
           </div>
 
-          <p style="font-size: 0.84rem; color: var(--rq-text-secondary); margin: 0 0 1rem; max-width: 340px; line-height: 1.7;">
-            وجهتك الموثوقة لعالم الإلكترونيات والأجهزة الذكية والخدمات الرقمية — جودة أصلية مضمونة، أسعار منافسة، وتجربة شراء سريعة ومريحة.
+          <p style="font-size: 0.86rem; color: var(--rq-text-secondary); margin: 0 0 1rem; max-width: 340px; line-height: 1.75;">
+            وجهتك الموثوقة لعالم الهواتف الذكية واللابتوبات والأجهزة التقنية الأصلية — ضمان حقيقي، أسعار شفافة، وتجربة تسوق عصرية ومريحة.
           </p>
 
           <!-- Social Media Links (Dynamic from Database + Fallback Channels) -->
@@ -748,7 +753,7 @@
         mobileLabel.textContent = current === 'dark' ? 'تحويل للوضع الفاتح ☀️' : 'تحويل للوضع الداكن 🌙';
       }
       if (metaTheme) {
-        metaTheme.setAttribute('content', current === 'light' ? '#ffffff' : '#050b16');
+        metaTheme.setAttribute('content', current === 'light' ? '#F5F5F7' : '#050507');
       }
     }
 
@@ -1136,6 +1141,7 @@
     });
   </script>
 
+  <script src="{% static 'site/js/raqamiyat_ui.js' %}?v=20261216_ds_v4" defer></script>
   {% block extra_scripts %}{% endblock %}
   {% block extra_js %}{% endblock %}
 </body>

@@ -1,0 +1,900 @@
+/* ============================================================================
+   RAQAMIYAT — PREMIUM GLOBAL TECHNOLOGY DESIGN SYSTEM (v4.0)
+   Philosophy: Apple-Inspired Minimalism • Obsidian Black & Electric Blue
+   Native RTL Arabic (IBM Plex Sans Arabic) + Inter Tabular Numerals
+   Independent Dark Mode & Light Mode • Zero Boxy Cyber-Neon Clutter
+   ============================================================================ */
+
+/* 1. DESIGN TOKENS — DARK MODE (Default: Deep Charcoal-Black + Electric Blue) */
+:root,
+[data-theme="dark"] {
+  /* Surfaces */
+  --rq-bg-body: #050507;
+  --rq-bg-surface: #0D0D11;
+  --rq-surface-card: #15151A;
+  --rq-bg-elevated: #1F1F26;
+  --rq-card-img-bg: #1B1B22;
+  --rq-header-bg: rgba(11, 11, 15, 0.78);
+  --rq-subnav-bg: rgba(13, 13, 17, 0.88);
+  --rq-bottom-nav-bg: rgba(16, 16, 22, 0.86);
+
+  /* Brand & Interactive (Electric Blue) */
+  --rq-primary: #007AFF;
+  --rq-primary-light: #2997FF;
+  --rq-primary-hover: #0A84FF;
+  --rq-primary-soft: rgba(10, 132, 255, 0.14);
+  --rq-primary-ring: rgba(41, 151, 255, 0.35);
+
+  /* Semantic Accents */
+  --rq-accent: #30D158;
+  --rq-accent-soft: rgba(48, 209, 88, 0.14);
+  --rq-gold: #FFD60A;
+  --rq-gold-soft: rgba(255, 214, 10, 0.14);
+  --rq-danger: #FF453A;
+  --rq-danger-soft: rgba(255, 69, 58, 0.14);
+  --rq-warning: #FF9F0A;
+  --rq-warning-soft: rgba(255, 159, 10, 0.14);
+
+  /* Typography */
+  --rq-navy: #F5F5F7;
+  --rq-text-primary: #F5F5F7;
+  --rq-text-secondary: #A1A1A6;
+  --rq-text-muted: #6E6E73;
+
+  /* Borders & Hairlines */
+  --rq-border: rgba(255, 255, 255, 0.08);
+  --rq-border-strong: rgba(255, 255, 255, 0.16);
+
+  /* Elevation & Shadows */
+  --rq-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
+  --rq-shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --rq-shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.62);
+  --rq-glass-blur: saturate(180%) blur(20px);
+  --rq-glass-blur-heavy: saturate(190%) blur(28px);
+
+  /* Typography Scale */
+  --rq-font-ar: 'IBM Plex Sans Arabic', 'Cairo', -apple-system, BlinkMacSystemFont, sans-serif;
+  --rq-font-latin: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --rq-text-xs: 0.75rem;
+  --rq-text-sm: 0.85rem;
+  --rq-text-base: 0.95rem;
+  --rq-text-lg: 1.125rem;
+  --rq-text-xl: 1.45rem;
+  --rq-text-2xl: clamp(1.65rem, 3vw, 2.35rem);
+  --rq-text-hero: clamp(2rem, 4.5vw, 3.5rem);
+
+  /* Spacing System */
+  --rq-space-1: 0.25rem;
+  --rq-space-2: 0.5rem;
+  --rq-space-3: 0.75rem;
+  --rq-space-4: 1rem;
+  --rq-space-6: 1.5rem;
+  --rq-space-8: 2rem;
+  --rq-space-12: 3rem;
+  --rq-space-16: 4rem;
+
+  /* Radius System */
+  --rq-radius-sm: 10px;
+  --rq-radius-md: 14px;
+  --rq-radius-lg: 20px;
+  --rq-radius-xl: 26px;
+  --rq-radius-2xl: 32px;
+  --rq-radius-pill: 9999px;
+
+  /* Animation Tokens */
+  --rq-ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+  --rq-dur-fast: 160ms;
+  --rq-dur-base: 260ms;
+  --rq-dur-slow: 460ms;
+}
+
+/* 2. INDEPENDENT LIGHT MODE (Apple Store Crisp Off-White + Pure White Cards) */
+[data-theme="light"] {
+  --rq-bg-body: #F5F5F7;
+  --rq-bg-surface: #FFFFFF;
+  --rq-surface-card: #FFFFFF;
+  --rq-bg-elevated: #ECECF1;
+  --rq-card-img-bg: #F5F5F7;
+  --rq-header-bg: rgba(255, 255, 255, 0.82);
+  --rq-subnav-bg: rgba(255, 255, 255, 0.92);
+  --rq-bottom-nav-bg: rgba(255, 255, 255, 0.9);
+
+  --rq-primary: #0071E3;
+  --rq-primary-light: #0071E3;
+  --rq-primary-hover: #0077ED;
+  --rq-primary-soft: rgba(0, 113, 227, 0.10);
+  --rq-primary-ring: rgba(0, 113, 227, 0.28);
+
+  --rq-accent: #1E8E3E;
+  --rq-accent-soft: rgba(30, 142, 62, 0.11);
+  --rq-gold: #B45309;
+  --rq-gold-soft: rgba(180, 83, 9, 0.10);
+  --rq-danger: #D70015;
+  --rq-danger-soft: rgba(215, 0, 21, 0.10);
+  --rq-warning: #C2410C;
+  --rq-warning-soft: rgba(194, 65, 12, 0.10);
+
+  --rq-navy: #1D1D1F;
+  --rq-text-primary: #1D1D1F;
+  --rq-text-secondary: #515154;
+  --rq-text-muted: #86868B;
+
+  --rq-border: rgba(0, 0, 0, 0.08);
+  --rq-border-strong: rgba(0, 0, 0, 0.15);
+
+  --rq-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.04);
+  --rq-shadow-md: 0 10px 28px rgba(0, 0, 0, 0.07);
+  --rq-shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.11);
+}
+
+/* 3. GLOBAL RESET & BASE TYPOGRAPHY (Storefront + Auth Pages) */
+body.storefront-page,
+body.rq-auth-page {
+  font-family: var(--rq-font-ar) !important;
+  background-color: var(--rq-bg-body) !important;
+  color: var(--rq-text-primary) !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+  letter-spacing: -0.005em;
+}
+
+/* Remove distracting legacy neon ambient orbs */
+body.storefront-page .rq-ambient-canvas,
+body.rq-auth-page .rq-ambient-canvas {
+  display: none !important;
+}
+
+.tabular-nums,
+.font-mono {
+  font-family: var(--rq-font-latin), var(--rq-font-ar);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 4. PREMIUM MINIMALIST HEADER & NAVIGATION */
+body.storefront-page .rq-header-shell {
+  position: sticky;
+  top: 0;
+  z-index: 120;
+  background: var(--rq-header-bg) !important;
+  backdrop-filter: var(--rq-glass-blur) !important;
+  -webkit-backdrop-filter: var(--rq-glass-blur) !important;
+  border-bottom: 1px solid var(--rq-border) !important;
+  box-shadow: none !important;
+}
+
+body.storefront-page .rq-navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 68px;
+  padding: 0.55rem 0;
+}
+
+body.storefront-page .rq-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+body.storefront-page .rq-brand-logo-box {
+  width: 40px !important;
+  height: 40px !important;
+  border-radius: 12px !important;
+  background: var(--rq-bg-elevated) !important;
+  border: 1px solid var(--rq-border) !important;
+  box-shadow: var(--rq-shadow-sm) !important;
+  overflow: hidden;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.storefront-page .rq-brand-title {
+  font-size: 1.15rem !important;
+  font-weight: 800 !important;
+  color: var(--rq-text-primary) !important;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+body.storefront-page .rq-brand-subtitle {
+  font-size: 0.7rem !important;
+  color: var(--rq-text-muted) !important;
+  font-weight: 600 !important;
+}
+
+/* Search Bar + Instant Live Autocomplete Dropdown */
+.rq-header-search {
+  position: relative;
+  flex: 1;
+  max-width: 480px;
+}
+
+.rq-header-search-form {
+  display: flex;
+  align-items: center;
+  background: var(--rq-bg-elevated) !important;
+  border: 1px solid var(--rq-border) !important;
+  border-radius: var(--rq-radius-pill) !important;
+  padding: 0.25rem 0.35rem 0.25rem 0.35rem !important;
+  transition: border-color var(--rq-dur-fast) var(--rq-ease-apple), box-shadow var(--rq-dur-fast) var(--rq-ease-apple);
+}
+
+.rq-header-search-form:focus-within {
+  border-color: var(--rq-primary) !important;
+  box-shadow: 0 0 0 3px var(--rq-primary-ring) !important;
+  background: var(--rq-surface-card) !important;
+}
+
+.rq-header-search-input {
+  flex: 1;
+  background: transparent !important;
+  border: none !important;
+  color: var(--rq-text-primary) !important;
+  font-size: 0.88rem !important;
+  font-family: var(--rq-font-ar) !important;
+  outline: none !important;
+  padding: 0.45rem 0.65rem !important;
+}
+
+.rq-header-search-btn {
+  height: 34px !important;
+  padding: 0 1.05rem !important;
+  border-radius: var(--rq-radius-pill) !important;
+  border: none !important;
+  background: var(--rq-primary) !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+  font-size: 0.8rem !important;
+  cursor: pointer;
+  transition: background var(--rq-dur-fast) ease, transform var(--rq-dur-fast) ease;
+}
+
+.rq-header-search-btn:hover {
+  background: var(--rq-primary-hover) !important;
+}
+
+.rq-header-search-btn:active {
+  transform: scale(0.96);
+}
+
+/* Live Search Suggest Dropdown */
+.rq-search-suggest-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  z-index: 260;
+  background: var(--rq-surface-card);
+  border: 1px solid var(--rq-border-strong);
+  border-radius: var(--rq-radius-lg);
+  box-shadow: var(--rq-shadow-lg);
+  overflow: hidden;
+  display: none;
+  animation: rqDropdownIn 180ms var(--rq-ease-apple);
+}
+
+.rq-search-suggest-panel.is-open {
+  display: block;
+}
+
+@keyframes rqDropdownIn {
+  from { opacity: 0; transform: translateY(-6px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.rq-suggest-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.72rem 1rem;
+  text-decoration: none;
+  color: var(--rq-text-primary);
+  border-bottom: 1px solid var(--rq-border);
+  transition: background var(--rq-dur-fast) ease;
+}
+
+.rq-suggest-item:last-child {
+  border-bottom: none;
+}
+
+.rq-suggest-item:hover,
+.rq-suggest-item.is-focused {
+  background: var(--rq-bg-elevated);
+}
+
+.rq-suggest-thumb {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--rq-card-img-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  padding: 4px;
+}
+
+.rq-suggest-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.rq-suggest-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.rq-suggest-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--rq-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
+.rq-suggest-cat {
+  font-size: 0.74rem;
+  color: var(--rq-text-muted);
+}
+
+.rq-suggest-price {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--rq-primary-light);
+  white-space: nowrap;
+}
+
+/* Header Action Buttons & Wallet Pill */
+body.storefront-page .rq-header-icon-btn,
+body.storefront-page .rq-theme-toggle-btn,
+body.rq-auth-page .rq-theme-toggle-btn {
+  height: 40px !important;
+  min-width: 40px !important;
+  border-radius: var(--rq-radius-pill) !important;
+  background: var(--rq-bg-elevated) !important;
+  border: 1px solid var(--rq-border) !important;
+  color: var(--rq-text-primary) !important;
+  transition: background var(--rq-dur-fast) ease, transform var(--rq-dur-fast) ease, border-color var(--rq-dur-fast) ease !important;
+}
+
+body.storefront-page .rq-header-icon-btn:hover,
+body.storefront-page .rq-theme-toggle-btn:hover {
+  border-color: var(--rq-border-strong) !important;
+  transform: translateY(-1px);
+}
+
+body.storefront-page .rq-wallet-pill {
+  height: 40px !important;
+  padding: 0 0.95rem !important;
+  border-radius: var(--rq-radius-pill) !important;
+  background: var(--rq-accent-soft) !important;
+  border: 1px solid rgba(48, 209, 88, 0.25) !important;
+  text-decoration: none !important;
+  transition: transform var(--rq-dur-fast) ease !important;
+}
+
+body.storefront-page .rq-wallet-pill:hover {
+  transform: translateY(-1px);
+}
+
+body.storefront-page .rq-btn-auth-login,
+body.storefront-page .rq-btn-auth-register {
+  border-radius: var(--rq-radius-pill) !important;
+  font-weight: 700 !important;
+  font-size: 0.84rem !important;
+  transition: all var(--rq-dur-fast) ease !important;
+}
+
+body.storefront-page .rq-btn-auth-register {
+  background: var(--rq-primary) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+}
+
+body.storefront-page .rq-btn-auth-register:hover {
+  background: var(--rq-primary-hover) !important;
+}
+
+/* Subnav Categories Strip */
+body.storefront-page .rq-subnav-bar {
+  background: var(--rq-subnav-bg) !important;
+  border-top: 1px solid var(--rq-border) !important;
+  border-bottom: none !important;
+}
+
+body.storefront-page .rq-subnav-link {
+  border-radius: var(--rq-radius-pill) !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  color: var(--rq-text-secondary) !important;
+  padding: 0.42rem 0.9rem !important;
+  transition: all var(--rq-dur-fast) ease !important;
+}
+
+body.storefront-page .rq-subnav-link:hover {
+  color: var(--rq-text-primary) !important;
+  background: var(--rq-bg-elevated) !important;
+}
+
+body.storefront-page .rq-subnav-link.active {
+  color: #FFFFFF !important;
+  background: var(--rq-primary) !important;
+}
+
+/* 5. APPLE-STYLE EDITORIAL HERO SHOWCASE */
+.rq-ds-hero {
+  position: relative;
+  margin: 1.5rem 0 2.5rem;
+  border-radius: var(--rq-radius-2xl);
+  background: var(--rq-surface-card);
+  border: 1px solid var(--rq-border);
+  overflow: hidden;
+  padding: clamp(2rem, 5vw, 4rem) clamp(1.5rem, 4.5vw, 3.75rem);
+  box-shadow: var(--rq-shadow-md);
+}
+
+[data-theme="dark"] .rq-ds-hero {
+  background: radial-gradient(120% 100% at 10% 0%, rgba(0, 122, 255, 0.16) 0%, rgba(21, 21, 26, 0.96) 55%, #111115 100%);
+}
+
+[data-theme="light"] .rq-ds-hero {
+  background: radial-gradient(110% 100% at 10% 0%, rgba(0, 113, 227, 0.08) 0%, #FFFFFF 60%, #F5F5F7 100%);
+}
+
+.rq-ds-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.95fr);
+  gap: clamp(1.75rem, 4vw, 3.5rem);
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .rq-ds-hero-grid {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+}
+
+.rq-ds-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.9rem;
+  border-radius: var(--rq-radius-pill);
+  background: var(--rq-primary-soft);
+  color: var(--rq-primary-light);
+  font-size: 0.78rem;
+  font-weight: 700;
+  margin-bottom: 1.1rem;
+}
+
+.rq-ds-hero-title {
+  font-size: var(--rq-text-hero);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  color: var(--rq-text-primary);
+  margin: 0 0 1rem;
+}
+
+.rq-ds-hero-accent {
+  color: var(--rq-primary-light);
+}
+
+.rq-ds-hero-desc {
+  font-size: clamp(0.95rem, 1.6vw, 1.1rem);
+  color: var(--rq-text-secondary);
+  line-height: 1.7;
+  max-width: 540px;
+  margin: 0 0 1.85rem;
+}
+
+@media (max-width: 900px) {
+  .rq-ds-hero-desc {
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+.rq-ds-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .rq-ds-cta-row {
+    justify-content: center;
+  }
+}
+
+.rq-ds-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  height: 50px;
+  padding: 0 1.75rem;
+  border-radius: var(--rq-radius-pill);
+  background: var(--rq-primary);
+  color: #FFFFFF !important;
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  transition: transform var(--rq-dur-fast) var(--rq-ease-apple), background var(--rq-dur-fast) ease, box-shadow var(--rq-dur-base) ease;
+}
+
+.rq-ds-btn-primary:hover {
+  background: var(--rq-primary-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px var(--rq-primary-ring);
+}
+
+.rq-ds-btn-primary:active {
+  transform: scale(0.97);
+}
+
+.rq-ds-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 50px;
+  padding: 0 1.45rem;
+  border-radius: var(--rq-radius-pill);
+  background: var(--rq-bg-elevated);
+  color: var(--rq-text-primary) !important;
+  font-weight: 700;
+  font-size: 0.92rem;
+  text-decoration: none;
+  border: 1px solid var(--rq-border);
+  cursor: pointer;
+  transition: transform var(--rq-dur-fast) var(--rq-ease-apple), border-color var(--rq-dur-fast) ease;
+}
+
+.rq-ds-btn-secondary:hover {
+  border-color: var(--rq-border-strong);
+  transform: translateY(-2px);
+}
+
+.rq-ds-spotlight {
+  display: flex;
+  flex-direction: column;
+  background: var(--rq-bg-surface);
+  border: 1px solid var(--rq-border);
+  border-radius: var(--rq-radius-xl);
+  overflow: hidden;
+  text-decoration: none;
+  box-shadow: var(--rq-shadow-md);
+  transition: transform var(--rq-dur-base) var(--rq-ease-apple), box-shadow var(--rq-dur-base) ease;
+}
+
+.rq-ds-spotlight:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--rq-shadow-lg);
+}
+
+.rq-ds-spotlight-stage {
+  aspect-ratio: 4 / 3;
+  background: var(--rq-card-img-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.75rem;
+  overflow: hidden;
+}
+
+.rq-ds-spotlight-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  transition: transform var(--rq-dur-slow) var(--rq-ease-apple);
+}
+
+.rq-ds-spotlight:hover .rq-ds-spotlight-stage img {
+  transform: scale(1.05);
+}
+
+.rq-ds-spotlight-meta {
+  padding: 1.25rem 1.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* 6. STUDIO PRODUCT CARDS (Clean, Uncluttered, Consistent Height) */
+body.storefront-page .rq-products-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 1.25rem !important;
+}
+
+@media (max-width: 1100px) {
+  body.storefront-page .rq-products-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 720px) {
+  body.storefront-page .rq-products-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.85rem !important;
+  }
+}
+
+body.storefront-page .rq-product-card {
+  background: var(--rq-surface-card) !important;
+  border: 1px solid var(--rq-border) !important;
+  border-radius: var(--rq-radius-lg) !important;
+  box-shadow: var(--rq-shadow-sm) !important;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform var(--rq-dur-base) var(--rq-ease-apple), box-shadow var(--rq-dur-base) ease, border-color var(--rq-dur-base) ease !important;
+}
+
+body.storefront-page .rq-product-card:hover {
+  transform: translateY(-4px) !important;
+  box-shadow: var(--rq-shadow-md) !important;
+  border-color: var(--rq-border-strong) !important;
+}
+
+body.storefront-page .rq-product-thumb {
+  aspect-ratio: 1 / 1 !important;
+  height: auto !important;
+  background: var(--rq-card-img-bg) !important;
+  padding: 1.15rem !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+body.storefront-page .rq-product-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain !important;
+  transition: transform var(--rq-dur-slow) var(--rq-ease-apple);
+}
+
+body.storefront-page .rq-product-card:hover .rq-product-thumb img {
+  transform: scale(1.06);
+}
+
+body.storefront-page .rq-product-body {
+  padding: 1rem 1.1rem 1.1rem !important;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+body.storefront-page .rq-product-category {
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  color: var(--rq-primary-light) !important;
+  margin-bottom: 0.3rem;
+}
+
+body.storefront-page .rq-product-title {
+  margin: 0 0 0.75rem !important;
+  font-size: 0.94rem !important;
+  font-weight: 700 !important;
+  line-height: 1.45 !important;
+  min-height: 2.9em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+body.storefront-page .rq-product-title a {
+  color: var(--rq-text-primary) !important;
+  text-decoration: none;
+}
+
+body.storefront-page .rq-product-price {
+  font-size: 1.08rem !important;
+  font-weight: 800 !important;
+  color: var(--rq-text-primary) !important;
+}
+
+body.storefront-page .rq-card-cart-btn {
+  border-radius: var(--rq-radius-pill) !important;
+  background: var(--rq-bg-elevated) !important;
+  color: var(--rq-text-primary) !important;
+  border: 1px solid var(--rq-border) !important;
+  font-weight: 700 !important;
+  transition: all var(--rq-dur-fast) ease !important;
+}
+
+body.storefront-page .rq-card-cart-btn:hover {
+  border-color: var(--rq-primary) !important;
+  color: var(--rq-primary-light) !important;
+}
+
+body.storefront-page .rq-card-buy-btn {
+  border-radius: var(--rq-radius-pill) !important;
+  background: var(--rq-primary) !important;
+  color: #FFFFFF !important;
+  border: none !important;
+  font-weight: 700 !important;
+  transition: all var(--rq-dur-fast) ease !important;
+}
+
+body.storefront-page .rq-card-buy-btn:hover {
+  background: var(--rq-primary-hover) !important;
+}
+
+/* 7. EDITORIAL CATEGORY SHOWCASE (Clean Visual Pills & Cards) */
+body.storefront-page .rq-categories-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important;
+  gap: 1rem !important;
+}
+
+body.storefront-page .rq-cat-clean-card {
+  background: var(--rq-surface-card) !important;
+  border: 1px solid var(--rq-border) !important;
+  border-radius: var(--rq-radius-lg) !important;
+  padding: 0.9rem !important;
+  text-decoration: none;
+  transition: transform var(--rq-dur-base) var(--rq-ease-apple), box-shadow var(--rq-dur-base) ease !important;
+}
+
+body.storefront-page .rq-cat-clean-card:hover {
+  transform: translateY(-4px) !important;
+  box-shadow: var(--rq-shadow-md) !important;
+}
+
+body.storefront-page .rq-cat-thumb {
+  border-radius: var(--rq-radius-md) !important;
+  overflow: hidden;
+  background: var(--rq-card-img-bg) !important;
+}
+
+/* 8. SECTION HEADERS, TRUST BAR, FOOTER & MOBILE BOTTOM DOCK */
+body.storefront-page .rq-section {
+  margin: 2.75rem 0 !important;
+}
+
+body.storefront-page .rq-section-title {
+  font-size: var(--rq-text-xl) !important;
+  font-weight: 800 !important;
+  color: var(--rq-text-primary) !important;
+  letter-spacing: -0.02em;
+}
+
+body.storefront-page .rq-section-subtitle {
+  font-size: 0.88rem !important;
+  color: var(--rq-text-secondary) !important;
+}
+
+body.storefront-page .rq-section-link {
+  color: var(--rq-primary-light) !important;
+  font-weight: 700 !important;
+  font-size: 0.88rem !important;
+  text-decoration: none;
+}
+
+body.storefront-page .rq-trust-card {
+  background: var(--rq-surface-card) !important;
+  border: 1px solid var(--rq-border) !important;
+  border-radius: var(--rq-radius-lg) !important;
+  padding: 1.25rem !important;
+  box-shadow: var(--rq-shadow-sm) !important;
+}
+
+/* Apple-Style Floating Mobile Bottom Navigation */
+body.storefront-page .rq-bottom-nav {
+  background: var(--rq-bottom-nav-bg) !important;
+  backdrop-filter: var(--rq-glass-blur-heavy) !important;
+  -webkit-backdrop-filter: var(--rq-glass-blur-heavy) !important;
+  border-top: 1px solid var(--rq-border) !important;
+  padding-bottom: max(0.45rem, env(safe-area-inset-bottom)) !important;
+}
+
+body.storefront-page .rq-bottom-nav-item.active {
+  color: var(--rq-primary-light) !important;
+}
+
+/* 9. AUTH PAGES LUXURY OVERRIDE */
+body.rq-auth-page {
+  background: var(--rq-bg-body) !important;
+}
+
+body.rq-auth-page .rq-auth-topbar {
+  background: var(--rq-header-bg) !important;
+  border-bottom: 1px solid var(--rq-border) !important;
+  box-shadow: none !important;
+}
+
+body.rq-auth-page .rq-auth-card {
+  background: var(--rq-surface-card) !important;
+  border: 1px solid var(--rq-border) !important;
+  border-radius: var(--rq-radius-xl) !important;
+  box-shadow: var(--rq-shadow-lg) !important;
+}
+
+/* 10. UNIFIED INPUTS, MODALS, DRAWERS & SKELETONS */
+body.storefront-page .rq-input,
+body.rq-auth-page .rq-input,
+body.storefront-page input[type="text"],
+body.storefront-page input[type="email"],
+body.storefront-page input[type="password"],
+body.storefront-page input[type="number"],
+body.storefront-page select,
+body.storefront-page textarea {
+  border-radius: var(--rq-radius-md);
+  transition: border-color var(--rq-dur-fast) ease, box-shadow var(--rq-dur-fast) ease;
+}
+
+body.storefront-page .rq-cart-drawer {
+  background: var(--rq-bg-surface) !important;
+  border-right: 1px solid var(--rq-border) !important;
+  box-shadow: var(--rq-shadow-lg) !important;
+}
+
+/* Scroll Reveal Animation */
+.rq-reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity var(--rq-dur-slow) var(--rq-ease-apple), transform var(--rq-dur-slow) var(--rq-ease-apple);
+}
+
+.rq-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Lightbox Zoom Modal for Product Gallery */
+.rq-lightbox-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  background: rgba(0, 0, 0, 0.86);
+  backdrop-filter: blur(18px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.rq-lightbox-modal.is-open {
+  display: flex;
+}
+
+.rq-lightbox-modal img {
+  max-width: 92vw;
+  max-height: 86vh;
+  object-fit: contain;
+  border-radius: var(--rq-radius-lg);
+  box-shadow: var(--rq-shadow-lg);
+}
+
+/* Respect OS Reduced Motion Preference */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .rq-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

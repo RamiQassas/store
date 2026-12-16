@@ -257,10 +257,13 @@ def chat_file_upload(request, room_id):
             "timestamp": message.created_at.strftime("%H:%M"),
             "sender_name": sender_name
         })
+    return JsonResponse({"status": "error", "message": "Method not allowed"}, status=405)
 
 
 def close_chat(request, room_id):
-    """Allows staff or owners to close a chat room."""
+    """Allows staff or owners to close a chat room (POST required for CSRF safety)."""
+    if request.method != "POST":
+        return redirect('chat_list')
     active_store = getattr(request, 'store', None)
     room = get_object_or_404(ChatRoom, id=room_id, store=active_store)
     

@@ -21,9 +21,10 @@
   <link rel="icon" type="image/x-icon" href="{% static 'site/img/favicon.ico' %}?v=20261210">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="{% static 'site/css/app.css' %}?v=20261210_cyber_brand_v1">
+  <link rel="stylesheet" href="{% static 'site/css/app.css' %}?v=20261216_ds_v4">
+  <link rel="stylesheet" href="{% static 'site/css/raqamiyat_ds.css' %}?v=20261216_ds_v4">
 
   <style>
     .rq-auth-page {
@@ -195,6 +196,7 @@
     }
     document.addEventListener('DOMContentLoaded', syncAuthThemeIcon);
   </script>
+  <script src="{% static 'site/js/raqamiyat_ui.js' %}?v=20261216_ds_v4" defer></script>
   {% block extra_js %}{% endblock %}
 </body>
 </html>

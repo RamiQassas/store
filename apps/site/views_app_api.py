@@ -1254,3 +1254,56 @@ def api_app_support_chat(request):
         "room_status": room.status,
         "messages": msgs,
     })
+
+
+def api_site_search_suggest(request):
+    """
+    Fast read-only JSON autocomplete endpoint for the storefront live search bar.
+    Returns up to 8 matching active products with thumbnail, category, price, and URL.
+    """
+    from django.db.models import Q
+    from apps.site.views import _get_app_syp_currency_and_rates, _resolve_abs_app_url
+
+    q = (request.GET.get("q") or "").strip()
+    if len(q) < 2:
+        return JsonResponse({"results": []})
+
+    req_store = getattr(request, "store", None)
+    store_filter = {"store": req_store} if req_store else {"store__isnull": True}
+    qs = (
+        Product.all_objects.filter(is_active=True, **store_filter)
+        .filter(
+            Q(name__icontains=q)
+            | Q(description__icontains=q)
+            | Q(category__name__icontains=q)
+            | Q(variants__sku__icontains=q)
+        )
+        .select_related("category")
+        .prefetch_related("variants")
+        .distinct()[:8]
+    )
+
+    cur_code = (request.session.get("currency") or "USD").upper()
+    _, syp_buy_rate, _ = _get_app_syp_currency_and_rates(req_store)
+
+    results = []
+    for p in qs:
+        variants = [v for v in p.variants.all() if getattr(v, "is_active", True)]
+        v0 = variants[0] if variants else None
+        usd_val = float(getattr(v0, "price", None) or getattr(p, "price", 0) or 0)
+        if cur_code == "SYP":
+            price_disp = f"{int(round(usd_val * syp_buy_rate)):,} ل.س"
+        else:
+            price_disp = f"${usd_val:,.2f}"
+        img_url = _resolve_abs_app_url(request, p.image.url) if getattr(p, "image", None) else ""
+        results.append({
+            "id": str(p.id),
+            "name": p.name,
+            "category": p.category.name if p.category else "متجر رقميات",
+            "image": img_url,
+            "price_display": price_disp,
+            "is_out_of_stock": bool(getattr(p, "is_out_of_stock", False)),
+            "url": reverse("product_detail", args=[p.id]),
+        })
+
+    return JsonResponse({"results": results})
