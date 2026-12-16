@@ -59,15 +59,15 @@ fun SmsOtpUserConsentListener(
             SmsRetriever.getClient(context).startSmsUserConsent(null)
         }
         val receiver = object : BroadcastReceiver() {
+            @Suppress("DEPRECATION")
             override fun onReceive(ctx: Context?, intent: Intent?) {
                 if (intent?.action != SmsRetriever.SMS_RETRIEVED_ACTION) return
                 val extras = intent.extras ?: return
-                val status = @Suppress("DEPRECATION") (extras.get(SmsRetriever.EXTRA_STATUS) as? Status) ?: return
+                val status = extras.get(SmsRetriever.EXTRA_STATUS) as? Status ?: return
                 if (status.statusCode == CommonStatusCodes.SUCCESS) {
                     val consentIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         extras.getParcelable(SmsRetriever.EXTRA_CONSENT_INTENT, Intent::class.java)
                     } else {
-                        @Suppress("DEPRECATION")
                         extras.getParcelable(SmsRetriever.EXTRA_CONSENT_INTENT)
                     }
                     if (consentIntent != null) {
