@@ -122,6 +122,12 @@ def v3_send_otp_email(user, otp_token):
     </div>
 </body>
 </html>"""
+    text_content = (
+        f"رمز التحقق الخاص بك {purpose_text} في {store_name}:\n\n"
+        f"Verification code: {otp_token.code}\n\n"
+        f"أو افتح الرابط لتعبئة الرمز في التطبيق:\n{quick_fill_url}\n\n"
+        f"صالح لمدة 10 دقائق فقط."
+    )
     import threading
     threading.Thread(
         target=send_brevo_email,
@@ -130,6 +136,7 @@ def v3_send_otp_email(user, otp_token):
             "to_name": user.get_full_name() or user.email,
             "subject": subject,
             "html_content": html_content,
+            "text_content": text_content,
             "store": active_store
         }
     ).start()

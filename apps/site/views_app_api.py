@@ -361,6 +361,13 @@ def _send_password_reset_otp_and_link_email(request, user, otp_token, active_sto
         f'<hr style="border:0;border-top:1px solid #f1f5f9;margin:20px 0;">'
         f'<p style="font-size:11px;color:#94a3b8;text-align:center;">إذا لم تطلب هذا الرمز، يمكنك تجاهل هذا البريد بأمان.<br>© 2026 {store_name}</p></div></body></html>'
     )
+    text_content = (
+        f"مرحباً {user.display_name}،\n\n"
+        f"رمز استعادة كلمة المرور في {store_name}:\n\n"
+        f"Verification code: {otp_token.code}\n\n"
+        f"صالح لمدة 10 دقائق فقط.\n"
+        f"أو عبر المتصفح: {reset_url}"
+    )
     threading.Thread(
         target=send_brevo_email,
         kwargs={
@@ -368,6 +375,7 @@ def _send_password_reset_otp_and_link_email(request, user, otp_token, active_sto
             "to_name": user.get_full_name() or user.display_name or user.email,
             "subject": subject,
             "html_content": html_content,
+            "text_content": text_content,
             "store": active_store,
         },
         daemon=True,
