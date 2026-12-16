@@ -989,7 +989,7 @@ fun ActionFeedbackOverlay(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) {},
-                shape = RoundedCornerShape(RaqRadius.xxl),
+                shape = RoundedCornerShape(RaqRadius.xl),
                 color = RaqDeepNavy,
                 border = BorderStroke(1.2.dp, accent.copy(alpha = 0.45f)),
                 shadowElevation = 24.dp
