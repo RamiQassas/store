@@ -430,6 +430,7 @@ data class PendingMtnPaymentState(
     val step: Int = 1, // 1 = enter phone, 2 = enter SMS OTP
     val phone: String = "",
     val operationNumber: String = "",
+    val remainingSeconds: Int = 600,
     val isBusy: Boolean = false,
     val errorMessage: String = ""
 )
@@ -441,9 +442,19 @@ data class PendingSyriatelPaymentState(
     val amountDisplay: String = "",
     val step: Int = 1, // 1 = enter Syriatel MSISDN, 2 = enter OTP / resendOTP
     val phone: String = "",
+    val remainingSeconds: Int = 600,
+    val otpTriesRemaining: Int = 3,
+    val resendNonce: Int = 0,
     val isBusy: Boolean = false,
     val errorMessage: String = "",
     val infoMessage: String = ""
+)
+
+data class CarrierPhoneCheck(
+    val cleanPhone: String,
+    val isValid: Boolean,
+    val hasPrefixMismatch: Boolean,
+    val errorMessage: String = ""
 )
 
 data class PendingOtpVerificationState(
@@ -460,6 +471,9 @@ data class PendingPasswordResetState(
 )
 
 object DigitNormalizer {
+    val MTN_PREFIXES = listOf("094", "095", "096")
+    val SYRIATEL_PREFIXES = listOf("093", "098", "099")
+
     fun toAsciiDigits(raw: String): String = buildString(raw.length) {
         for (ch in raw) {
             when (ch) {
@@ -476,6 +490,57 @@ object DigitNormalizer {
 
     fun phoneChars(raw: String): String =
         toAsciiDigits(raw).filter { (it in '0'..'9') || it == '+' }
+
+    /**
+     * Normalizes Syrian local mobile input to max 10 digits (`09XXXXXXXX`),
+     * safely converting pasted `+963` / `963` / `00963` numbers into `09XXXXXXXX`.
+     */
+    fun syrianLocal10(raw: String): String {
+        val digits = toAsciiDigits(raw).filter { it in '0'..'9' }
+        val local = when {
+            digits.startsWith("00963") && digits.length >= 14 -> "0" + digits.drop(5)
+            digits.startsWith("963") && digits.length >= 12 -> "0" + digits.drop(3)
+            digits.startsWith("9") && digits.length == 9 -> "0$digits"
+            else -> digits
+        }
+        return local.take(10)
+    }
+
+    fun validateCarrierPhone(
+        raw: String,
+        prefixes: List<String>,
+        carrierLabelAr: String
+    ): CarrierPhoneCheck {
+        val clean = syrianLocal10(raw)
+        val prefixJoined = prefixes.joinToString(" أو ")
+        val mismatch = when {
+            clean.length >= 3 -> prefixes.none { clean.startsWith(it) }
+            clean.length == 2 -> clean != "09"
+            clean.length == 1 -> clean != "0"
+            else -> false
+        }
+        val err = when {
+            clean.isEmpty() ->
+                "يرجى إدخال رقم $carrierLabelAr مكون من 10 أرقام (${prefixes.joinToString(" / ")})."
+            mismatch ->
+                "الرقم غير تابع لشبكة $carrierLabelAr — يجب أن يبدأ بـ $prefixJoined."
+            clean.length != 10 ->
+                "يجب أن يتكون الرقم من 10 أرقام فقط (الحالي ${clean.length} من 10)."
+            else -> ""
+        }
+        return CarrierPhoneCheck(
+            cleanPhone = clean,
+            isValid = err.isEmpty() && clean.length == 10 && prefixes.any { clean.startsWith(it) },
+            hasPrefixMismatch = mismatch,
+            errorMessage = err
+        )
+    }
+
+    fun validateMtnPhone(raw: String): CarrierPhoneCheck =
+        validateCarrierPhone(raw, MTN_PREFIXES, "كاش موبايل MTN")
+
+    fun validateSyriatelPhone(raw: String): CarrierPhoneCheck =
+        validateCarrierPhone(raw, SYRIATEL_PREFIXES, "سيريتل كاش")
 
     fun decimalChars(raw: String): String {
         val norm = toAsciiDigits(raw)

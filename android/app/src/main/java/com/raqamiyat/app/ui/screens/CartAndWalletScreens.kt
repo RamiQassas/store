@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -19,14 +20,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import coil.compose.AsyncImage
 import com.raqamiyat.app.model.*
 import com.raqamiyat.app.ui.components.*
@@ -1100,20 +1107,642 @@ private fun extractSixDigitOtp(raw: String): String {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 3. PREMIUM FINTECH MTN CASH MOBILE SHEET (2-Step Progress + 6-Box Code UI)
+// 3. SHARED LUXURY FINTECH CARRIER PAYMENT COMPONENTS + CASH MOBILE / SYRIATEL
 // ═══════════════════════════════════════════════════════════════════════════
+private fun formatCountdownMmSs(seconds: Int): String {
+    val safe = seconds.coerceAtLeast(0)
+    val mins = safe / 60
+    val secs = safe % 60
+    return "%02d:%02d".format(mins, secs)
+}
+
+@Composable
+private fun CarrierFintechHeader(
+    titleAr: String,
+    subtitleEn: String,
+    referenceLabel: String,
+    amountDisplay: String,
+    logoUrl: String,
+    fallbackIcon: ImageVector,
+    accent: Color,
+    remainingSec: Int
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = RaqCardSurface,
+        border = BorderStroke(1.2.dp, accent.copy(alpha = 0.48f))
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        listOf(
+                            accent.copy(alpha = 0.16f),
+                            RaqCardSurface,
+                            accent.copy(alpha = 0.06f)
+                        )
+                    )
+                )
+                .padding(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White)
+                            .border(1.5.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                            .padding(6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (logoUrl.isNotBlank()) {
+                            AsyncImage(
+                                model = logoUrl,
+                                contentDescription = titleAr,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(fallbackIcon, contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            PulsingLiveDot(color = accent, size = 6.dp)
+                            Text(
+                                text = titleAr,
+                                color = RaqTextPrimary,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = "$subtitleEn • $referenceLabel",
+                            color = RaqTextMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                // Amount + Live 10-min Countdown Strip
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = accent.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Filled.Payments, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = amountDisplay,
+                                color = accent,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 14.5.sp
+                            )
+                        }
+                    }
+
+                    val timerColor = if (remainingSec <= 60) RaqCoralRed else RaqTextSecondary
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (remainingSec <= 60) RaqCoralRed.copy(alpha = 0.12f) else RaqCardElevated,
+                        border = BorderStroke(1.dp, if (remainingSec <= 60) RaqCoralRed.copy(alpha = 0.4f) else RaqBorderSubtle)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(Icons.Filled.Timer, contentDescription = null, tint = timerColor, modifier = Modifier.size(14.dp))
+                            Text(
+                                text = formatCountdownMmSs(remainingSec),
+                                color = timerColor,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarrierFintechStepper(
+    step: Int,
+    step1Title: String,
+    step2Title: String,
+    accent: Color
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        val step1Done = step > 1
+        Surface(
+            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(50),
+            color = if (step1Done) RaqEmerald.copy(alpha = 0.15f) else accent.copy(alpha = 0.2f),
+            border = BorderStroke(1.dp, if (step1Done) RaqEmerald.copy(alpha = 0.65f) else accent.copy(alpha = 0.8f))
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = if (step1Done) Icons.Filled.CheckCircle else Icons.Filled.PhoneAndroid,
+                    contentDescription = null,
+                    tint = if (step1Done) RaqEmerald else accent,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = step1Title,
+                    color = if (step1Done) RaqEmerald else accent,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Surface(
+            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(50),
+            color = if (step == 2) accent.copy(alpha = 0.2f) else RaqCardSurface,
+            border = BorderStroke(1.dp, if (step == 2) accent.copy(alpha = 0.8f) else RaqBorderSubtle)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.VerifiedUser,
+                    contentDescription = null,
+                    tint = if (step == 2) accent else RaqTextMuted,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = step2Title,
+                    color = if (step == 2) accent else RaqTextMuted,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarrierPhoneStepContent(
+    onPhoneChange: (String) -> Unit,
+    phoneCheck: CarrierPhoneCheck,
+    allowedPrefixes: List<String>,
+    carrierTag: String,
+    carrierTitleAr: String,
+    placeholderExample: String,
+    policyBulletAr: String,
+    savedPhones: List<String>,
+    accent: Color,
+    ctaTextColor: Color,
+    isBusy: Boolean,
+    ctaLabel: String,
+    ctaBusyLabel: String,
+    onSubmit: () -> Unit
+) {
+    // 1. Carrier Prefix & 10-Digit Policy Strip
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = RaqCardSurface,
+        border = BorderStroke(
+            1.dp,
+            when {
+                phoneCheck.isValid -> RaqEmerald.copy(alpha = 0.55f)
+                phoneCheck.hasPrefixMismatch -> RaqCoralRed.copy(alpha = 0.55f)
+                else -> RaqBorderSubtle
+            }
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.Filled.Shield, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+                    Text(
+                        text = "شروط شبكة $carrierTitleAr",
+                        color = RaqTextPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.5.sp
+                    )
+                }
+
+                val countColor = when {
+                    phoneCheck.isValid -> RaqEmerald
+                    phoneCheck.hasPrefixMismatch -> RaqCoralRed
+                    else -> RaqTextMuted
+                }
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = countColor.copy(alpha = 0.14f)
+                ) {
+                    Text(
+                        text = "${phoneCheck.cleanPhone.length} / 10 أرقام",
+                        color = countColor,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            // Interactive Prefix Chips (094 / 095 / 096 or 093 / 098 / 099)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("النداءات المعتمدة:", color = RaqTextMuted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                allowedPrefixes.forEach { prefix ->
+                    val matched = phoneCheck.cleanPhone.startsWith(prefix)
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = when {
+                            matched -> RaqEmerald.copy(alpha = 0.18f)
+                            phoneCheck.hasPrefixMismatch -> RaqCoralRed.copy(alpha = 0.1f)
+                            else -> accent.copy(alpha = 0.12f)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                matched -> RaqEmerald
+                                phoneCheck.hasPrefixMismatch -> RaqCoralRed.copy(alpha = 0.45f)
+                                else -> accent.copy(alpha = 0.35f)
+                            }
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (matched) {
+                                Icon(Icons.Filled.Check, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(12.dp))
+                            }
+                            Text(
+                                text = prefix,
+                                color = if (matched) RaqEmerald else accent,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = policyBulletAr,
+                color = RaqTextSecondary,
+                fontSize = 11.5.sp,
+                lineHeight = 17.sp
+            )
+        }
+    }
+
+    // 2. Quick Saved Phones Chips
+    if (savedPhones.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "أرقامك المستخدمة سابقاً (اضغط للاختيار الفوري)",
+                color = RaqTextMuted,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(savedPhones) { rawSaved ->
+                    val ph = DigitNormalizer.syrianLocal10(rawSaved)
+                    if (ph.length == 10) {
+                        val isChosen = phoneCheck.cleanPhone == ph
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .bounceClick { onPhoneChange(ph) },
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isChosen) accent.copy(alpha = 0.18f) else RaqCardSurface,
+                            border = BorderStroke(1.2.dp, if (isChosen) accent else RaqBorderSubtle)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isChosen) Icons.Filled.CheckCircle else Icons.Filled.SimCard,
+                                    contentDescription = null,
+                                    tint = if (isChosen) accent else RaqTextMuted,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = ph,
+                                    color = if (isChosen) accent else RaqTextPrimary,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Strictly Enforced 10-Digit LTR Phone Input Field
+    val borderColor = when {
+        phoneCheck.isValid -> RaqEmerald
+        phoneCheck.hasPrefixMismatch -> RaqCoralRed
+        else -> RaqBorderSubtle
+    }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        OutlinedTextField(
+            value = phoneCheck.cleanPhone,
+            onValueChange = { raw -> onPhoneChange(DigitNormalizer.syrianLocal10(raw)) },
+            placeholder = {
+                Text(
+                    text = placeholderExample,
+                    color = RaqTextMuted.copy(alpha = 0.5f),
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            leadingIcon = {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = accent.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, accent.copy(alpha = 0.4f)),
+                    modifier = Modifier.padding(start = 8.dp)
+                ) {
+                    Text(
+                        text = carrierTag,
+                        color = accent,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                    )
+                }
+            },
+            trailingIcon = {
+                when {
+                    phoneCheck.isValid -> Icon(
+                        Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        tint = RaqEmerald,
+                        modifier = Modifier.padding(end = 6.dp).size(20.dp)
+                    )
+                    phoneCheck.hasPrefixMismatch -> Icon(
+                        Icons.Filled.Cancel,
+                        contentDescription = null,
+                        tint = RaqCoralRed,
+                        modifier = Modifier.padding(end = 6.dp).size(20.dp)
+                    )
+                    phoneCheck.cleanPhone.isNotEmpty() -> IconButton(
+                        onClick = { onPhoneChange("") }
+                    ) {
+                        Icon(Icons.Filled.Clear, contentDescription = "مسح", tint = RaqTextMuted, modifier = Modifier.size(18.dp))
+                    }
+                }
+            },
+            isError = phoneCheck.hasPrefixMismatch,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Number,
+                imeAction = ImeAction.Send
+            ),
+            keyboardActions = KeyboardActions(
+                onSend = { if (phoneCheck.isValid && !isBusy) onSubmit() }
+            ),
+            singleLine = true,
+            textStyle = LocalTextStyle.current.copy(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.6.sp,
+                color = RaqTextPrimary
+            ),
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = if (phoneCheck.hasPrefixMismatch) RaqCoralRed else accent,
+                unfocusedBorderColor = borderColor,
+                errorBorderColor = RaqCoralRed,
+                focusedContainerColor = RaqCardElevated,
+                unfocusedContainerColor = RaqCardElevated
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+
+    // Inline Precision Feedback Under Input
+    AnimatedVisibility(visible = phoneCheck.cleanPhone.isNotEmpty()) {
+        val statusColor = when {
+            phoneCheck.isValid -> RaqEmerald
+            phoneCheck.hasPrefixMismatch -> RaqCoralRed
+            else -> RaqTextMuted
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = when {
+                    phoneCheck.isValid -> Icons.Filled.Verified
+                    phoneCheck.hasPrefixMismatch -> Icons.Filled.WarningAmber
+                    else -> Icons.Filled.Info
+                },
+                contentDescription = null,
+                tint = statusColor,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = if (phoneCheck.isValid) "رقم $carrierTitleAr صحيح ومطابق (10 أرقام) ✓" else phoneCheck.errorMessage,
+                color = statusColor,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+
+    Button(
+        onClick = onSubmit,
+        enabled = !isBusy && phoneCheck.isValid,
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = accent,
+            contentColor = ctaTextColor,
+            disabledContainerColor = accent.copy(alpha = 0.25f),
+            disabledContentColor = ctaTextColor.copy(alpha = 0.5f)
+        ),
+        modifier = Modifier.fillMaxWidth().height(54.dp)
+    ) {
+        if (isBusy) {
+            CircularProgressIndicator(
+                color = ctaTextColor,
+                strokeWidth = 2.2.dp,
+                modifier = Modifier.size(19.dp)
+            )
+        } else {
+            Icon(Icons.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = if (isBusy) ctaBusyLabel else ctaLabel,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 15.sp
+        )
+    }
+}
+
+@Composable
+private fun CarrierOtpSentBanner(
+    phone: String,
+    accent: Color,
+    isBusy: Boolean,
+    subtitle: String,
+    onEditPhone: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = accent.copy(alpha = 0.1f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.35f))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(Icons.Filled.Sms, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(subtitle, color = RaqTextSecondary, fontSize = 11.5.sp)
+                Text(
+                    text = phone,
+                    color = RaqTextPrimary,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 14.sp
+                )
+            }
+            TextButton(
+                onClick = onEditPhone,
+                enabled = !isBusy,
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Icon(Icons.Filled.Edit, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("تغيير الرقم", color = accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CarrierSmsAutoReadBanner(
+    accent: Color,
+    onRestartListener: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .bounceClick(onClick = onRestartListener),
+        shape = RoundedCornerShape(12.dp),
+        color = accent.copy(alpha = 0.11f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            PulsingLiveDot(color = accent, size = 5.dp)
+            Text(
+                text = "سيطلب النظام إذنك لالتقاط رمز SMS تلقائياً فور وصول الرسالة",
+                color = RaqTextSecondary,
+                fontSize = 11.5.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(Icons.Filled.Sync, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MtnCashOtpBottomSheet(
     mtnState: PendingMtnPaymentState,
     savedPhones: List<String>,
+    gatewayLogoUrl: String = "",
     viewModel: RaqamiyatViewModel
 ) {
     val clipboardManager = LocalClipboardManager.current
-    var phoneInput by remember(mtnState.invoiceNumber) { mutableStateOf(mtnState.phone) }
+    var phoneInput by remember(mtnState.invoiceNumber) { mutableStateOf(DigitNormalizer.syrianLocal10(mtnState.phone)) }
     var otpInput by remember(mtnState.invoiceNumber) { mutableStateOf("") }
     var smsRestartCounter by remember(mtnState.invoiceNumber) { mutableIntStateOf(0) }
+    var remainingSec by remember(mtnState.invoiceNumber, mtnState.remainingSeconds) { mutableIntStateOf(mtnState.remainingSeconds) }
     val mtnAccent = Color(0xFFF59E0B)
+    val phoneCheck = remember(phoneInput) { DigitNormalizer.validateMtnPhone(phoneInput) }
+
+    LaunchedEffect(mtnState.phone) {
+        val norm = DigitNormalizer.syrianLocal10(mtnState.phone)
+        if (norm.isNotEmpty() && phoneInput != norm) phoneInput = norm
+    }
+    LaunchedEffect(mtnState.invoiceNumber, mtnState.step) {
+        while (remainingSec > 0) {
+            delay(1000L)
+            remainingSec = (remainingSec - 1).coerceAtLeast(0)
+        }
+    }
 
     SmsOtpUserConsentListener(
         active = mtnState.step == 2,
@@ -1142,86 +1771,25 @@ fun MtnCashOtpBottomSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 6.dp)
                 .padding(bottom = 34.dp),
-            verticalArrangement = Arrangement.spacedBy(15.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Branded Fintech Header Card
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = RaqCardSurface,
-                border = BorderStroke(1.2.dp, mtnAccent.copy(alpha = 0.45f))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(50.dp)
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(mtnAccent.copy(alpha = 0.16f))
-                            .border(1.dp, mtnAccent.copy(alpha = 0.5f), RoundedCornerShape(15.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.PhoneAndroid, contentDescription = null, tint = mtnAccent, modifier = Modifier.size(26.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("كاش موبايل — Cash Mobile", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold)
-                        Text("فاتورة #${mtnState.invoiceNumber}", color = RaqTextMuted, fontSize = 11.sp)
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = mtnAccent.copy(alpha = 0.15f),
-                        border = BorderStroke(1.dp, mtnAccent.copy(alpha = 0.4f))
-                    ) {
-                        Text(
-                            text = mtnState.amountDisplay,
-                            color = mtnAccent,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
+            CarrierFintechHeader(
+                titleAr = "كاش موبايل",
+                subtitleEn = "MTN Cash Mobile",
+                referenceLabel = "فاتورة #${mtnState.invoiceNumber}",
+                amountDisplay = mtnState.amountDisplay,
+                logoUrl = gatewayLogoUrl,
+                fallbackIcon = Icons.Filled.PhoneAndroid,
+                accent = mtnAccent,
+                remainingSec = remainingSec
+            )
 
-            // Visual 2-Step Progress Indicator
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(50),
-                    color = mtnAccent.copy(alpha = if (mtnState.step == 1) 0.22f else 0.12f),
-                    border = BorderStroke(1.dp, mtnAccent.copy(alpha = if (mtnState.step == 1) 0.7f else 0.35f))
-                ) {
-                    Text(
-                        text = if (mtnState.step > 1) "✓ 1. رقم المحفظة" else "1. رقم المحفظة",
-                        color = mtnAccent,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(50),
-                    color = if (mtnState.step == 2) RaqEmerald.copy(alpha = 0.2f) else RaqCardSurface,
-                    border = BorderStroke(1.dp, if (mtnState.step == 2) RaqEmerald else RaqBorderSubtle)
-                ) {
-                    Text(
-                        text = "2. تأكيد الدفع",
-                        color = if (mtnState.step == 2) RaqEmerald else RaqTextMuted,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-            }
+            CarrierFintechStepper(
+                step = mtnState.step,
+                step1Title = "1. رقم كاش موبايل",
+                step2Title = "2. تأكيد رمز SMS",
+                accent = mtnAccent
+            )
 
             if (mtnState.errorMessage.isNotBlank()) {
                 Surface(
@@ -1241,90 +1809,36 @@ fun MtnCashOtpBottomSheet(
             }
 
             if (mtnState.step == 1) {
-                Text(
-                    text = "أدخل رقم محفظة كاش موبايل (MTN) الخاصة بك لنرسل لك رسالة التأكيد فوراً:",
-                    color = RaqTextSecondary,
-                    fontSize = 13.sp,
-                    lineHeight = 20.sp
+                CarrierPhoneStepContent(
+                    onPhoneChange = { phoneInput = it },
+                    phoneCheck = phoneCheck,
+                    allowedPrefixes = DigitNormalizer.MTN_PREFIXES,
+                    carrierTag = "MTN 10",
+                    carrierTitleAr = "كاش موبايل",
+                    placeholderExample = "094XXXXXXX",
+                    policyBulletAr = "يلزم رقم سوري مفعّل عليه محفظة كاش موبايل من 10 أرقام فقط (094 / 095 / 096).",
+                    savedPhones = savedPhones,
+                    accent = mtnAccent,
+                    ctaTextColor = Color(0xFF09090B),
+                    isBusy = mtnState.isBusy,
+                    ctaLabel = "إرسال رمز التأكيد عبر SMS",
+                    ctaBusyLabel = "جاري إرسال رسالة التأكيد...",
+                    onSubmit = { viewModel.submitMtnPhone(phoneCheck.cleanPhone) }
                 )
-                if (savedPhones.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(savedPhones) { ph ->
-                            val isChosen = phoneInput == ph
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .bounceClick { phoneInput = ph },
-                                shape = RoundedCornerShape(50),
-                                color = if (isChosen) mtnAccent.copy(alpha = 0.2f) else RaqCardSurface,
-                                border = BorderStroke(1.dp, if (isChosen) mtnAccent else RaqBorderSubtle)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    if (isChosen) {
-                                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = mtnAccent, modifier = Modifier.size(14.dp))
-                                    }
-                                    Text(ph, color = if (isChosen) mtnAccent else RaqTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = phoneInput,
-                    onValueChange = { phoneInput = DigitNormalizer.phoneChars(it) },
-                    label = { Text("رقم هاتف كاش موبايل (094 / 095 / 096)") },
-                    leadingIcon = { Icon(Icons.Filled.Dialpad, contentDescription = null, tint = mtnAccent) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Button(
-                    onClick = { viewModel.submitMtnPhone(phoneInput) },
-                    enabled = !mtnState.isBusy,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = mtnAccent, contentColor = Color(0xFF09090B)),
-                    modifier = Modifier.fillMaxWidth().height(54.dp)
-                ) {
-                    Icon(Icons.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (mtnState.isBusy) "جاري إرسال رسالة التأكيد..." else "إرسال رمز التأكيد عبر SMS", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                }
             } else {
-                Text(
-                    text = "أدخل رمز التأكيد المكون من 6 أرقام الذي وصلك في رسالة نصية إلى ${mtnState.phone}:",
-                    color = RaqTextSecondary,
-                    fontSize = 13.sp,
-                    lineHeight = 20.sp
-                )
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .bounceClick {
-                            smsRestartCounter++
-                            viewModel.showToast("تم تفعيل الانتظار التلقائي لرسالة SMS ✓")
-                        },
-                    shape = RoundedCornerShape(12.dp),
-                    color = mtnAccent.copy(alpha = 0.12f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PulsingLiveDot(color = mtnAccent, size = 5.dp)
-                        Text(
-                            text = "سيطلب النظام إذنك لقراءة رسالة SMS تلقائياً فور وصولها",
-                            color = RaqTextSecondary,
-                            fontSize = 11.5.sp,
-                            modifier = Modifier.weight(1f)
-                        )
+                CarrierOtpSentBanner(
+                    phone = mtnState.phone,
+                    accent = mtnAccent,
+                    isBusy = mtnState.isBusy,
+                    subtitle = "تم إرسال رمز من 6 أرقام إلى محفظة كاش موبايل:",
+                    onEditPhone = {
+                        otpInput = ""
+                        viewModel.editMtnPhoneStep()
                     }
+                )
+                CarrierSmsAutoReadBanner(accent = mtnAccent) {
+                    smsRestartCounter++
+                    viewModel.showToast("تم تفعيل الانتظار التلقائي لرسالة SMS ✓")
                 }
                 EditableSegmentedOtpInput(
                     code = otpInput,
@@ -1344,11 +1858,15 @@ fun MtnCashOtpBottomSheet(
                 Button(
                     onClick = { viewModel.confirmMtnOtp(otpInput) },
                     enabled = !mtnState.isBusy && otpInput.length == 6,
-                    shape = RoundedCornerShape(RaqRadius.pill),
+                    shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = RaqEmerald, contentColor = Color.White),
                     modifier = Modifier.fillMaxWidth().height(54.dp)
                 ) {
-                    Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(19.dp))
+                    if (mtnState.isBusy) {
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.2.dp, modifier = Modifier.size(19.dp))
+                    } else {
+                        Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(19.dp))
+                    }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(if (mtnState.isBusy) "جاري تأكيد الدفع..." else "تأكيد وإتمام الدفع الآن", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                 }
@@ -1361,19 +1879,19 @@ fun MtnCashOtpBottomSheet(
             ) {
                 Icon(Icons.Filled.Lock, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(13.dp))
                 Spacer(modifier = Modifier.width(5.dp))
-                Text("عملية دفع رسمية وآمنة عبر بوابة Cash Mobile", color = RaqTextMuted, fontSize = 11.sp)
+                Text("اتصال مشفّر ورسمي عبر بوابة MTN Cash Mobile", color = RaqTextMuted, fontSize = 11.sp)
             }
         }
     }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 4. PREMIUM FINTECH SYRIATEL CASH SHEET (2-Step Progress + 6-Box Code UI)
+// 4. PREMIUM FINTECH SYRIATEL CASH SHEET (Strict 10-Digit + Prefix + Live Timer)
 // ═══════════════════════════════════════════════════════════════════════════
 private fun extractSyriatelOtpDigits(raw: String): String {
-    val normalized = com.raqamiyat.app.model.DigitNormalizer.toAsciiDigits(raw).trim()
+    val normalized = DigitNormalizer.toAsciiDigits(raw).trim()
     Regex("\\b(\\d{4,6})\\b").find(normalized)?.let { return it.groupValues[1] }
-    return normalized.filter { it in '0'..'9' }.take(8)
+    return DigitNormalizer.digitsOnly(normalized, 8)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1381,13 +1899,38 @@ private fun extractSyriatelOtpDigits(raw: String): String {
 fun SyriatelCashOtpBottomSheet(
     syrState: PendingSyriatelPaymentState,
     savedPhones: List<String>,
+    gatewayLogoUrl: String = "",
     viewModel: RaqamiyatViewModel
 ) {
     val clipboardManager = LocalClipboardManager.current
-    var phoneInput by remember(syrState.transactionId) { mutableStateOf(syrState.phone) }
+    var phoneInput by remember(syrState.transactionId) { mutableStateOf(DigitNormalizer.syrianLocal10(syrState.phone)) }
     var otpInput by remember(syrState.transactionId) { mutableStateOf("") }
     var smsRestartCounter by remember(syrState.transactionId) { mutableIntStateOf(0) }
+    var remainingSec by remember(syrState.transactionId, syrState.remainingSeconds) { mutableIntStateOf(syrState.remainingSeconds) }
+    var resendCooldownSec by remember(syrState.transactionId, syrState.resendNonce) {
+        mutableIntStateOf(if (syrState.step == 2) 45 else 0)
+    }
     val syrAccent = Color(0xFFE11D48)
+    val phoneCheck = remember(phoneInput) { DigitNormalizer.validateSyriatelPhone(phoneInput) }
+
+    LaunchedEffect(syrState.phone) {
+        val norm = DigitNormalizer.syrianLocal10(syrState.phone)
+        if (norm.isNotEmpty() && phoneInput != norm) phoneInput = norm
+    }
+    LaunchedEffect(syrState.transactionId, syrState.step) {
+        while (remainingSec > 0) {
+            delay(1000L)
+            remainingSec = (remainingSec - 1).coerceAtLeast(0)
+        }
+    }
+    LaunchedEffect(syrState.transactionId, syrState.resendNonce, syrState.step) {
+        if (syrState.step == 2) {
+            while (resendCooldownSec > 0) {
+                delay(1000L)
+                resendCooldownSec = (resendCooldownSec - 1).coerceAtLeast(0)
+            }
+        }
+    }
 
     SmsOtpUserConsentListener(
         active = syrState.step == 2,
@@ -1420,86 +1963,25 @@ fun SyriatelCashOtpBottomSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 6.dp)
                 .padding(bottom = 34.dp),
-            verticalArrangement = Arrangement.spacedBy(15.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Branded Fintech Header Card
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = RaqCardSurface,
-                border = BorderStroke(1.2.dp, syrAccent.copy(alpha = 0.45f))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(50.dp)
-                            .clip(RoundedCornerShape(15.dp))
-                            .background(syrAccent.copy(alpha = 0.16f))
-                            .border(1.dp, syrAccent.copy(alpha = 0.5f), RoundedCornerShape(15.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, tint = syrAccent, modifier = Modifier.size(26.dp))
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("سيريتل كاش — Syriatel Cash", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold)
-                        Text("العملية #${syrState.transactionId}", color = RaqTextMuted, fontSize = 11.sp)
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = syrAccent.copy(alpha = 0.15f),
-                        border = BorderStroke(1.dp, syrAccent.copy(alpha = 0.4f))
-                    ) {
-                        Text(
-                            text = syrState.amountDisplay,
-                            color = syrAccent,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 13.sp,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
+            CarrierFintechHeader(
+                titleAr = "سيريتل كاش",
+                subtitleEn = "Syriatel Cash",
+                referenceLabel = "عملية #${syrState.transactionId.takeLast(12)}",
+                amountDisplay = syrState.amountDisplay,
+                logoUrl = gatewayLogoUrl,
+                fallbackIcon = Icons.Filled.AccountBalanceWallet,
+                accent = syrAccent,
+                remainingSec = remainingSec
+            )
 
-            // Visual 2-Step Progress Indicator
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(50),
-                    color = syrAccent.copy(alpha = if (syrState.step == 1) 0.22f else 0.12f),
-                    border = BorderStroke(1.dp, syrAccent.copy(alpha = if (syrState.step == 1) 0.7f else 0.35f))
-                ) {
-                    Text(
-                        text = if (syrState.step > 1) "✓ 1. رقم سيريتل كاش" else "1. رقم سيريتل كاش",
-                        color = syrAccent,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(50),
-                    color = if (syrState.step == 2) RaqEmerald.copy(alpha = 0.2f) else RaqCardSurface,
-                    border = BorderStroke(1.dp, if (syrState.step == 2) RaqEmerald else RaqBorderSubtle)
-                ) {
-                    Text(
-                        text = "2. تأكيد الدفع",
-                        color = if (syrState.step == 2) RaqEmerald else RaqTextMuted,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-            }
+            CarrierFintechStepper(
+                step = syrState.step,
+                step1Title = "1. رقم سيريتل كاش",
+                step2Title = "2. تأكيد رمز التحقق",
+                accent = syrAccent
+            )
 
             if (syrState.infoMessage.isNotBlank()) {
                 Surface(
@@ -1507,13 +1989,19 @@ fun SyriatelCashOtpBottomSheet(
                     color = RaqEmerald.copy(alpha = 0.12f),
                     border = BorderStroke(1.dp, RaqEmerald.copy(alpha = 0.4f))
                 ) {
-                    Text(
-                        text = syrState.infoMessage,
-                        color = RaqEmerald,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.fillMaxWidth().padding(12.dp)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Filled.CheckCircleOutline, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(18.dp))
+                        Text(
+                            text = syrState.infoMessage,
+                            color = RaqEmerald,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
             if (syrState.errorMessage.isNotBlank()) {
@@ -1534,101 +2022,85 @@ fun SyriatelCashOtpBottomSheet(
             }
 
             if (syrState.step == 1) {
-                Text(
-                    text = "أدخل رقم سيريتل كاش الخاص بك (093 / 098 / 099) لنرسل لك رسالة التأكيد فوراً:",
-                    color = RaqTextSecondary,
-                    fontSize = 13.sp,
-                    lineHeight = 20.sp
+                CarrierPhoneStepContent(
+                    onPhoneChange = { phoneInput = it },
+                    phoneCheck = phoneCheck,
+                    allowedPrefixes = DigitNormalizer.SYRIATEL_PREFIXES,
+                    carrierTag = "SYR 10",
+                    carrierTitleAr = "سيريتل كاش",
+                    placeholderExample = "093XXXXXXX",
+                    policyBulletAr = "حد الصرف اليومي 50,000 ل.س • صلاحية الرمز 10 دقائق • رقم سيريتل من 10 أرقام (093 / 098 / 099).",
+                    savedPhones = savedPhones,
+                    accent = syrAccent,
+                    ctaTextColor = Color.White,
+                    isBusy = syrState.isBusy,
+                    ctaLabel = "إرسال رمز التأكيد عبر SMS",
+                    ctaBusyLabel = "جاري إرسال رمز التأكيد...",
+                    onSubmit = { viewModel.submitSyriatelPhone(phoneCheck.cleanPhone) }
                 )
-                if (savedPhones.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(savedPhones) { ph ->
-                            val isChosen = phoneInput == ph
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .bounceClick { phoneInput = ph },
-                                shape = RoundedCornerShape(50),
-                                color = if (isChosen) syrAccent.copy(alpha = 0.2f) else RaqCardSurface,
-                                border = BorderStroke(1.dp, if (isChosen) syrAccent else RaqBorderSubtle)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    if (isChosen) {
-                                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = syrAccent, modifier = Modifier.size(14.dp))
-                                    }
-                                    Text(ph, color = if (isChosen) syrAccent else RaqTextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = phoneInput,
-                    onValueChange = { phoneInput = DigitNormalizer.phoneChars(it) },
-                    label = { Text("رقم سيريتل كاش (093 / 098 / 099)") },
-                    leadingIcon = { Icon(Icons.Filled.Dialpad, contentDescription = null, tint = syrAccent) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Button(
-                    onClick = { viewModel.submitSyriatelPhone(phoneInput) },
-                    enabled = !syrState.isBusy,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = syrAccent, contentColor = Color.White),
-                    modifier = Modifier.fillMaxWidth().height(54.dp)
-                ) {
-                    Icon(Icons.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(if (syrState.isBusy) "جاري إرسال رمز التأكيد..." else "إرسال رمز التأكيد عبر SMS", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                }
             } else {
-                Text(
-                    text = "أدخل رمز التأكيد المرسل برسالة SMS من سيريتل إلى ${syrState.phone}:",
-                    color = RaqTextSecondary,
-                    fontSize = 13.sp,
-                    lineHeight = 20.sp
+                CarrierOtpSentBanner(
+                    phone = syrState.phone,
+                    accent = syrAccent,
+                    isBusy = syrState.isBusy,
+                    subtitle = "أدخل رمز التحقق المرسل برسالة SMS إلى:",
+                    onEditPhone = {
+                        otpInput = ""
+                        viewModel.editSyriatelPhoneStep()
+                    }
                 )
+
+                // Policy Info Bar: 3 tries + SMS fee transparency
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .bounceClick {
-                            smsRestartCounter++
-                            viewModel.showToast("تم تفعيل الانتظار التلقائي لرسالة SMS ✓")
-                        },
                     shape = RoundedCornerShape(12.dp),
-                    color = syrAccent.copy(alpha = 0.12f)
+                    color = RaqCardSurface,
+                    border = BorderStroke(1.dp, RaqBorderSubtle)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        PulsingLiveDot(color = syrAccent, size = 5.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(Icons.Filled.Shield, contentDescription = null, tint = syrAccent, modifier = Modifier.size(14.dp))
+                            Text(
+                                text = "المحاولات المتبقية: ${syrState.otpTriesRemaining} من 3",
+                                color = if (syrState.otpTriesRemaining <= 1) RaqCoralRed else RaqTextSecondary,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                         Text(
-                            text = "سيطلب النظام إذنك لقراءة رسالة SMS تلقائياً فور وصولها",
-                            color = RaqTextSecondary,
-                            fontSize = 11.5.sp,
-                            modifier = Modifier.weight(1f)
+                            text = "رسوم الخدمة من سيريتل",
+                            color = RaqTextMuted,
+                            fontSize = 11.sp
                         )
                     }
                 }
+
+                CarrierSmsAutoReadBanner(accent = syrAccent) {
+                    smsRestartCounter++
+                    viewModel.showToast("تم تفعيل الانتظار التلقائي لرسالة SMS ✓")
+                }
+
                 OutlinedTextField(
                     value = otpInput,
-                    onValueChange = { raw ->
-                        otpInput = com.raqamiyat.app.model.DigitNormalizer.digitsOnly(raw, 8)
-                    },
-                    label = { Text("رمز التحقق (OTP)", color = RaqTextMuted, fontSize = 12.5.sp) },
+                    onValueChange = { raw -> otpInput = DigitNormalizer.digitsOnly(raw, 8) },
+                    label = { Text("رمز التحقق من سيريتل (OTP)", color = RaqTextMuted, fontSize = 12.5.sp) },
                     placeholder = { Text("••••••", color = RaqTextMuted.copy(alpha = 0.5f)) },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { if (otpInput.length in 4..8 && !syrState.isBusy) viewModel.confirmSyriatelOtp(otpInput) }
+                    ),
                     textStyle = LocalTextStyle.current.copy(
+                        fontFamily = FontFamily.Monospace,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = RaqTextPrimary,
@@ -1671,6 +2143,7 @@ fun SyriatelCashOtpBottomSheet(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
+
                 Button(
                     onClick = { viewModel.confirmSyriatelOtp(otpInput) },
                     enabled = !syrState.isBusy && otpInput.length in 4..8,
@@ -1678,20 +2151,35 @@ fun SyriatelCashOtpBottomSheet(
                     colors = ButtonDefaults.buttonColors(containerColor = RaqEmerald, contentColor = Color.White),
                     modifier = Modifier.fillMaxWidth().height(54.dp)
                 ) {
-                    Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(19.dp))
+                    if (syrState.isBusy) {
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.2.dp, modifier = Modifier.size(19.dp))
+                    } else {
+                        Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(19.dp))
+                    }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(if (syrState.isBusy) "جاري تأكيد الدفع..." else "تأكيد وإتمام الدفع الآن", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                 }
+
+                val canResend = !syrState.isBusy && resendCooldownSec == 0
                 OutlinedButton(
                     onClick = { viewModel.resendSyriatelOtp() },
-                    enabled = !syrState.isBusy,
+                    enabled = canResend,
                     shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.55f)),
+                    border = BorderStroke(1.dp, if (canResend) RaqCyan.copy(alpha = 0.55f) else RaqBorderSubtle),
                     modifier = Modifier.fillMaxWidth().height(46.dp)
                 ) {
-                    Icon(Icons.Filled.Refresh, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Filled.Refresh,
+                        contentDescription = null,
+                        tint = if (canResend) RaqCyan else RaqTextMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("إعادة إرسال رمز التأكيد", color = RaqCyan, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = if (resendCooldownSec > 0) "إعادة إرسال الرمز خلال ${resendCooldownSec}ث" else "إعادة إرسال رمز التأكيد",
+                        color = if (canResend) RaqCyan else RaqTextMuted,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
 
@@ -1702,7 +2190,7 @@ fun SyriatelCashOtpBottomSheet(
             ) {
                 Icon(Icons.Filled.Lock, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(13.dp))
                 Spacer(modifier = Modifier.width(5.dp))
-                Text("عملية دفع رسمية وآمنة عبر بوابة سيريتل كاش", color = RaqTextMuted, fontSize = 11.sp)
+                Text("عملية دفع رسمية مشفّرة عبر بوابة سيريتل كاش", color = RaqTextMuted, fontSize = 11.sp)
             }
         }
     }

@@ -1198,7 +1198,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                                 depositId = res.json.optString("deposit_id"),
                                 orderId = orderId,
                                 amountDisplay = CurrencyFormatter.formatSypDirect(sypAmt),
-                                phone = it.walletState.savedMtnPhones.firstOrNull().orEmpty()
+                                phone = DigitNormalizer.syrianLocal10(it.walletState.savedMtnPhones.firstOrNull().orEmpty())
                             ),
                             selectedProduct = null,
                             showCartScreen = false
@@ -1216,7 +1216,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                                 depositId = res.json.optString("deposit_id"),
                                 orderId = orderId,
                                 amountDisplay = CurrencyFormatter.formatSypDirect(sypAmt),
-                                phone = it.walletState.savedSyriatelPhones.firstOrNull().orEmpty()
+                                phone = DigitNormalizer.syrianLocal10(it.walletState.savedSyriatelPhones.firstOrNull().orEmpty())
                             ),
                             selectedProduct = null,
                             showCartScreen = false
@@ -1334,7 +1334,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                                 invoiceNumber = invNo,
                                 depositId = depId,
                                 amountDisplay = disp,
-                                phone = it.walletState.savedMtnPhones.firstOrNull().orEmpty()
+                                phone = DigitNormalizer.syrianLocal10(it.walletState.savedMtnPhones.firstOrNull().orEmpty())
                             )
                         )
                     }
@@ -1349,7 +1349,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                                 transactionId = txId,
                                 depositId = depId,
                                 amountDisplay = disp,
-                                phone = it.walletState.savedSyriatelPhones.firstOrNull().orEmpty()
+                                phone = DigitNormalizer.syrianLocal10(it.walletState.savedSyriatelPhones.firstOrNull().orEmpty())
                             )
                         )
                     }
@@ -1372,11 +1372,12 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun submitMtnPhone(phone: String) {
         val mtn = _uiState.value.pendingMtnState ?: return
-        val cleanPhone = DigitNormalizer.phoneChars(phone.trim())
-        if (cleanPhone.length < 8) {
-            _uiState.update { it.copy(pendingMtnState = mtn.copy(errorMessage = "يرجى إدخال رقم هاتف كاش موبايل صحيح.")) }
+        val check = DigitNormalizer.validateMtnPhone(phone)
+        if (!check.isValid) {
+            _uiState.update { it.copy(pendingMtnState = mtn.copy(phone = check.cleanPhone, errorMessage = check.errorMessage)) }
             return
         }
+        val cleanPhone = check.cleanPhone
         _uiState.update { it.copy(pendingMtnState = mtn.copy(phone = cleanPhone, isBusy = true, errorMessage = "")) }
         safeLaunch {
             val body = JSONObject()
@@ -1385,22 +1386,34 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             val res = api.requestJson("/api/app/payments/mtn/initiate/", method = "POST", bodyJson = body)
             if (res.isOk) {
                 val opNo = res.json.optString("operation_number")
+                val remSec = res.json.optInt("remaining_seconds", mtn.remainingSeconds).coerceAtLeast(30)
                 _uiState.update {
+                    val updatedSaved = (listOf(cleanPhone) + it.walletState.savedMtnPhones).distinct().take(5)
                     it.copy(
                         pendingMtnState = mtn.copy(
                             phone = cleanPhone,
                             operationNumber = opNo,
+                            remainingSeconds = remSec,
                             step = 2,
                             isBusy = false,
                             errorMessage = ""
-                        )
+                        ),
+                        walletState = it.walletState.copy(savedMtnPhones = updatedSaved)
                     )
                 }
             } else {
                 _uiState.update {
-                    it.copy(pendingMtnState = mtn.copy(isBusy = false, errorMessage = res.errorMessage))
+                    it.copy(pendingMtnState = mtn.copy(phone = cleanPhone, isBusy = false, errorMessage = res.errorMessage))
                 }
             }
+        }
+    }
+
+    fun editMtnPhoneStep() {
+        val mtn = _uiState.value.pendingMtnState ?: return
+        if (mtn.isBusy) return
+        _uiState.update {
+            it.copy(pendingMtnState = mtn.copy(step = 1, errorMessage = ""))
         }
     }
 
@@ -1443,13 +1456,14 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun submitSyriatelPhone(phone: String) {
         val syr = _uiState.value.pendingSyriatelState ?: return
-        val cleanPhone = DigitNormalizer.phoneChars(phone.trim())
-        if (cleanPhone.length < 10) {
+        val check = DigitNormalizer.validateSyriatelPhone(phone)
+        if (!check.isValid) {
             _uiState.update {
-                it.copy(pendingSyriatelState = syr.copy(errorMessage = "يرجى إدخال رقم سيريتل كاش صحيح مكون من 10 أرقام (093 / 098 / 099)."))
+                it.copy(pendingSyriatelState = syr.copy(phone = check.cleanPhone, errorMessage = check.errorMessage))
             }
             return
         }
+        val cleanPhone = check.cleanPhone
         _uiState.update { it.copy(pendingSyriatelState = syr.copy(phone = cleanPhone, isBusy = true, errorMessage = "", infoMessage = "")) }
         safeLaunch {
             val body = JSONObject()
@@ -1458,23 +1472,37 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             val res = api.requestJson("/api/app/payments/syriatel/request/", method = "POST", bodyJson = body)
             if (res.isOk) {
                 val updatedTxId = res.json.optString("transaction_id").ifBlank { syr.transactionId }
+                val remSec = res.json.optInt("remaining_seconds", syr.remainingSeconds).coerceAtLeast(30)
                 _uiState.update {
+                    val updatedSaved = (listOf(cleanPhone) + it.walletState.savedSyriatelPhones).distinct().take(5)
                     it.copy(
                         pendingSyriatelState = syr.copy(
                             transactionId = updatedTxId,
                             phone = cleanPhone,
+                            remainingSeconds = remSec,
+                            otpTriesRemaining = 3,
+                            resendNonce = syr.resendNonce + 1,
                             step = 2,
                             isBusy = false,
                             errorMessage = "",
-                            infoMessage = res.json.optString("message", "تم إرسال رمز التحقق (OTP) إلى رقم هاتفك.")
-                        )
+                            infoMessage = res.json.optString("message", "تم إرسال رمز التحقق برسالة SMS إلى رقم هاتفك.")
+                        ),
+                        walletState = it.walletState.copy(savedSyriatelPhones = updatedSaved)
                     )
                 }
             } else {
                 _uiState.update {
-                    it.copy(pendingSyriatelState = syr.copy(isBusy = false, errorMessage = res.errorMessage))
+                    it.copy(pendingSyriatelState = syr.copy(phone = cleanPhone, isBusy = false, errorMessage = res.errorMessage))
                 }
             }
+        }
+    }
+
+    fun editSyriatelPhoneStep() {
+        val syr = _uiState.value.pendingSyriatelState ?: return
+        if (syr.isBusy) return
+        _uiState.update {
+            it.copy(pendingSyriatelState = syr.copy(step = 1, errorMessage = "", infoMessage = ""))
         }
     }
 
@@ -1483,7 +1511,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         val cleanCode = DigitNormalizer.digitsOnly(otpCode.trim(), 8)
         if (cleanCode.length !in 4..8) {
             _uiState.update {
-                it.copy(pendingSyriatelState = syr.copy(errorMessage = "يرجى إدخال رمز التحقق المرسل عبر SMS (4 إلى 6 أرقام)."))
+                it.copy(pendingSyriatelState = syr.copy(errorMessage = "يرجى إدخال رمز التحقق المرسل عبر SMS (4 إلى 8 أرقام)."))
             }
             return
         }
@@ -1504,8 +1532,19 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                     openOrderDetail(targetOrderId)
                 }
             } else {
+                val triesLeft = if (res.json.has("otp_tries_remaining")) {
+                    res.json.optInt("otp_tries_remaining", syr.otpTriesRemaining)
+                } else {
+                    syr.otpTriesRemaining
+                }
                 _uiState.update {
-                    it.copy(pendingSyriatelState = syr.copy(isBusy = false, errorMessage = res.errorMessage))
+                    it.copy(
+                        pendingSyriatelState = syr.copy(
+                            isBusy = false,
+                            otpTriesRemaining = triesLeft.coerceAtLeast(0),
+                            errorMessage = res.errorMessage
+                        )
+                    )
                 }
             }
         }
@@ -1518,10 +1557,13 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             val body = JSONObject().put("transaction_id", syr.transactionId)
             val res = api.requestJson("/api/app/payments/syriatel/resend-otp/", method = "POST", bodyJson = body)
             if (res.isOk) {
+                val remSec = res.json.optInt("remaining_seconds", syr.remainingSeconds).coerceAtLeast(30)
                 _uiState.update {
                     it.copy(
                         pendingSyriatelState = syr.copy(
                             isBusy = false,
+                            remainingSeconds = remSec,
+                            resendNonce = syr.resendNonce + 1,
                             errorMessage = "",
                             infoMessage = res.json.optString("message", "تمت إعادة إرسال رمز التحقق بنجاح.")
                         )

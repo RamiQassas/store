@@ -513,18 +513,26 @@ private fun RaqamiyatMainShell(
 
     // Inline MTN Cash Mobile SMS OTP Bottom Sheet (whenever active)
     uiState.pendingMtnState?.let { mtn ->
+        val mtnGw = uiState.walletState.gateways.firstOrNull {
+            it.provider.contains("mtn", ignoreCase = true) || it.name.contains("cash mobile", ignoreCase = true)
+        }
         MtnCashOtpBottomSheet(
             mtnState = mtn,
             savedPhones = uiState.walletState.savedMtnPhones,
+            gatewayLogoUrl = mtnGw?.logoUrl.orEmpty(),
             viewModel = viewModel
         )
     }
 
     // Inline Syriatel Cash SMS OTP Bottom Sheet (whenever active)
     uiState.pendingSyriatelState?.let { syriatel ->
+        val syrGw = uiState.walletState.gateways.firstOrNull {
+            it.provider.contains("syriatel", ignoreCase = true) || it.name.contains("syriatel", ignoreCase = true)
+        }
         SyriatelCashOtpBottomSheet(
             syrState = syriatel,
             savedPhones = uiState.walletState.savedSyriatelPhones,
+            gatewayLogoUrl = syrGw?.logoUrl.orEmpty(),
             viewModel = viewModel
         )
     }
