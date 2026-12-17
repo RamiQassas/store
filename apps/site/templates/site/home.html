@@ -94,7 +94,7 @@
   <section class="rq-section" style="margin-bottom: 1.75rem;">
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.9rem;">
       {% for b in home_rotating_banners|slice:":3" %}
-      <a href="{% if b.action_type == 'wallet' %}{% url 'wallet' %}{% elif b.action_type == 'product' and b.action_target %}{% url 'product_detail' b.action_target %}{% elif b.action_type == 'support' %}{% url 'contact' %}{% elif b.action_type == 'web' and b.action_target %}{{ b.action_target }}{% else %}{% url 'catalog' %}{% endif %}"
+      <a href="{% if b.action_type == 'wallet' %}{% url 'dashboard_wallet' %}{% elif b.action_type == 'product' and b.action_target %}{% url 'product_detail' b.action_target %}{% elif b.action_type == 'support' %}{% url 'contact' %}{% elif b.action_type == 'web' and b.action_target %}{{ b.action_target }}{% else %}{% url 'catalog' %}{% endif %}"
          style="display:flex;align-items:center;gap:0.85rem;padding:1rem 1.15rem;border-radius:18px;background:var(--rq-card-bg,#ffffff);border:1px solid var(--rq-border,rgba(148,163,184,0.22));text-decoration:none;transition:transform .2s,border-color .2s;box-shadow:0 6px 20px rgba(2,6,23,0.05);"
          onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='none'">
         <div style="width:42px;height:42px;border-radius:12px;background:rgba(10,132,255,0.12);color:#0a84ff;display:flex;align-items:center;justify-content:center;flex-shrink:0;">

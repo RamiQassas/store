@@ -1,54 +1,43 @@
 {% extends "site/base.html" %}
-{% block title %}من نحن والهوية التجارية والقانونية | {% if is_tenant %}{{ STORE_NAME }}{% else %}رقميات - Raqamiyat{% endif %}{% endblock %}
+{% block title %}من نحن والبيانات التجارية | {% if is_tenant %}{{ STORE_NAME }}{% else %}رقميات - Raqamiyat{% endif %}{% endblock %}
 {% block content %}
 <div class="rq-container" style="max-width: 980px; padding: 3rem 1rem 6rem;">
   <div style="margin-bottom: 2rem; border-bottom: 1px solid var(--rq-border); padding-bottom: 1.5rem;">
-    <span style="font-size: 0.78rem; font-weight: 800; color: #38bdf8; letter-spacing: 0.04em; display: block; margin-bottom: 0.35rem;">الهوية الرسمية والترخيص التجاري</span>
-    <h1 style="font-size: clamp(1.65rem, 3vw, 2.35rem); font-weight: 900; color: var(--rq-navy); margin: 0 0 0.55rem;">من نحن — منصة رقميات</h1>
+    <span style="font-size: 0.78rem; font-weight: 800; color: #38bdf8; letter-spacing: 0.04em; display: block; margin-bottom: 0.35rem;">البيانات التجارية والتعريف بالمتجر</span>
+    <h1 style="font-size: clamp(1.65rem, 3vw, 2.35rem); font-weight: 900; color: var(--rq-navy); margin: 0 0 0.55rem;">من نحن — رقميات</h1>
     <p style="font-size: 0.94rem; color: var(--rq-text-muted); margin: 0; line-height: 1.8;">
-      منصة <strong>رقميات (RAQAMIYAT)</strong> للتجارة الإلكترونية والأجهزة التقنية الأصلية في الجمهورية العربية السورية — مرخصة رسمياً وتعمل بإدارة <strong>مؤسسة رامي قصاص بن ماهر</strong>.
+      منصة وتطبيق <strong>رقميات (RAQAMIYAT)</strong> لبيع الهواتف الذكية واللابتوبات والإكسسوارات التقنية في سوريا — تعمل بإدارة <strong>مؤسسة رامي قصاص بن ماهر (س.ت حلب 98580)</strong>.
     </p>
   </div>
 
   <article class="panel p-8 md:p-10 stack gap-7" style="line-height: 1.95; font-size: 0.95rem; color: var(--rq-text-secondary);">
     <section>
-      <h2 style="color: #0a84ff; font-weight: 900; font-size: 1.15rem; margin-bottom: 0.6rem;">أولاً: التعريف بالمنصة ورسالتنا</h2>
+      <h2 style="color: #0a84ff; font-weight: 900; font-size: 1.15rem; margin-bottom: 0.6rem;">أولاً: تعريف مبسّط بالمتجر</h2>
       <p>
-        <strong>رقميات (RAQAMIYAT)</strong> هي منصة وتطبيق تجارة إلكترونية سورية متخصصة في بيع وتوزيع الهواتف الذكية، الحواسيب المحمولة (اللابتوبات)، الأجهزة اللوحية، والإكسسوارات والملحقات التقنية الأصلية بمواصفات موثوقة وأسعار واضحة بالعملتين المعتمدة (الدولار الأمريكي وما يعادله بالليرة السورية).
-      </p>
-      <p class="mt-2">
-        انطلقنا في مدينة حلب برؤية واضحة: أن يحصل كل عميل في سوريا على تجربة شراء إلكترونية محترمة وشفافة، تبدأ بمعلومة دقيقة وسعر صريح، وتستمر بفحص حقيقي للجهاز وضمان تشغيلي وتوصيل سريع وموثوق حتى باب المنزل.
+        <strong>رقميات (RAQAMIYAT)</strong> هو المتجر الإلكتروني والتطبيق الخاص بـ <strong>مؤسسة رامي قصاص بن ماهر</strong>، ويقدّم الهواتف الذكية، اللابتوبات، والأجهزة والملحقات التقنية بأسعار واضحة ومواصفات معلنة للعملاء داخل حلب وبقية المحافظات السورية.
       </p>
     </section>
 
     <section style="background: var(--rq-bg-elevated); border: 1px solid var(--rq-border); border-radius: 18px; padding: 1.4rem;">
-      <h2 style="color: #0a84ff; font-weight: 900; font-size: 1.15rem; margin-bottom: 0.9rem;">ثانياً: البيانات التجارية والقانونية الرسمية</h2>
+      <h2 style="color: #0a84ff; font-weight: 900; font-size: 1.15rem; margin-bottom: 0.9rem;">ثانياً: البيانات التجارية وعناوين التواصل</h2>
       <ul style="list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem;">
-        <li><strong>الاسم التجاري المرخّص:</strong> مؤسسة رامي قصاص بن ماهر</li>
+        <li><strong>الاسم التجاري:</strong> مؤسسة رامي قصاص بن ماهر</li>
+        <li><strong>السجل التجاري:</strong> س.ت حلب <strong>98580</strong></li>
         <li><strong>اسم المنصة والتطبيق:</strong> رقميات (RAQAMIYAT)</li>
-        <li><strong>رقم السجل التجاري:</strong> مسجل رسمياً في غرفة وتجارة <strong>حلب</strong> برقم <strong>98580</strong></li>
-        <li><strong>عنوان المراسلة القانونية والإدارية:</strong> حلب — الفرقان — مكتب المرن رقم 20 ضمن منطقة A</li>
-        <li><strong>عنوان مركز رقميات (الاستلام وخدمة العملاء والضمان):</strong> حلب — الأنصاري الشرقي — جانب حلويات الأفراح</li>
-        <li><strong>الموقع على خرائط جوجل:</strong> <a href="https://maps.app.goo.gl/DhoKs6niQfkYPmKb9" target="_blank" rel="noopener noreferrer" style="color: #0a84ff; font-weight: 800; text-decoration: underline;">اضغط هنا لفتح موقع مركز رقميات على الخريطة</a></li>
-        <li><strong>البريد الإلكتروني الرسمي للدعم والشؤون القانونية:</strong> <code>raqamiyatapp@gmail.com</code></li>
+        <li><strong>عنوان المراسلة:</strong> حلب — الفرقان — مكتب المرن رقم 20 ضمن منطقة A</li>
+        <li><strong>عنوان مركز رقميات:</strong> حلب — الأنصاري الشرقي — جانب حلويات الأفراح</li>
+        <li><strong>الموقع على الخريطة:</strong> <a href="https://maps.app.goo.gl/DhoKs6niQfkYPmKb9" target="_blank" rel="noopener noreferrer" style="color: #0a84ff; font-weight: 800; text-decoration: underline;">فتح موقع مركز رقميات على خرائط Google</a></li>
+        <li><strong>البريد الإلكتروني الرسمي:</strong> <code>raqamiyatapp@gmail.com</code></li>
       </ul>
     </section>
 
     <section>
-      <h2 style="color: #0a84ff; font-weight: 900; font-size: 1.15rem; margin-bottom: 0.6rem;">ثالثاً: التزامنا القانوني والمهني تجاه عملائنا</h2>
+      <h2 style="color: #0a84ff; font-weight: 900; font-size: 1.15rem; margin-bottom: 0.6rem;">ثالثاً: التزامنا مع عملائنا</h2>
       <ul class="list-disc pr-6 space-y-2">
-        <li>الالتزام التام بأحكام القوانين النافذة في الجمهورية العربية السورية، ولا سيما قانون التجارة، والقانون المدني، وقانون حماية المستهلك، وأحكام المعاملات والتجارة الإلكترونية.</li>
-        <li>إصدار فواتير إلكترونية وتوثيق كل معاملة شراء أو إيداع أو تسليم في سجل العميل ضمن حسابه.</li>
-        <li>فحص جميع المنتجات المادية وتغليفها قبل الشحن أو تسليمها للعميل في مركز رقميات أو عبر المندوب المعتمد.</li>
-        <li>توفير قنوات تواصل مباشرة وفعالة لحل أي استفسار أو طلب ضمان أو استرجاع بسرعة وإنصاف.</li>
+        <li>توضيح السعر والمواصفات ورسوم التوصيل قبل إتمام أي طلب.</li>
+        <li>توثيق الطلبات والمدفوعات عبر حساب العميل لسهولة المراجعة والمتابعة.</li>
+        <li>الالتزام بالأحكام القانونية المعمول بها في الجمهورية العربية السورية في جميع معاملات البيع والشحن.</li>
       </ul>
-    </section>
-
-    <section>
-      <h2 style="color: #0a84ff; font-weight: 900; font-size: 1.15rem; margin-bottom: 0.6rem;">رابعاً: قنوات التواصل الرسمية</h2>
-      <p>
-        يسعد فريق خدمة العملاء باستقبال استفساراتكم وملاحظاتكم عبر الدردشة المباشرة في الموقع والتطبيق، أو عبر البريد الرسمي <code>raqamiyatapp@gmail.com</code>، أو زيارة مركز الخدمة في <strong>حلب — الأنصاري الشرقي — جانب حلويات الأفراح</strong> خلال ساعات الدوام الرسمي.
-      </p>
     </section>
   </article>
 </div>

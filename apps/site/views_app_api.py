@@ -1441,7 +1441,7 @@ def _build_legal_meta_dict(social_links=None):
         "store_name": "منصة رقميات | RAQAMIYAT",
         "legal_entity": "مؤسسة رامي قصاص بن ماهر",
         "cr_number": "98580",
-        "cr_city": "حلب — الجمهورية العربية السورية",
+        "cr_city": "س.ت حلب 98580",
         "center_address": "حلب — الأنصاري الشرقي — جانب حلويات الأفراح",
         "mailing_address": "حلب — الفرقان — مكتب المرن رقم 20 ضمن منطقة A",
         "map_url": "https://maps.app.goo.gl/DhoKs6niQfkYPmKb9",

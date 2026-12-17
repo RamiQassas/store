@@ -389,7 +389,7 @@ data class LegalPagesModel(
     val storeName: String = "منصة رقميات | RAQAMIYAT",
     val legalEntity: String = "مؤسسة رامي قصاص بن ماهر",
     val crNumber: String = "98580",
-    val crCity: String = "حلب — الجمهورية العربية السورية",
+    val crCity: String = "س.ت حلب 98580",
     val centerAddress: String = "حلب — الأنصاري الشرقي — جانب حلويات الأفراح",
     val mailingAddress: String = "حلب — الفرقان — مكتب المرن رقم 20 ضمن منطقة A",
     val mapUrl: String = "https://maps.app.goo.gl/DhoKs6niQfkYPmKb9",

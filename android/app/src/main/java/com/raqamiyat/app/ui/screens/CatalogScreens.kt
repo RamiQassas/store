@@ -780,7 +780,7 @@ fun HomeScreen(
                         ) {
                             Text(meta.legalEntity, color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
                             Text(
-                                text = "منصة رقميات (RAQAMIYAT) • سجل تجاري مسجل في حلب رقم ${meta.crNumber}",
+                                text = "منصة رقميات (RAQAMIYAT) • س.ت حلب ${meta.crNumber}",
                                 color = RaqGold,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 12.sp

@@ -995,10 +995,10 @@ fun AccountHubScreen(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                Text("السياسات والقانون والهوية التجارية", color = RaqTextMuted, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                Text("السياسات والشروط القانونية", color = RaqTextMuted, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                 Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface, border = BorderStroke(0.8.dp, RaqCardStroke)) {
                     Column {
-                        AccountMenuTile(Icons.Filled.Business, "من نحن والهوية الرسمية", "${uiState.legalPages.legalEntity} • سجل ${uiState.legalPages.crNumber}", RaqCyan) {
+                        AccountMenuTile(Icons.Filled.Business, "من نحن والبيانات التجارية", "${uiState.legalPages.legalEntity} • س.ت حلب ${uiState.legalPages.crNumber}", RaqCyan) {
                             viewModel.setLegalDoc("about")
                         }
                         HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
@@ -1026,7 +1026,7 @@ fun AccountHubScreen(
                 Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface, border = BorderStroke(0.8.dp, RaqCardStroke)) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(uiState.legalPages.legalEntity, color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                        Text("سجل تجاري مسجل في حلب رقم ${uiState.legalPages.crNumber}", color = RaqGold, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text("س.ت حلب ${uiState.legalPages.crNumber}", color = RaqGold, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2409,24 +2409,24 @@ fun LegalDocumentScreen(
 ) {
     val ctx = LocalContext.current
     val (title, content) = when (docType) {
-        "about" -> "من نحن والهوية التجارية الرسمية" to (
+        "about" -> "من نحن والبيانات التجارية" to (
             legal.aboutUs.ifBlank {
-                "${legal.legalEntity}\nمنصة رقميات (RAQAMIYAT)\nسجل تجاري مسجل في حلب رقم: ${legal.crNumber}\n\n" +
+                "${legal.legalEntity}\nمنصة رقميات (RAQAMIYAT)\nس.ت حلب ${legal.crNumber}\n\n" +
                 "عنوان المركز: ${legal.centerAddress}\nعنوان المراسلة: ${legal.mailingAddress}"
             }
         )
-        "privacy" -> "سياسة الخصوصية وحماية البيانات" to legal.privacyPolicy
-        "terms" -> "الشروط والأحكام القانونية" to legal.termsOfService
+        "privacy" -> "سياسة الخصوصية" to legal.privacyPolicy
+        "terms" -> "الشروط والأحكام" to legal.termsOfService
         "delivery" -> "سياسة الشحن والتوصيل" to legal.deliveryPolicy
-        "refund" -> "سياسة الاستبدال والاسترجاع والضمان" to legal.refundPolicy
+        "refund" -> "سياسة الاستبدال والاسترجاع" to legal.refundPolicy
         else -> "تواصل معنا وموقع المركز" to (
             "${legal.legalEntity} — منصة رقميات (${legal.storeName})\n" +
-            "السجل التجاري (حلب): ${legal.crNumber}\n\n" +
-            "عنوان المركز الفعلي:\n${legal.centerAddress}\n\n" +
+            "س.ت حلب ${legal.crNumber}\n\n" +
+            "عنوان المركز:\n${legal.centerAddress}\n\n" +
             "عنوان المراسلة:\n${legal.mailingAddress}\n\n" +
             "الموقع الإلكتروني الرسمي: ${legal.officialUrl}\n" +
             "البريد الإلكتروني الرسمي للدعم: ${legal.supportEmail}\n\n" +
-            "فريق رقميات في خدمتك للإجابة عن كل استفساراتك ومرافقة طلباتك."
+            "يسعدنا استقبال استفساراتكم ومتابعة طلباتكم عبر القنوات الرسمية."
         )
     }
 

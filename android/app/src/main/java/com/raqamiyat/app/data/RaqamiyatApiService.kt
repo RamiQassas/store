@@ -330,7 +330,7 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
             storeName = j.optString("store_name", "منصة رقميات | RAQAMIYAT"),
             legalEntity = j.optString("legal_entity", "مؤسسة رامي قصاص بن ماهر"),
             crNumber = j.optString("cr_number", "98580"),
-            crCity = j.optString("cr_city", "حلب — الجمهورية العربية السورية"),
+            crCity = j.optString("cr_city", "س.ت حلب 98580"),
             centerAddress = j.optString("center_address", "حلب — الأنصاري الشرقي — جانب حلويات الأفراح"),
             mailingAddress = j.optString("mailing_address", "حلب — الفرقان — مكتب المرن رقم 20 ضمن منطقة A"),
             mapUrl = j.optString("map_url", "https://maps.app.goo.gl/DhoKs6niQfkYPmKb9"),
