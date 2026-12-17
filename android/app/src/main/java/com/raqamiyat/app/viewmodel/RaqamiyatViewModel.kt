@@ -85,9 +85,7 @@ data class RaqamiyatUiState(
     val fallbackWebTitle: String = "",
     val availableUpdate: AppVersionInfo? = null,
     val isCheckingUpdate: Boolean = false,
-    val updateDownloadProgress: Int? = null,
-    val updateDownloadStatus: String = "",
-    val updateDownloadError: String = "",
+    val updateDownloadState: UpdateDownloadState = UpdateDownloadState(),
     val toastMessage: String? = null
 ) {
     val totalCartCount: Int get() = cartItems.sumOf { it.quantity }
@@ -110,6 +108,7 @@ sealed interface UiEffect {
         val fallbackApkUrl: String,
         val versionName: String
     ) : UiEffect
+    data class LaunchDownloadedApk(val apkPath: String) : UiEffect
 }
 
 class RaqamiyatViewModel(application: Application) : AndroidViewModel(application) {
@@ -639,7 +638,12 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     fun checkAppUpdate(manual: Boolean = false) {
         if (manual && _uiState.value.isCheckingUpdate) return
         if (manual) {
-            _uiState.update { it.copy(isCheckingUpdate = true, updateDownloadError = "") }
+            _uiState.update {
+                it.copy(
+                    isCheckingUpdate = true,
+                    updateDownloadState = it.updateDownloadState.copy(errorText = "")
+                )
+            }
         }
         safeLaunch {
             val res = api.requestJson("/api/app/version/")
@@ -661,7 +665,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                         it.copy(
                             availableUpdate = upd,
                             isCheckingUpdate = false,
-                            updateDownloadError = ""
+                            updateDownloadState = it.updateDownloadState.copy(errorText = "")
                         )
                     }
                     runCatching {
@@ -676,9 +680,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                         it.copy(
                             availableUpdate = null,
                             isCheckingUpdate = false,
-                            updateDownloadProgress = null,
-                            updateDownloadStatus = "",
-                            updateDownloadError = ""
+                            updateDownloadState = UpdateDownloadState()
                         )
                     }
                     if (manual) {
@@ -695,38 +697,50 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun triggerApkSelfUpdate() {
+        val st = _uiState.value.updateDownloadState
+        if (st.isDownloading) return
+        if (st.isReadyToInstall && st.downloadedApkPath.isNotBlank()) {
+            _effects.tryEmit(UiEffect.LaunchDownloadedApk(st.downloadedApkPath))
+            return
+        }
         val upd = _uiState.value.availableUpdate ?: return
-        if (_uiState.value.updateDownloadProgress != null) return
         val primary = upd.localApkUrl.ifBlank { upd.apkUrl }
         val fallback = upd.apkUrl.ifBlank { upd.localApkUrl }
         if (primary.isNotBlank()) {
             _uiState.update {
                 it.copy(
-                    updateDownloadProgress = 0,
-                    updateDownloadStatus = "جاري الاتصال بخادم التحديث...",
-                    updateDownloadError = ""
+                    updateDownloadState = UpdateDownloadState(
+                        isDownloading = true,
+                        progressPercent = 1,
+                        statusText = "جاري الاتصال بخادم رقميات..."
+                    )
                 )
             }
             _effects.tryEmit(UiEffect.StartApkSelfUpdate(primary, fallback, upd.versionName))
         }
     }
 
-    fun onApkDownloadProgress(percent: Int, statusText: String) {
+    fun onApkDownloadProgress(state: UpdateDownloadState) {
         _uiState.update {
-            it.copy(
-                updateDownloadProgress = percent.coerceIn(0, 100),
-                updateDownloadStatus = statusText,
-                updateDownloadError = ""
-            )
+            it.copy(updateDownloadState = state.copy(isDownloading = true, errorText = ""))
         }
     }
 
-    fun onApkDownloadReadyForInstall() {
+    fun onApkDownloadReadyForInstall(apkPath: String, fileSize: Long) {
         _uiState.update {
             it.copy(
-                updateDownloadProgress = null,
-                updateDownloadStatus = "اكتمل التحميل — يرجى تأكيد التثبيت للمتابعة",
-                updateDownloadError = ""
+                updateDownloadState = UpdateDownloadState(
+                    isDownloading = false,
+                    isReadyToInstall = true,
+                    progressPercent = 100,
+                    downloadedBytes = fileSize,
+                    totalBytes = fileSize,
+                    speedBytesPerSec = 0L,
+                    etaSeconds = 0L,
+                    statusText = "اكتمل التحميل — جاهز للتثبيت الآن",
+                    errorText = "",
+                    downloadedApkPath = apkPath
+                )
             )
         }
     }
@@ -734,9 +748,13 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     fun onApkDownloadError(message: String) {
         _uiState.update {
             it.copy(
-                updateDownloadProgress = null,
-                updateDownloadStatus = "",
-                updateDownloadError = message
+                updateDownloadState = UpdateDownloadState(
+                    isDownloading = false,
+                    isReadyToInstall = false,
+                    progressPercent = 0,
+                    statusText = "",
+                    errorText = message
+                )
             )
         }
     }

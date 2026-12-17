@@ -666,3 +666,51 @@ fun computeCheckoutCostBreakdown(
         hasGatewayFee = gwFeeSyp >= 0.01
     )
 }
+
+data class UpdateDownloadState(
+    val isDownloading: Boolean = false,
+    val isReadyToInstall: Boolean = false,
+    val progressPercent: Int = 0,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val speedBytesPerSec: Long = 0L,
+    val etaSeconds: Long = -1L,
+    val statusText: String = "",
+    val errorText: String = "",
+    val downloadedApkPath: String = ""
+) {
+    fun formattedSizeProgress(): String {
+        val doneMb = String.format(Locale.US, "%.1f", downloadedBytes / (1024.0 * 1024.0))
+        return if (totalBytes > 0L) {
+            val totalMb = String.format(Locale.US, "%.1f", totalBytes / (1024.0 * 1024.0))
+            "$doneMb / $totalMb MB"
+        } else {
+            "$doneMb MB"
+        }
+    }
+
+    fun formattedSpeed(): String {
+        if (!isDownloading || speedBytesPerSec <= 0L) return "—"
+        return if (speedBytesPerSec >= 1024L * 1024L) {
+            String.format(Locale.US, "%.1f MB/s", speedBytesPerSec / (1024.0 * 1024.0))
+        } else {
+            val kb = (speedBytesPerSec / 1024L).coerceAtLeast(1L)
+            "$kb KB/s"
+        }
+    }
+
+    fun formattedEta(): String {
+        if (isReadyToInstall) return "مكتمل ✓"
+        if (!isDownloading) return "—"
+        if (etaSeconds < 0L) return "جاري الحساب..."
+        return when {
+            etaSeconds < 60L -> "${etaSeconds.coerceAtLeast(1L)} ث"
+            etaSeconds < 3600L -> {
+                val mins = etaSeconds / 60L
+                val secs = etaSeconds % 60L
+                if (secs > 0L) "${mins}د ${secs}ث" else "${mins}د"
+            }
+            else -> "${etaSeconds / 3600L} س"
+        }
+    }
+}

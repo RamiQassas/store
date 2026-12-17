@@ -57,6 +57,7 @@ import coil.decode.SvgDecoder
 import com.raqamiyat.app.model.AppVersionInfo
 import com.raqamiyat.app.model.BottomNavTab
 import com.raqamiyat.app.model.CurrencyFormatter
+import com.raqamiyat.app.model.UpdateDownloadState
 import com.raqamiyat.app.ui.components.ActionFeedbackOverlay
 import com.raqamiyat.app.ui.components.AnimatedBalanceText
 import com.raqamiyat.app.ui.components.PulsingLiveDot
@@ -116,6 +117,14 @@ class MainActivity : ComponentActivity() {
                         cm.setPrimaryClip(ClipData.newPlainText(effect.label, effect.value))
                     }
                     is UiEffect.StartApkSelfUpdate -> downloadAndInstallApk(effect.apkUrl, effect.fallbackApkUrl, effect.versionName)
+                    is UiEffect.LaunchDownloadedApk -> {
+                        val f = File(effect.apkPath)
+                        if (f.exists() && f.length() > 1_000_000L) {
+                            launchApkInstaller(f)
+                        } else {
+                            viewModel.onApkDownloadError("ملف التحديث غير موجود، يرجى إعادة التنزيل.")
+                        }
+                    }
                 }
             }
         }
@@ -340,43 +349,86 @@ class MainActivity : ComponentActivity() {
                         viewModel.onApkDownloadProgress(2, "جاري الاتصال لتحميل التحديث ($versionName)...")
                     }
                     conn = (URL(candidateUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 20000
-                        readTimeout = 45000
+                        connectTimeout = 15000
+                        readTimeout = 30000
                         instanceFollowRedirects = true
-                        setRequestProperty("User-Agent", "RaqamiyatAndroid/3.2 Updater")
+                        useCaches = false
+                        setRequestProperty("Accept-Encoding", "identity")
+                        setRequestProperty("User-Agent", "RaqamiyatAndroid/1.0.0 Updater")
                         connect()
                     }
                     val finalHost = conn.url?.host
-                    val totalBytes = conn.contentLengthLong
+                    val headerLen = conn.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
+                    val totalBytes = if (conn.contentLengthLong > 0L) conn.contentLengthLong else headerLen
                     if (conn.responseCode in 200..299 && conn.url?.protocol.equals("https", ignoreCase = true) && isTrustedUpdateHost(finalHost)) {
                         var downloaded = 0L
-                        var lastPct = -1
+                        var lastEmitMs = android.os.SystemClock.elapsedRealtime()
+                        var lastWindowBytes = 0L
+                        var smoothedSpeed = 0.0
+                        val fallbackEstTotal = 18_000_000L
+
+                        withContext(Dispatchers.Main) {
+                            viewModel.onApkDownloadProgress(
+                                UpdateDownloadState(
+                                    isDownloading = true,
+                                    progressPercent = 1,
+                                    downloadedBytes = 0L,
+                                    totalBytes = if (totalBytes > 0L) totalBytes else 0L,
+                                    speedBytesPerSec = 0L,
+                                    etaSeconds = -1L,
+                                    statusText = "جاري بدء تنزيل التحديث..."
+                                )
+                            )
+                        }
+
                         conn.inputStream.use { input ->
                             FileOutputStream(tmpFile).use { output ->
-                                val buf = ByteArray(16384)
+                                val buf = ByteArray(32768)
                                 while (true) {
                                     val read = input.read(buf)
                                     if (read == -1) break
                                     output.write(buf, 0, read)
                                     downloaded += read
-                                    val pct = if (totalBytes > 0L) {
-                                        ((downloaded * 100L) / totalBytes).toInt().coerceIn(2, 99)
-                                    } else {
-                                        ((downloaded / 250_000L).toInt() * 5).coerceIn(5, 95)
-                                    }
-                                    if (pct != lastPct) {
-                                        lastPct = pct
-                                        val mbDone = String.format(java.util.Locale.US, "%.1f", downloaded / (1024.0 * 1024.0))
-                                        val mbTotal = if (totalBytes > 0L) {
-                                            " / " + String.format(java.util.Locale.US, "%.1f MB", totalBytes / (1024.0 * 1024.0))
+
+                                    val nowMs = android.os.SystemClock.elapsedRealtime()
+                                    val dtMs = nowMs - lastEmitMs
+                                    if (dtMs >= 220L) {
+                                        val deltaBytes = downloaded - lastWindowBytes
+                                        val instSpeed = (deltaBytes * 1000.0) / dtMs.coerceAtLeast(1L)
+                                        smoothedSpeed = if (smoothedSpeed <= 0.0) instSpeed else (smoothedSpeed * 0.65 + instSpeed * 0.35)
+                                        val speedLong = smoothedSpeed.toLong().coerceAtLeast(0L)
+
+                                        val pct = if (totalBytes > 0L) {
+                                            ((downloaded * 99L) / totalBytes).toInt().coerceIn(1, 99)
                                         } else {
-                                            " MB"
+                                            ((downloaded * 99L) / fallbackEstTotal).toInt().coerceIn(1, 99)
                                         }
+
+                                        val etaSec = if (totalBytes > 0L && speedLong > 512L) {
+                                            ((totalBytes - downloaded).coerceAtLeast(0L) / speedLong).coerceAtLeast(1L)
+                                        } else {
+                                            -1L
+                                        }
+
+                                        lastEmitMs = nowMs
+                                        lastWindowBytes = downloaded
+
                                         withContext(Dispatchers.Main) {
-                                            viewModel.onApkDownloadProgress(pct, "جاري تنزيل الحزمة: $mbDone$mbTotal ($pct%)")
+                                            viewModel.onApkDownloadProgress(
+                                                UpdateDownloadState(
+                                                    isDownloading = true,
+                                                    progressPercent = pct,
+                                                    downloadedBytes = downloaded,
+                                                    totalBytes = if (totalBytes > 0L) totalBytes else 0L,
+                                                    speedBytesPerSec = speedLong,
+                                                    etaSeconds = etaSec,
+                                                    statusText = "جاري تنزيل التحديث..."
+                                                )
+                                            )
                                         }
                                     }
                                 }
+                                output.flush()
                             }
                         }
                         if (tmpFile.exists() && tmpFile.length() > 1_000_000L) {
@@ -385,8 +437,9 @@ class MainActivity : ComponentActivity() {
                                 tmpFile.copyTo(apkFile, overwrite = true)
                                 tmpFile.delete()
                             }
+                            val finalLen = apkFile.length()
                             withContext(Dispatchers.Main) {
-                                viewModel.onApkDownloadReadyForInstall()
+                                viewModel.onApkDownloadReadyForInstall(apkFile.absolutePath, finalLen)
                                 launchApkInstaller(apkFile)
                             }
                             succeeded = true
@@ -420,7 +473,22 @@ private fun MandatoryUpdateBlockerScreen(
     onRetryCheck: () -> Unit,
     onOpenBrowserDownload: () -> Unit
 ) {
-    val isDownloading = uiState.updateDownloadProgress != null
+    val st = uiState.updateDownloadState
+    val isDownloading = st.isDownloading
+    val isReady = st.isReadyToInstall
+    val animatedProgress by animateFloatAsState(
+        targetValue = (st.progressPercent.coerceIn(0, 100)) / 100f,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+        label = "updateProgressAnim"
+    )
+    val haloTransition = rememberInfiniteTransition(label = "updateHalo")
+    val haloScale by haloTransition.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.06f,
+        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "haloScale"
+    )
+
     Surface(
         modifier = Modifier
             .fillMaxSize()
@@ -438,127 +506,113 @@ private fun MandatoryUpdateBlockerScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                    .padding(horizontal = 24.dp, vertical = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
+                verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically)
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = RaqGold.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.42f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                // Hero Logo with Subtle Electric-Blue Breathing Aura
+                Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(124.dp)
+                            .scale(haloScale)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(
+                                        (if (isReady) RaqEmerald else RaqGold).copy(alpha = 0.24f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(92.dp)
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(RaqCardSurface)
+                            .border(
+                                1.5.dp,
+                                (if (isReady) RaqEmerald else RaqGold).copy(alpha = 0.55f),
+                                RoundedCornerShape(26.dp)
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        PulsingLiveDot(color = RaqGoldBright, size = 6.dp)
-                        Text(
-                            text = "تحديث إجباري مطلوب للمتابعة",
-                            color = RaqGoldBright,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 12.sp
+                        Image(
+                            painter = painterResource(id = R.drawable.raqamiyat_icon),
+                            contentDescription = "شعار رقميات",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(58.dp)
                         )
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .size(104.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(RaqGold.copy(alpha = 0.2f), RaqGold.copy(alpha = 0.06f))
-                            )
-                        )
-                        .border(1.4.dp, RaqGold.copy(alpha = 0.5f), RoundedCornerShape(28.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.raqamiyat_icon),
-                        contentDescription = "شعار رقميات",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(66.dp)
-                    )
-                }
-
+                // Clean Focused Title & Subtitle
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "يتوفر تحديث جديد لتطبيق رقميات",
-                        color = RaqTextPrimary,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 22.sp,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = "لضمان عمل بوابات الدفع وأمان حسابك بأعلى مستوى، لا يمكن استخدام التطبيق قبل التحديث إلى آخر إصدار.",
-                        color = RaqTextSecondary,
-                        fontSize = 13.5.sp,
-                        lineHeight = 21.sp,
-                        textAlign = TextAlign.Center
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = RaqCardSurface,
-                    border = BorderStroke(1.dp, RaqBorderSubtle),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = (if (isReady) RaqEmerald else RaqGold).copy(alpha = 0.13f),
+                        border = BorderStroke(1.dp, (if (isReady) RaqEmerald else RaqGold).copy(alpha = 0.35f))
                     ) {
-                        Column {
-                            Text("نسختك الحالية", color = RaqTextMuted, fontSize = 11.sp)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            PulsingLiveDot(color = if (isReady) RaqEmerald else RaqGoldBright, size = 6.dp)
                             Text(
-                                text = "${BuildConfig.VERSION_NAME} (#${BuildConfig.VERSION_CODE})",
-                                color = RaqCoralRed,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp
-                            )
-                        }
-                        Icon(Icons.Filled.ArrowBack, contentDescription = null, tint = RaqGold, modifier = Modifier.size(18.dp))
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("الإصدار المطلوب", color = RaqTextMuted, fontSize = 11.sp)
-                            Text(
-                                text = "${upd.versionName.ifBlank { "1.0.0" }} (#${upd.versionCode})",
-                                color = RaqEmerald,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 13.sp
+                                text = if (isReady) "التحديث جاهز للتثبيت" else "تحديث إجباري • ${upd.versionName.ifBlank { "1.0.0" }}",
+                                color = if (isReady) RaqEmerald else RaqGoldBright,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp
                             )
                         }
                     }
+
+                    Text(
+                        text = if (isReady) "اكتمل التنزيل بنجاح ✓" else "تحديث جديد لرقميات",
+                        color = RaqTextPrimary,
+                        fontWeight = FontWeight.Black,
+                        fontSize = 24.sp,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = if (isReady) {
+                            "اضغط على زر التثبيت بالأسفل لفتح النسخة المحدثة فوراً."
+                        } else {
+                            "أضفنا تحسينات مهمة للسرعة والأمان. حدّث التطبيق للمتابعة."
+                        },
+                        color = RaqTextSecondary,
+                        fontSize = 13.5.sp,
+                        lineHeight = 20.sp,
+                        textAlign = TextAlign.Center
+                    )
                 }
 
-                if (upd.releaseNotes.isNotBlank()) {
+                // Optional Clean Release Note Strip (Only when idle & notes exist)
+                if (!isDownloading && !isReady && upd.releaseNotes.isNotBlank()) {
                     Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = RaqCardSurface,
-                        border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.25f)),
+                        shape = RoundedCornerShape(16.dp),
+                        color = RaqCardSurface.copy(alpha = 0.85f),
+                        border = BorderStroke(1.dp, RaqBorderSubtle),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = RaqGoldBright, modifier = Modifier.size(16.dp))
-                                Text("تفاصيل التحديث الجديد", color = RaqGoldBright, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-                            }
+                            Icon(
+                                imageVector = Icons.Filled.AutoAwesome,
+                                contentDescription = null,
+                                tint = RaqGoldBright,
+                                modifier = Modifier.size(17.dp).padding(top = 2.dp)
+                            )
                             Text(
-                                text = upd.releaseNotes,
+                                text = upd.releaseNotes.trim(),
                                 color = RaqTextSecondary,
                                 fontSize = 12.5.sp,
                                 lineHeight = 19.sp
@@ -567,42 +621,103 @@ private fun MandatoryUpdateBlockerScreen(
                     }
                 }
 
-                if (isDownloading || uiState.updateDownloadStatus.isNotBlank()) {
-                    val pct = (uiState.updateDownloadProgress ?: 100) / 100f
+                // Live Download Telemetry Card (Size + Speed + Remaining ETA + 0..100% Bar)
+                AnimatedVisibility(
+                    visible = isDownloading || isReady,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically()
+                ) {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = RaqGold.copy(alpha = 0.1f),
-                        border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.35f)),
+                        shape = RoundedCornerShape(20.dp),
+                        color = RaqCardSurface,
+                        border = BorderStroke(
+                            1.2.dp,
+                            (if (isReady) RaqEmerald else RaqGold).copy(alpha = 0.4f)
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Text(
-                                text = uiState.updateDownloadStatus.ifBlank { "جاري تجهيز التحديث..." },
-                                color = RaqTextPrimary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.5.sp
-                            )
-                            LinearProgressIndicator(
-                                progress = { pct },
-                                color = RaqGoldBright,
-                                trackColor = RaqBorderSubtle,
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = st.statusText.ifBlank { "جاري تنزيل التحديث..." },
+                                    color = RaqTextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                                Text(
+                                    text = "${st.progressPercent}%",
+                                    color = if (isReady) RaqEmerald else RaqGoldBright,
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 17.sp,
+                                    fontFamily = FontFamily.Monospace
+                                )
+                            }
+
+                            // Smooth Gradient Progress Track
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(7.dp)
+                                    .height(10.dp)
                                     .clip(RoundedCornerShape(50))
-                            )
+                                    .background(RaqBorderSubtle.copy(alpha = 0.55f))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(animatedProgress.coerceIn(0.02f, 1f))
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            Brush.horizontalGradient(
+                                                if (isReady) {
+                                                    listOf(RaqEmerald, RaqEmerald.copy(alpha = 0.85f))
+                                                } else {
+                                                    listOf(RaqGold, RaqGoldBright)
+                                                }
+                                            )
+                                        )
+                                )
+                            }
+
+                            // 3 Crisp Telemetry Chips: Size | Speed | Remaining
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                UpdateTelemetryPill(
+                                    label = "الحجم",
+                                    value = st.formattedSizeProgress(),
+                                    accent = RaqTextPrimary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                UpdateTelemetryPill(
+                                    label = "السرعة",
+                                    value = st.formattedSpeed(),
+                                    accent = RaqCyan,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                UpdateTelemetryPill(
+                                    label = "المتبقي",
+                                    value = st.formattedEta(),
+                                    accent = if (isReady) RaqEmerald else RaqGoldBright,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
                 }
 
-                if (uiState.updateDownloadError.isNotBlank()) {
+                if (st.errorText.isNotBlank()) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = RaqCoralRed.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, RaqCoralRed.copy(alpha = 0.45f)),
+                        border = BorderStroke(1.dp, RaqCoralRed.copy(alpha = 0.4f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -611,70 +726,107 @@ private fun MandatoryUpdateBlockerScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = RaqCoralRed, modifier = Modifier.size(18.dp))
-                            Text(uiState.updateDownloadError, color = RaqCoralRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text(st.errorText, color = RaqCoralRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
 
+                // Primary Action Button
                 Button(
                     onClick = onUpdateNow,
                     enabled = !isDownloading,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isReady) RaqEmerald else RaqGold,
+                        contentColor = RaqOnPrimary
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .height(56.dp)
                 ) {
                     if (isDownloading) {
-                        CircularProgressIndicator(color = RaqOnPrimary, strokeWidth = 2.2.dp, modifier = Modifier.size(19.dp))
+                        CircularProgressIndicator(color = RaqOnPrimary, strokeWidth = 2.2.dp, modifier = Modifier.size(18.dp))
                     } else {
-                        Icon(Icons.Filled.DownloadForOffline, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Icon(
+                            imageVector = if (isReady) Icons.Filled.CheckCircle else Icons.Filled.DownloadForOffline,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isDownloading) "جاري تحميل التحديث..." else "تحديث التطبيق الآن",
+                        text = when {
+                            isReady -> "تثبيت التحديث الآن ✓"
+                            isDownloading -> "جاري التنزيل • ${st.progressPercent}%"
+                            else -> "تحديث التطبيق الآن"
+                        },
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 15.5.sp
                     )
                 }
 
+                // Subtle Minimal Secondary Links
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedButton(
+                    TextButton(
                         onClick = onRetryCheck,
-                        enabled = !uiState.isCheckingUpdate && !isDownloading,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, RaqBorderSubtle),
-                        modifier = Modifier.weight(1f).height(46.dp)
+                        enabled = !uiState.isCheckingUpdate && !isDownloading
                     ) {
-                        Icon(Icons.Filled.Refresh, contentDescription = null, tint = RaqTextSecondary, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(5.dp))
+                        Icon(Icons.Filled.Refresh, contentDescription = null, tint = RaqTextSecondary, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = if (uiState.isCheckingUpdate) "جاري الفحص..." else "إعادة الفحص",
                             color = RaqTextSecondary,
                             fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
-                    OutlinedButton(
-                        onClick = onOpenBrowserDownload,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, RaqCyan.copy(alpha = 0.5f)),
-                        modifier = Modifier.weight(1f).height(46.dp)
-                    ) {
-                        Icon(Icons.Filled.OpenInBrowser, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(5.dp))
+                    Text("•", color = RaqTextMuted, modifier = Modifier.padding(horizontal = 6.dp))
+                    TextButton(onClick = onOpenBrowserDownload) {
+                        Icon(Icons.Filled.OpenInBrowser, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "تحميل بالمتصفح",
                             color = RaqCyan,
                             fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun UpdateTelemetryPill(
+    label: String,
+    value: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = RaqCardElevated,
+        border = BorderStroke(1.dp, RaqBorderSubtle.copy(alpha = 0.7f))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(label, color = RaqTextMuted, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+            Text(
+                text = value,
+                color = accent,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1
+            )
         }
     }
 }
