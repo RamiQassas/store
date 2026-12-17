@@ -381,3 +381,188 @@ class SyriatelCashEngineTests(TestCase):
         # After 12:00 AM Syria time -> limit resets to full 50,000 SYP!
         rem_next_day = check_syriatel_daily_limit(self.user, 50000, now=after_midnight)
         self.assertEqual(rem_next_day, 0)
+
+    def test_postman_v2_live_spec_headers_five_digit_otp_and_idor_protection(self):
+        """
+        Verifies live Postman SyriatelAPIs V2 spec:
+        - Live base URL & merchantMSISDN 0936369425 fallback/normalization
+        - Exact User-Agent: Mozilla/5.0 & Content-Type: application/json headers
+        - Accepts 5-digit (e.g. '54321') as well as 6-digit OTPs in paymentConfirmation
+        - Blocks IDOR access to another customer's order/deposit transaction on web endpoints
+        """
+        from unittest.mock import patch
+        from django.urls import reverse
+        from apps.payments.syriatel_cash import SYRIATEL_PROD_BASE_URL, normalize_syriatel_base_url
+
+        self.assertEqual(
+            normalize_syriatel_base_url(""),
+            SYRIATEL_PROD_BASE_URL,
+        )
+
+        other_user = User.objects.create_user(
+            username="other_syr_customer",
+            email="other_syr@example.com",
+            password="StrongPassword123!",
+        )
+
+        captured_headers = []
+        captured_urls = []
+        captured_payloads = []
+
+        class _FakeResponse:
+            def __init__(self, body):
+                self._body = body
+                self.status_code = 200
+                self.headers = {"Content-Type": "application/json"}
+                self.content = _json_lib.dumps(body).encode("utf-8")
+                self.text = self.content.decode("utf-8")
+
+            def json(self):
+                return self._body
+
+        import json as _json_lib
+
+        def _fake_post(url, data=None, json=None, headers=None, proxies=None, timeout=None, verify=None, **kwargs):
+            if "merchants.syriatel.sy" not in url:
+                return _FakeResponse({"messageId": "test-mail-id"})
+            captured_urls.append(url)
+            captured_headers.append(dict(headers or {}))
+            body_dict = json if isinstance(json, dict) else (_json_lib.loads(data.decode("utf-8")) if data else {})
+            captured_payloads.append((url.rsplit("/", 1)[-1], dict(body_dict or {})))
+            method = url.rsplit("/", 1)[-1]
+            if method == "getToken":
+                return _FakeResponse({"errorCode": 0, "errorDesc": "Success", "token": "V2-LIVE-TOKEN"})
+            return _FakeResponse({"errorCode": 0, "errorDesc": "Success"})
+
+        live_cfg = SyriatelCashConfig.objects.create(
+            merchant_msisdn="0936369425",
+            username="RaqamiyatLiveTest",
+            password="LiveTestPassword",
+            base_url=SYRIATEL_PROD_BASE_URL,
+            is_active=True,
+        )
+
+        pm = PaymentMethod.all_objects.filter(gateway__provider="syriatel_cash").first()
+        if not pm:
+            pm = PaymentMethod.all_objects.create(
+                name="سيريتل كاش (Syriatel Cash)",
+                method_type="بوابة دفع إلكترونية",
+                is_active=True,
+                can_deposit=True,
+            )
+
+        dep = DepositRequest.objects.create(
+            user=self.user,
+            payment_method=pm,
+            currency=self.syp,
+            amount=Decimal("2500.00"),
+            final_amount=Decimal("2500.00"),
+            status=DepositRequest.Status.PENDING,
+        )
+        tx = SyriatelCashTransaction.objects.create(
+            config=live_cfg,
+            transaction_id="ORD-LIVE-5DIG-01",
+            user=self.user,
+            deposit=dep,
+            merchant_msisdn="0936369425",
+            amount=2500,
+            status=SyriatelCashTransaction.Status.CREATED,
+        )
+
+        # Other user must NOT be able to view or act on self.user's deposit checkout tx (IDOR blocked)
+        self.client.force_login(other_user)
+        self.assertEqual(
+            self.client.get(reverse("syriatel_checkout", args=[tx.transaction_id])).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(reverse("syriatel_payment_request_ajax", args=[tx.transaction_id]), {"phone": "0934567890"}).status_code,
+            404,
+        )
+
+        # Owner completes flow through Django web AJAX + mocked HTTP transport capturing headers/payloads
+        self.client.force_login(self.user)
+        with patch("apps.payments.syriatel_cash.requests.post", side_effect=_fake_post):
+            req_resp = self.client.post(
+                reverse("syriatel_payment_request_ajax", args=[tx.transaction_id]),
+                {"phone": "0934567890"},
+            )
+            self.assertEqual(req_resp.status_code, 200)
+            self.assertEqual(req_resp.json()["status"], "ok")
+
+            resend_resp = self.client.post(
+                reverse("syriatel_resend_otp_ajax", args=[tx.transaction_id]),
+            )
+            self.assertEqual(resend_resp.status_code, 200)
+            self.assertEqual(resend_resp.json()["status"], "ok")
+
+            conf_resp = self.client.post(
+                reverse("syriatel_payment_confirm_ajax", args=[tx.transaction_id]),
+                {"OTP": "54321"},
+            )
+            self.assertEqual(conf_resp.status_code, 200)
+            self.assertTrue(conf_resp.json()["is_paid"])
+
+        self.assertEqual(
+            captured_urls,
+            [
+                f"{SYRIATEL_PROD_BASE_URL}/getToken",
+                f"{SYRIATEL_PROD_BASE_URL}/paymentRequest",
+                f"{SYRIATEL_PROD_BASE_URL}/resendOTP",
+                f"{SYRIATEL_PROD_BASE_URL}/paymentConfirmation",
+            ],
+        )
+        for hdrs in captured_headers:
+            self.assertEqual(hdrs.get("Content-Type"), "application/json")
+            self.assertEqual(hdrs.get("User-Agent"), "Mozilla/5.0")
+
+        req_payload = dict(captured_payloads)[
+            "paymentRequest"
+        ]
+        self.assertEqual(req_payload["merchantMSISDN"], "0936369425")
+        self.assertEqual(req_payload["customerMSISDN"], "0934567890")
+        self.assertEqual(req_payload["amount"], "2500")
+
+        conf_payload = dict(captured_payloads)["paymentConfirmation"]
+        self.assertEqual(conf_payload["OTP"], "54321")
+        self.assertEqual(conf_payload["merchantMSISDN"], "0936369425")
+
+        dep.refresh_from_db()
+        self.assertEqual(dep.status, DepositRequest.Status.COMPLETED)
+        wallet = get_or_create_wallet(self.user)
+        self.assertGreater(wallet.available_balance, Decimal("0.00"))
+
+        # Verify Native Android App Syriatel V2 APIs also accept 5-digit OTP cleanly
+        dep2 = DepositRequest.objects.create(
+            user=self.user,
+            payment_method=pm,
+            currency=self.syp,
+            amount=Decimal("1000.00"),
+            final_amount=Decimal("1000.00"),
+            status=DepositRequest.Status.PENDING,
+        )
+        tx2 = SyriatelCashTransaction.objects.create(
+            config=live_cfg,
+            transaction_id="APP-LIVE-5DIG-02",
+            user=self.user,
+            deposit=dep2,
+            merchant_msisdn="0936369425",
+            amount=1000,
+            status=SyriatelCashTransaction.Status.CREATED,
+        )
+        with patch("apps.payments.syriatel_cash.requests.post", side_effect=_fake_post):
+            app_req = self.client.post(
+                "/api/app/payments/syriatel/request/",
+                data=_json_lib.dumps({"transaction_id": tx2.transaction_id, "phone": "0934567890"}),
+                content_type="application/json",
+            )
+            self.assertEqual(app_req.status_code, 200)
+            self.assertEqual(app_req.json()["status"], "success")
+
+            app_conf = self.client.post(
+                "/api/app/payments/syriatel/confirm/",
+                data=_json_lib.dumps({"transaction_id": tx2.transaction_id, "OTP": "12345"}),
+                content_type="application/json",
+            )
+            self.assertEqual(app_conf.status_code, 200)
+            self.assertTrue(app_conf.json()["is_paid"])

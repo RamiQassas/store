@@ -6,7 +6,7 @@ from decimal import Decimal
 import requests
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -42,6 +42,11 @@ def _is_staff_or_admin(user) -> bool:
 def _get_or_create_default_syriatel_config(store=None) -> SyriatelCashConfig:
     client = SyriatelCashClient.from_integration(store=store)
     return client.config
+
+
+def _ensure_syriatel_tx_access(request, tx: SyriatelCashTransaction) -> None:
+    if (tx.order_id or tx.deposit_id) and tx.user_id and tx.user_id != request.user.id and not _is_staff_or_admin(request.user):
+        raise Http404("العملية غير موجودة")
 
 
 def _expire_syriatel_tx_if_needed(tx: SyriatelCashTransaction) -> tuple[bool, int]:
@@ -173,6 +178,7 @@ def syriatel_checkout_view(request, transaction_id: str):
     - Step 2: Enter SMS `OTP` -> calls `paymentConfirmation`, or click Resend OTP -> calls `resendOTP`.
     """
     tx = get_object_or_404(SyriatelCashTransaction, transaction_id=str(transaction_id))
+    _ensure_syriatel_tx_access(request, tx)
     is_expired, remaining_seconds = _expire_syriatel_tx_if_needed(tx)
     success_redirect_url, cancel_redirect_url = _build_syriatel_redirect_urls(tx)
 
@@ -248,6 +254,7 @@ def syriatel_payment_request_ajax(request, transaction_id: str):
     AJAX endpoint for Syriatel Cash Step 2 (`paymentRequest`).
     """
     tx = get_object_or_404(SyriatelCashTransaction, transaction_id=str(transaction_id))
+    _ensure_syriatel_tx_access(request, tx)
     is_expired, _ = _expire_syriatel_tx_if_needed(tx)
     if is_expired:
         _, cancel_url = _build_syriatel_redirect_urls(tx)
@@ -296,6 +303,7 @@ def syriatel_payment_confirm_ajax(request, transaction_id: str):
     AJAX endpoint for Syriatel Cash Step 3 (`paymentConfirmation`).
     """
     tx = get_object_or_404(SyriatelCashTransaction, transaction_id=str(transaction_id))
+    _ensure_syriatel_tx_access(request, tx)
     is_expired, _ = _expire_syriatel_tx_if_needed(tx)
     if is_expired:
         _, cancel_url = _build_syriatel_redirect_urls(tx)
@@ -347,6 +355,7 @@ def syriatel_resend_otp_ajax(request, transaction_id: str):
     AJAX endpoint for Syriatel Cash Step 4 (`resendOTP`).
     """
     tx = get_object_or_404(SyriatelCashTransaction, transaction_id=str(transaction_id))
+    _ensure_syriatel_tx_access(request, tx)
     is_expired, rem_sec = _expire_syriatel_tx_if_needed(tx)
     if is_expired:
         _, cancel_url = _build_syriatel_redirect_urls(tx)
@@ -384,6 +393,7 @@ def syriatel_transaction_status_ajax(request, transaction_id: str):
     connection-drop retry if `delivery_uncertain` is active.
     """
     tx = get_object_or_404(SyriatelCashTransaction, transaction_id=str(transaction_id))
+    _ensure_syriatel_tx_access(request, tx)
     if tx.delivery_uncertain:
         client = SyriatelCashClient(tx.config)
         client.execute_scheduled_retry(tx)

@@ -695,7 +695,7 @@ class PaymentGatewayIntegration(TimeStampedModel):
             try:
                 import os
                 m_msisdn = (self.terminal_id or os.environ.get("SYRIATEL_CASH_MERCHANT_MSISDN") or "").strip()
-                b_url = (self.base_url or os.environ.get("SYRIATEL_CASH_BASE_URL") or "https://merchants.syriatel.sy:1443/ePayment_external_Json_test/rs/ePaymentExternalModule").strip()
+                b_url = (self.base_url or os.environ.get("SYRIATEL_CASH_BASE_URL") or "https://merchants.syriatel.sy:1443/ePayment_external_Json/rs/ePaymentExternalModule").strip()
                 u_name = (self.api_key or os.environ.get("SYRIATEL_CASH_USERNAME") or "").strip()
                 pwd = (self.api_secret or os.environ.get("SYRIATEL_CASH_PASSWORD") or "").strip()
 
@@ -714,16 +714,20 @@ class PaymentGatewayIntegration(TimeStampedModel):
                         extra_settings=self.settings if isinstance(self.settings, dict) else {},
                     )
                 else:
-                    if m_msisdn:
+                    if m_msisdn and m_msisdn != cfg.merchant_msisdn:
                         cfg.merchant_msisdn = m_msisdn
-                    if u_name:
+                    if u_name and u_name != cfg.username:
                         cfg.username = u_name
+                        cfg.cached_token = ""
+                        cfg.token_expires_at = None
                     if pwd and pwd != cfg.password:
                         cfg.password = pwd
                         cfg.cached_token = ""
                         cfg.token_expires_at = None
-                    if b_url:
+                    if b_url and b_url != cfg.base_url:
                         cfg.base_url = b_url
+                        cfg.cached_token = ""
+                        cfg.token_expires_at = None
                     cfg.is_active = self.is_active
                     if isinstance(self.settings, dict) and self.settings:
                         merged = dict(cfg.extra_settings or {})

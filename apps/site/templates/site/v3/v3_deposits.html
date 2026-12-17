@@ -793,7 +793,7 @@ function updateMethodDetailsView() {
     } else if (activeMethodData.isUnlimited) {
       limitStr += ` • بلا حدود للوسيلة`;
     }
-    if (activeMethodData.gatewayProvider === 'mtn_pay') {
+    if (activeMethodData.gatewayProvider === 'mtn_pay' || (activeMethodData.gatewayProvider === 'syriatel_cash' && !activeMethodData.isUnlimited)) {
       limitStr += ` (الحد اليومي للشراء: 50,000 ل.س)`;
     }
     limitsHint.innerText = limitStr;

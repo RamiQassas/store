@@ -156,7 +156,7 @@ def normalize_syriatel_base_url(raw_url: str) -> str:
         ).strip().rstrip("/")
         if env_url and env_url.lower() not in _LEGACY_SYRIATEL_PLACEHOLDER_URLS:
             return env_url
-        return SYRIATEL_STAGE_BASE_URL
+        return SYRIATEL_PROD_BASE_URL
     return cleaned
 
 
@@ -510,7 +510,7 @@ class SyriatelCashClient:
         base_url = normalize_syriatel_base_url(
             (gw.base_url if gw and gw.base_url else "")
             or getattr(settings, "SYRIATEL_CASH_BASE_URL", "")
-            or os.environ.get("SYRIATEL_CASH_BASE_URL", SYRIATEL_STAGE_BASE_URL)
+            or os.environ.get("SYRIATEL_CASH_BASE_URL", SYRIATEL_PROD_BASE_URL)
         )
         extra = (gw.settings if (gw and isinstance(gw.settings, dict)) else {}) or {}
 
@@ -526,7 +526,7 @@ class SyriatelCashClient:
                 merchant_msisdn=merchant_msisdn,
                 username=username,
                 password=password,
-                base_url=base_url or "https://merchants.syriatel.sy/api",
+                base_url=base_url or SYRIATEL_PROD_BASE_URL,
                 is_active=bool(gw.is_active) if gw else True,
                 extra_settings=extra,
             )
@@ -547,7 +547,9 @@ class SyriatelCashClient:
                 changed_fields.extend(["password", "cached_token", "token_expires_at"])
             if base_url and cfg.base_url != base_url:
                 cfg.base_url = base_url
-                changed_fields.append("base_url")
+                cfg.cached_token = ""
+                cfg.token_expires_at = None
+                changed_fields.extend(["base_url", "cached_token", "token_expires_at"])
             if extra and cfg.extra_settings != extra:
                 merged = dict(cfg.extra_settings or {})
                 merged.update(extra)
@@ -1161,8 +1163,8 @@ class SyriatelCashClient:
         clean_otp = "".join(
             ch for ch in str(otp_code or "").translate(_ARABIC_DIGITS_MAP).strip() if ch.isascii() and ch.isdigit()
         )
-        if len(clean_otp) != 6:
-            raise SyriatelCashError.local("SYR-1007", "يرجى إدخال رمز التحقق المكون من 6 أرقام.", action="invalid_otp")
+        if len(clean_otp) < 4 or len(clean_otp) > 8:
+            raise SyriatelCashError.local("SYR-1007", "يرجى إدخال رمز التحقق الصحيح المكون من 4 إلى 6 أرقام.", action="invalid_otp")
 
         # Check 10-minute OTP validity window locally if not already confirmed
         if (

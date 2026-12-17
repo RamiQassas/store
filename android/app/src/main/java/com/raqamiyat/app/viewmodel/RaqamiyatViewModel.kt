@@ -1482,10 +1482,10 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun confirmSyriatelOtp(otpCode: String) {
         val syr = _uiState.value.pendingSyriatelState ?: return
-        val cleanCode = DigitNormalizer.digitsOnly(otpCode.trim(), 6)
-        if (cleanCode.length != 6) {
+        val cleanCode = DigitNormalizer.digitsOnly(otpCode.trim(), 8)
+        if (cleanCode.length !in 4..8) {
             _uiState.update {
-                it.copy(pendingSyriatelState = syr.copy(errorMessage = "يرجى إدخال رمز التحقق المكون من 6 أرقام."))
+                it.copy(pendingSyriatelState = syr.copy(errorMessage = "يرجى إدخال رمز التحقق المرسل عبر SMS (4 إلى 6 أرقام)."))
             }
             return
         }

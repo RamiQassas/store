@@ -25,13 +25,13 @@ import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
 import com.raqamiyat.app.model.DigitNormalizer
 
-private fun extractStandaloneOtp6(raw: String): String {
+private fun extractStandaloneOtp(raw: String, minLength: Int = 6, maxLength: Int = 6): String {
     val norm = DigitNormalizer.toAsciiDigits(raw).trim()
-    // Only auto-accept pure 6-digit string OR explicit verification context
-    if (Regex("^\\d{6}$").matches(norm)) return norm
-    Regex("(?:رمز|كود|code|otp|pin|verification|تحقق)[^\\d]{0,16}(\\d{6})", RegexOption.IGNORE_CASE)
+    val exactRx = Regex("^\\d{$minLength,$maxLength}$")
+    if (exactRx.matches(norm)) return norm
+    Regex("(?:رمز|كود|code|otp|pin|verification|تحقق)[^\\d]{0,16}(\\d{$minLength,$maxLength})", RegexOption.IGNORE_CASE)
         .find(norm)?.let { return it.groupValues[1] }
-    Regex("\\b(\\d{6})\\b").find(norm)?.let {
+    Regex("\\b(\\d{$minLength,$maxLength})\\b").find(norm)?.let {
         if (norm.length <= 120) return it.groupValues[1]
     }
     return ""
@@ -46,6 +46,8 @@ private fun extractStandaloneOtp6(raw: String): String {
 fun SmsOtpUserConsentListener(
     active: Boolean,
     restartKey: Int = 0,
+    minLength: Int = 6,
+    maxLength: Int = 6,
     onStatusChange: ((String) -> Unit)? = null,
     onOtpDetected: (String) -> Unit
 ) {
@@ -75,8 +77,8 @@ fun SmsOtpUserConsentListener(
     ) { result ->
         if (result.resultCode == Activity.RESULT_OK) {
             val smsBody = result.data?.getStringExtra(SmsRetriever.EXTRA_SMS_MESSAGE).orEmpty()
-            val code = extractStandaloneOtp6(smsBody)
-            if (code.length == 6) {
+            val code = extractStandaloneOtp(smsBody, minLength = minLength, maxLength = maxLength)
+            if (code.length in minLength..maxLength) {
                 callback(code)
             }
         } else {
@@ -141,6 +143,8 @@ fun ClipboardResumeOtpDetector(
     active: Boolean,
     sessionKey: String,
     currentCode: String,
+    minLength: Int = 6,
+    maxLength: Int = 6,
     onOtpDetected: (String) -> Unit
 ) {
     if (!active) return
@@ -161,8 +165,8 @@ fun ClipboardResumeOtpDetector(
             } else if (event == Lifecycle.Event.ON_RESUME && latestCode.isEmpty()) {
                 val clipText = runCatching { clipboard.getText()?.text.orEmpty().trim() }.getOrDefault("")
                 if (clipText.isNotBlank() && clipText != baselineClipboard) {
-                    val otp = extractStandaloneOtp6(clipText)
-                    if (otp.length == 6) {
+                    val otp = extractStandaloneOtp(clipText, minLength = minLength, maxLength = maxLength)
+                    if (otp.length in minLength..maxLength) {
                         baselineClipboard = clipText
                         callback(otp)
                     }

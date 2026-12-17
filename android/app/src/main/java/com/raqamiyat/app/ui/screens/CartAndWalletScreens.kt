@@ -905,8 +905,8 @@ fun WalletAndGatewaysScreen(
                                     text = "الشحن عبر ${gw.name}",
                                     color = RaqTextPrimary,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 15.sp,
-                                    maxLines = 2,
+                                    fontSize = 14.5.sp,
+                                    maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1456,6 +1456,12 @@ fun MtnCashOtpBottomSheet(
 // ═══════════════════════════════════════════════════════════════════════════
 // 4. PREMIUM FINTECH SYRIATEL CASH SHEET (2-Step Progress + 6-Box Code UI)
 // ═══════════════════════════════════════════════════════════════════════════
+private fun extractSyriatelOtpDigits(raw: String): String {
+    val normalized = com.raqamiyat.app.model.DigitNormalizer.toAsciiDigits(raw).trim()
+    Regex("\\b(\\d{4,6})\\b").find(normalized)?.let { return it.groupValues[1] }
+    return normalized.filter { it in '0'..'9' }.take(8)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SyriatelCashOtpBottomSheet(
@@ -1471,7 +1477,9 @@ fun SyriatelCashOtpBottomSheet(
 
     SmsOtpUserConsentListener(
         active = syrState.step == 2,
-        restartKey = smsRestartCounter
+        restartKey = smsRestartCounter,
+        minLength = 4,
+        maxLength = 6
     ) { detected ->
         otpInput = detected
         viewModel.showToast("تم التقاط رمز التأكيد من رسالة سيريتل تلقائياً ✓")
@@ -1479,7 +1487,9 @@ fun SyriatelCashOtpBottomSheet(
     ClipboardResumeOtpDetector(
         active = syrState.step == 2,
         sessionKey = "syr_${syrState.transactionId}_${syrState.step}",
-        currentCode = otpInput
+        currentCode = otpInput,
+        minLength = 4,
+        maxLength = 6
     ) { detected ->
         otpInput = detected
         viewModel.showToast("تم لصق رمز التأكيد الجديد ✓")
@@ -1665,7 +1675,7 @@ fun SyriatelCashOtpBottomSheet(
                 }
             } else {
                 Text(
-                    text = "أدخل رمز التأكيد (6 أرقام) الذي وصلك من سيريتل إلى ${syrState.phone}:",
+                    text = "أدخل رمز التأكيد المرسل برسالة SMS من سيريتل إلى ${syrState.phone}:",
                     color = RaqTextSecondary,
                     fontSize = 13.sp,
                     lineHeight = 20.sp
@@ -1695,24 +1705,61 @@ fun SyriatelCashOtpBottomSheet(
                         )
                     }
                 }
-                EditableSegmentedOtpInput(
-                    code = otpInput,
-                    onCodeChange = { otpInput = it },
-                    accent = syrAccent,
-                    onPasteClick = {
-                        val pasted = runCatching { clipboardManager.getText()?.text.orEmpty() }.getOrDefault("")
-                        val extracted = extractSixDigitOtp(pasted)
-                        if (extracted.length == 6) {
-                            otpInput = extracted
-                            viewModel.showToast("تم لصق الرمز ✓")
-                        } else {
-                            viewModel.showToast("لا يوجد رمز من 6 أرقام في الحافظة")
+                OutlinedTextField(
+                    value = otpInput,
+                    onValueChange = { raw ->
+                        otpInput = com.raqamiyat.app.model.DigitNormalizer.digitsOnly(raw, 8)
+                    },
+                    label = { Text("رمز التحقق (OTP)", color = RaqTextMuted, fontSize = 12.5.sp) },
+                    placeholder = { Text("••••••", color = RaqTextMuted.copy(alpha = 0.5f)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    textStyle = LocalTextStyle.current.copy(
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = RaqTextPrimary,
+                        letterSpacing = 6.sp,
+                        textAlign = TextAlign.Center
+                    ),
+                    trailingIcon = {
+                        Surface(
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .clip(RoundedCornerShape(RaqRadius.pill))
+                                .bounceClick {
+                                    val pasted = runCatching { clipboardManager.getText()?.text.orEmpty() }.getOrDefault("")
+                                    val extracted = extractSyriatelOtpDigits(pasted)
+                                    if (extracted.length in 4..8) {
+                                        otpInput = extracted
+                                        viewModel.showToast("تم لصق الرمز ✓")
+                                    } else {
+                                        viewModel.showToast("لا يوجد رمز تحقق صالح في الحافظة")
+                                    }
+                                },
+                            shape = RoundedCornerShape(RaqRadius.pill),
+                            color = syrAccent.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = "لصق سريع",
+                                color = syrAccent,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
                         }
-                    }
+                    },
+                    shape = RoundedCornerShape(RaqRadius.md),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = syrAccent,
+                        unfocusedBorderColor = RaqBorderSubtle,
+                        focusedContainerColor = RaqCardElevated,
+                        unfocusedContainerColor = RaqCardElevated
+                    ),
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Button(
                     onClick = { viewModel.confirmSyriatelOtp(otpInput) },
-                    enabled = !syrState.isBusy && otpInput.length == 6,
+                    enabled = !syrState.isBusy && otpInput.length in 4..8,
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = RaqEmerald, contentColor = Color.White),
                     modifier = Modifier.fillMaxWidth().height(54.dp)
