@@ -287,6 +287,29 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                     }
                 }
                 val feeUsd = g.optDouble("fee_usd", 0.0)
+                val detailsArr = g.optJSONArray("area_details")
+                val areaDetails = buildList {
+                    if (detailsArr != null) {
+                        for (k in 0 until detailsArr.length()) {
+                            val d = detailsArr.optJSONObject(k) ?: continue
+                            val nm = d.optString("name").trim()
+                            if (nm.isEmpty()) continue
+                            val hasCustom = d.optBoolean("has_custom_fee", false)
+                            val customVal = if (d.has("custom_fee_usd") && !d.isNull("custom_fee_usd")) d.optDouble("custom_fee_usd", 0.0) else null
+                            val effUsd = d.optDouble("effective_fee_usd", feeUsd)
+                            add(
+                                AreaShippingModel(
+                                    name = nm,
+                                    hasCustomFee = hasCustom,
+                                    customFeeUsd = customVal,
+                                    effectiveFeeUsd = effUsd,
+                                    effectiveFeeSyp = d.optDouble("effective_fee_syp", effUsd * sypRate),
+                                    isFree = d.optBoolean("is_free", effUsd == 0.0)
+                                )
+                            )
+                        }
+                    }
+                }
                 add(
                     GovernorateShippingModel(
                         code = g.optString("code"),
@@ -298,7 +321,8 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                         sameDay = g.optBoolean("same_day", g.optString("code") == "aleppo"),
                         eta = g.optString("eta", "24 - 48 ساعة"),
                         enabled = g.optBoolean("enabled", true),
-                        areas = areas
+                        areas = areas,
+                        areaDetails = areaDetails
                     )
                 )
             }

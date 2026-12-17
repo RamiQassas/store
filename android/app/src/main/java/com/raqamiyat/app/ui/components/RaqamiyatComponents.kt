@@ -1340,6 +1340,10 @@ fun SyrianDeliveryLocationCard(
         }
     }
 
+    val (effectiveFeeUsd, effectiveIsFree, isAreaOverride) = remember(selectedGov, value.area) {
+        selectedGov.resolveShippingForArea(value.area)
+    }
+
     Surface(
         shape = RoundedCornerShape(RaqRadius.xl),
         color = RaqCardSurface,
@@ -1361,8 +1365,8 @@ fun SyrianDeliveryLocationCard(
                     Text("عنوان التوصيل داخل سوريا", color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
                 }
                 StatusChipBadge(
-                    text = if (selectedGov.isFree) "مجاني" else CurrencyFormatter.formatPrimary(selectedGov.feeUsd, preferredCurrency, sypRate),
-                    accent = if (selectedGov.isFree) RaqEmerald else RaqGold
+                    text = if (effectiveIsFree) "مجاني" else CurrencyFormatter.formatPrimary(effectiveFeeUsd, preferredCurrency, sypRate),
+                    accent = if (effectiveIsFree) RaqEmerald else RaqGold
                 )
             }
 
@@ -1436,9 +1440,9 @@ fun SyrianDeliveryLocationCard(
                 }
             }
 
-            // Creative Aleppo Free Same-Day Delivery Celebration Banner vs Paid Inter-City Banner
+            // Creative Free Same-Day / Free Delivery Banner vs Paid Inter-City or Custom District Banner
             AnimatedVisibility(
-                visible = selectedGov.isAleppo || selectedGov.isFree,
+                visible = effectiveIsFree,
                 enter = fadeIn(tween(300)) + expandVertically(),
                 exit = fadeOut(tween(180)) + shrinkVertically()
             ) {
@@ -1476,7 +1480,11 @@ fun SyrianDeliveryLocationCard(
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = if (selectedGov.isAleppo) "توصيل مجاني بنفس اليوم في حلب! ⚡" else "توصيل مجاني متاح إلى ${selectedGov.name}!",
+                                text = when {
+                                    isAreaOverride && value.area.isNotBlank() -> "توصيل مجاني إلى ${value.area}! ⚡"
+                                    selectedGov.isAleppo -> "توصيل مجاني بنفس اليوم في حلب! ⚡"
+                                    else -> "توصيل مجاني متاح إلى ${selectedGov.name}!"
+                                },
                                 color = RaqEmerald,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 13.5.sp
@@ -1492,7 +1500,7 @@ fun SyrianDeliveryLocationCard(
             }
 
             AnimatedVisibility(
-                visible = !selectedGov.isAleppo && !selectedGov.isFree,
+                visible = !effectiveIsFree,
                 enter = fadeIn(tween(240)) + expandVertically(),
                 exit = fadeOut(tween(150)) + shrinkVertically()
             ) {
@@ -1507,11 +1515,24 @@ fun SyrianDeliveryLocationCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("شحن مؤمّن إلى ${selectedGov.name}", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-                            Text("المدة المتوقعة: ${selectedGov.eta}", color = RaqTextMuted, fontSize = 11.sp)
+                            Text(
+                                text = if (isAreaOverride && value.area.isNotBlank()) {
+                                    "توصيل إلى ${selectedGov.name} — ${value.area}"
+                                } else {
+                                    "شحن مؤمّن إلى ${selectedGov.name}"
+                                },
+                                color = RaqTextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.5.sp
+                            )
+                            Text(
+                                text = (if (isAreaOverride) "تسعيرة المنطقة المعتمدة • " else "حسب تسعيرة المحافظة • ") + selectedGov.eta,
+                                color = RaqTextMuted,
+                                fontSize = 11.sp
+                            )
                         }
                         Text(
-                            text = "${CurrencyFormatter.formatPrimary(selectedGov.feeUsd, preferredCurrency, sypRate)}",
+                            text = "${CurrencyFormatter.formatPrimary(effectiveFeeUsd, preferredCurrency, sypRate)}",
                             color = RaqGold,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 14.sp
@@ -1554,8 +1575,33 @@ fun SyrianDeliveryLocationCard(
                         modifier = Modifier.background(RaqDeepNavy)
                     ) {
                         selectedGov.areas.forEach { areaItem ->
+                            val (aFee, aFree, aCustom) = selectedGov.resolveShippingForArea(areaItem)
                             DropdownMenuItem(
-                                text = { Text(areaItem, color = RaqTextPrimary) },
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(areaItem, color = RaqTextPrimary)
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(
+                                            text = when {
+                                                aCustom && aFree -> "مجاني"
+                                                aCustom -> CurrencyFormatter.formatPrimary(aFee, preferredCurrency, sypRate)
+                                                aFree -> "مجاني"
+                                                else -> CurrencyFormatter.formatPrimary(aFee, preferredCurrency, sypRate)
+                                            },
+                                            color = when {
+                                                aFree -> RaqEmerald
+                                                aCustom -> RaqGold
+                                                else -> RaqTextMuted
+                                            },
+                                            fontSize = 11.5.sp,
+                                            fontWeight = if (aCustom) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    }
+                                },
                                 onClick = {
                                     showAreaDropdown = false
                                     onChange(value.copy(area = areaItem, isManualArea = false))

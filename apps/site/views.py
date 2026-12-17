@@ -9886,7 +9886,7 @@ def _api_app_create_order_impl(request):
         resolve_variant_provider_and_product,
         mark_variant_unavailable,
     )
-    from apps.orders.syria_shipping import compute_governorate_shipping_fee
+    from apps.orders.syria_shipping import compute_delivery_shipping_details
     from apps.payments.models import PaymentGatewayIntegration
     from apps.payments.gateways import gateway_for, PaymentGatewayError
     from apps.wallets.services import get_or_create_wallet
@@ -9964,11 +9964,12 @@ def _api_app_create_order_impl(request):
     canonical_gov = ship_gov
     shipping_eta = ""
     is_free_shipping = False
+    shipping_fee_source = "governorate"
     if ship_gov:
         try:
             saved_shipping_overrides = KYCSettings.get_settings().governorate_shipping_fees
-            shipping_fee_usd, canonical_gov, is_free_shipping, shipping_eta = compute_governorate_shipping_fee(
-                ship_gov, saved_overrides=saved_shipping_overrides
+            shipping_fee_usd, canonical_gov, is_free_shipping, shipping_eta, shipping_fee_source = compute_delivery_shipping_details(
+                ship_gov, saved_overrides=saved_shipping_overrides, area_raw=ship_area
             )
         except ValueError as ship_err:
             return JsonResponse({"status": "error", "message": str(ship_err)}, status=400)
@@ -10013,6 +10014,7 @@ def _api_app_create_order_impl(request):
         shipping_meta["shipping_eta"] = shipping_eta
     shipping_meta["shipping_fee_usd"] = float(shipping_fee_usd)
     shipping_meta["shipping_is_free"] = bool(is_free_shipping)
+    shipping_meta["shipping_fee_source"] = shipping_fee_source
 
     def _safe_uuid(val):
         try:
@@ -16428,9 +16430,57 @@ def control_shipping_settings(request):
         is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest" or request.POST.get("is_ajax") == "1"
         existing = dict(settings_obj.governorate_shipping_fees or {})
 
+        def _gov_area_details_for(code_key):
+            rates_all = settings_obj.get_shipping_rates(syp_rate=syp_buy_rate)
+            for item in rates_all:
+                if item.get("code") == code_key:
+                    return item.get("area_details", []), item.get("areas", [])
+            return [], []
+
+        if action == "set_area_fee":
+            gov_code = request.POST.get("gov_code", "").strip()
+            area_name = request.POST.get("area_name", "").strip()
+            fee_raw = str(request.POST.get("area_fee", "")).strip()
+            area_free = request.POST.get("area_free") in ("on", "1", "true")
+            g_def = gov_map.get(gov_code)
+            if not g_def or not area_name:
+                if is_ajax:
+                    return JsonResponse({"status": "error", "message": "بيانات المنطقة غير صالحة"}, status=400)
+                return redirect("control_shipping_settings")
+            ov = dict(existing.get(gov_code) or {})
+            area_fees = dict(ov.get("area_fees") or {})
+            if not fee_raw and not area_free:
+                # Inherit Governorate pricing cleanly
+                area_fees.pop(area_name, None)
+                msg_text = f"أصبحت منطقة ({area_name}) تتبع تسعيرة محافظة {g_def['name']}"
+            elif area_free:
+                area_fees[area_name] = {"fee_usd": 0.0, "is_free": True}
+                msg_text = f"تم تحديد توصيل مجاني ($0) لمنطقة ({area_name})"
+            else:
+                try:
+                    f_val = float(max(Decimal("0.00"), Decimal(fee_raw)).quantize(Decimal("0.01")))
+                except Exception:
+                    if is_ajax:
+                        return JsonResponse({"status": "error", "message": "أدخل مبلغاً صحيحاً بالدولار"}, status=400)
+                    messages.error(request, "أدخل مبلغاً صحيحاً بالدولار.")
+                    return redirect("control_shipping_settings")
+                area_fees[area_name] = {"fee_usd": f_val, "is_free": f_val == 0.0}
+                msg_text = f"تم تحديد رسوم ({area_name}) إلى ${f_val:.2f}"
+            ov["area_fees"] = area_fees
+            existing[gov_code] = ov
+            settings_obj.governorate_shipping_fees = existing
+            settings_obj.save(update_fields=["governorate_shipping_fees", "updated_at"])
+            _clear_feed_caches()
+            details, raw_list = _gov_area_details_for(gov_code)
+            if is_ajax:
+                return JsonResponse({"status": "ok", "area_details": details, "areas": raw_list, "message": msg_text})
+            messages.success(request, msg_text)
+            return redirect("control_shipping_settings")
+
         if action == "add_area":
             gov_code = request.POST.get("gov_code", "").strip()
             area_name = request.POST.get("area_name", "").strip()
+            fee_raw = str(request.POST.get("area_fee", "")).strip()
             g_def = gov_map.get(gov_code)
             if not g_def or not area_name:
                 if is_ajax:
@@ -16442,12 +16492,21 @@ def control_shipping_settings(request):
             if area_name not in base_areas:
                 base_areas.append(area_name)
             ov["areas"] = _clean_areas_list(base_areas)
+            if fee_raw:
+                try:
+                    f_val = float(max(Decimal("0.00"), Decimal(fee_raw)).quantize(Decimal("0.01")))
+                    area_fees = dict(ov.get("area_fees") or {})
+                    area_fees[area_name] = {"fee_usd": f_val, "is_free": f_val == 0.0}
+                    ov["area_fees"] = area_fees
+                except Exception:
+                    pass
             existing[gov_code] = ov
             settings_obj.governorate_shipping_fees = existing
             settings_obj.save(update_fields=["governorate_shipping_fees", "updated_at"])
             _clear_feed_caches()
+            details, raw_list = _gov_area_details_for(gov_code)
             if is_ajax:
-                return JsonResponse({"status": "ok", "areas": ov["areas"], "message": f"تمت إضافة منطقة ({area_name}) إلى {g_def['name']}"})
+                return JsonResponse({"status": "ok", "area_details": details, "areas": raw_list, "message": f"تمت إضافة منطقة ({area_name}) إلى {g_def['name']}"})
             messages.success(request, f"تمت إضافة منطقة ({area_name}) إلى {g_def['name']} بنجاح.")
             return redirect("control_shipping_settings")
 
@@ -16462,12 +16521,19 @@ def control_shipping_settings(request):
             ov = dict(existing.get(gov_code) or {})
             base_areas = ov.get("areas") if isinstance(ov.get("areas"), list) else list(g_def["areas"])
             ov["areas"] = [a for a in _clean_areas_list(base_areas) if a != area_name]
+            area_fees = dict(ov.get("area_fees") or {})
+            area_fees.pop(area_name, None)
+            if area_fees:
+                ov["area_fees"] = area_fees
+            else:
+                ov.pop("area_fees", None)
             existing[gov_code] = ov
             settings_obj.governorate_shipping_fees = existing
             settings_obj.save(update_fields=["governorate_shipping_fees", "updated_at"])
             _clear_feed_caches()
+            details, raw_list = _gov_area_details_for(gov_code)
             if is_ajax:
-                return JsonResponse({"status": "ok", "areas": ov["areas"], "message": f"تم حذف منطقة ({area_name})"})
+                return JsonResponse({"status": "ok", "area_details": details, "areas": raw_list, "message": f"تم حذف منطقة ({area_name})"})
             messages.success(request, f"تم حذف منطقة ({area_name}) من {g_def['name']}.")
             return redirect("control_shipping_settings")
 
@@ -16477,12 +16543,14 @@ def control_shipping_settings(request):
             if g_def:
                 ov = dict(existing.get(gov_code) or {})
                 ov.pop("areas", None)
+                ov.pop("area_fees", None)
                 existing[gov_code] = ov
                 settings_obj.governorate_shipping_fees = existing
                 settings_obj.save(update_fields=["governorate_shipping_fees", "updated_at"])
                 _clear_feed_caches()
+                details, raw_list = _gov_area_details_for(gov_code)
                 if is_ajax:
-                    return JsonResponse({"status": "ok", "areas": list(g_def["areas"]), "message": f"تمت استعادة المناطق الافتراضية لمحافظة {g_def['name']}"})
+                    return JsonResponse({"status": "ok", "area_details": details, "areas": raw_list, "message": f"تمت استعادة المناطق الافتراضية لمحافظة {g_def['name']}"})
                 messages.success(request, f"تمت استعادة مناطق {g_def['name']} الافتراضية.")
             return redirect("control_shipping_settings")
 
@@ -16514,6 +16582,8 @@ def control_shipping_settings(request):
             }
             if isinstance(prev_ov.get("areas"), list):
                 item_ov["areas"] = prev_ov["areas"]
+            if isinstance(prev_ov.get("area_fees"), dict):
+                item_ov["area_fees"] = prev_ov["area_fees"]
             new_overrides[code] = item_ov
         settings_obj.governorate_shipping_fees = new_overrides
         settings_obj.save(update_fields=["governorate_shipping_fees", "updated_at"])

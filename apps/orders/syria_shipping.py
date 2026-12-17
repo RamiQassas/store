@@ -213,7 +213,7 @@ def _clean_areas_list(raw_areas):
 
 
 def build_shipping_rates_list(saved_overrides=None, syp_rate=15000.0):
-    """Returns full ordered list of Syrian governorates merged with Admin fee & area overrides."""
+    """Returns full ordered list of Syrian governorates merged with Admin fee & per-area pricing overrides."""
     overrides = saved_overrides if isinstance(saved_overrides, dict) else {}
     rate_val = float(syp_rate or 15000.0)
     out = []
@@ -232,11 +232,42 @@ def build_shipping_rates_list(saved_overrides=None, syp_rate=15000.0):
             fee_usd = 0.0
         eta = str(ov.get("eta") or g["default_eta"]).strip() or g["default_eta"]
 
-        # Admin-customized areas take precedence when explicitly saved
         if isinstance(ov.get("areas"), list):
             areas_out = _clean_areas_list(ov.get("areas"))
         else:
             areas_out = list(g["areas"])
+
+        raw_area_fees = ov.get("area_fees") if isinstance(ov.get("area_fees"), dict) else {}
+        area_details = []
+        for area_name in areas_out:
+            af = raw_area_fees.get(area_name)
+            has_custom = False
+            custom_fee_val = None
+            eff_fee = round(fee_usd, 2)
+            eff_free = bool(is_free or eff_fee == 0.0)
+            if isinstance(af, dict) and (af.get("is_free") is True or af.get("fee_usd") is not None):
+                has_custom = True
+                if af.get("is_free") is True:
+                    custom_fee_val = 0.0
+                    eff_fee = 0.0
+                    eff_free = True
+                else:
+                    try:
+                        c_val = max(0.0, float(af.get("fee_usd")))
+                        custom_fee_val = round(c_val, 2)
+                        eff_fee = custom_fee_val
+                        eff_free = (eff_fee == 0.0)
+                    except (TypeError, ValueError):
+                        has_custom = False
+                        custom_fee_val = None
+            area_details.append({
+                "name": area_name,
+                "has_custom_fee": has_custom,
+                "custom_fee_usd": custom_fee_val,
+                "effective_fee_usd": eff_fee,
+                "effective_fee_syp": round(eff_fee * rate_val, 0),
+                "is_free": eff_free,
+            })
 
         out.append({
             "code": code,
@@ -249,15 +280,22 @@ def build_shipping_rates_list(saved_overrides=None, syp_rate=15000.0):
             "eta": eta,
             "enabled": enabled,
             "areas": areas_out,
+            "area_details": area_details,
         })
     return out
 
 
-def compute_governorate_shipping_fee(governorate_raw, saved_overrides=None):
-    """Server-authoritative shipping fee calculator for any Syrian governorate code/name."""
+def compute_delivery_shipping_details(governorate_raw, saved_overrides=None, area_raw=None):
+    """
+    Hierarchical Server-Authoritative Shipping Calculator:
+      1. Resolves Governorate base fee & availability.
+      2. Checks whether `area_raw` has an explicit custom fee override -> uses final Area fee.
+      3. Otherwise falls back cleanly to Governorate base fee (including manual custom areas).
+    Returns: (fee_usd: Decimal, canonical_gov: str, is_free: bool, eta: str, fee_source: str)
+    """
     raw = str(governorate_raw or "").strip()
     if not raw:
-        return Decimal("0.00"), "", False, ""
+        return Decimal("0.00"), "", False, "", "governorate"
     g = _GOV_BY_CODE.get(raw.lower()) or _GOV_BY_NAME.get(raw)
     if not g:
         for item in SYRIAN_GOVERNORATES:
@@ -265,7 +303,7 @@ def compute_governorate_shipping_fee(governorate_raw, saved_overrides=None):
                 g = item
                 break
     if not g:
-        return Decimal("0.00"), raw, False, ""
+        return Decimal("0.00"), raw, False, "", "governorate"
 
     overrides = saved_overrides if isinstance(saved_overrides, dict) else {}
     ov = overrides.get(g["code"]) or overrides.get(g["name"]) or {}
@@ -282,5 +320,42 @@ def compute_governorate_shipping_fee(governorate_raw, saved_overrides=None):
     if is_free or fee_usd <= Decimal("0.00"):
         fee_usd = Decimal("0.00")
         is_free = True
+
+    fee_source = "governorate"
+    area_clean = str(area_raw or "").strip()
+    if area_clean and isinstance(ov.get("area_fees"), dict):
+        area_fees_map = ov.get("area_fees")
+        af = area_fees_map.get(area_clean)
+        if not af:
+            for k, v in area_fees_map.items():
+                if str(k).strip() == area_clean:
+                    af = v
+                    break
+        if isinstance(af, dict) and (af.get("is_free") is True or af.get("fee_usd") is not None):
+            if af.get("is_free") is True:
+                fee_usd = Decimal("0.00")
+                is_free = True
+                fee_source = "area"
+            else:
+                try:
+                    a_dec = Decimal(str(af.get("fee_usd"))).quantize(Decimal("0.01"))
+                    if a_dec <= Decimal("0.00"):
+                        fee_usd = Decimal("0.00")
+                        is_free = True
+                    else:
+                        fee_usd = a_dec
+                        is_free = False
+                    fee_source = "area"
+                except Exception:
+                    pass
+
     eta = str(ov.get("eta") or g["default_eta"]).strip()
-    return fee_usd.quantize(Decimal("0.01")), g["name"], is_free, eta
+    return fee_usd.quantize(Decimal("0.01")), g["name"], is_free, eta, fee_source
+
+
+def compute_governorate_shipping_fee(governorate_raw, saved_overrides=None, area_raw=None):
+    """Backwards-compatible wrapper returning (fee_usd, canonical_gov, is_free, eta)."""
+    fee_usd, canonical_gov, is_free, eta, _ = compute_delivery_shipping_details(
+        governorate_raw, saved_overrides=saved_overrides, area_raw=area_raw
+    )
+    return fee_usd, canonical_gov, is_free, eta

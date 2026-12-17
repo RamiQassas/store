@@ -1,14 +1,16 @@
 {% extends "site/control_base.html" %}
 {% load static site_tags %}
 
-{% block title %}إعدادات التوصيل والمحافظات السورية | Raqamiyat Admin{% endblock %}
+{% block title %}نظام تسعير التوصيل والمناطق السورية | Raqamiyat Admin{% endblock %}
 
 {% block control_content %}
 <div class="page-head flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
     <div>
-        <span class="eyebrow">Syria Logistics & Delivery</span>
-        <h1 class="text-xl font-bold">إدارة رسوم التوصيل والمناطق السورية</h1>
-        <p class="text-muted text-xs mt-1">حدد أجور الشحن بالدولار (وتُحسب تلقائياً بالليرة السورية بسعر {{ syp_rate|floatformat:"0" }} ل.س)، وأضف أو احذف المناطق والأحياء لكل محافظة لمزامنتها مباشرة مع تطبيق الأندرويد.</p>
+        <span class="eyebrow">Hierarchical Syria Delivery System</span>
+        <h1 class="text-xl font-bold">نظام تسعير المحافظات والمناطق السورية</h1>
+        <p class="text-muted text-xs mt-1">
+            التسعير الهرمي الذكي: تحدد أولاً <strong>تسعيرة المحافظة الأساسية</strong>، ويمكنك تخصيص <strong>تسعيرة نهائية لأي منطقة</strong> داخلها (أو تركها لتوريث تسعيرة المحافظة تلقائياً). سعر الصرف: {{ syp_rate|floatformat:"0" }} ل.س.
+        </p>
     </div>
     <div class="flex items-center gap-2">
         <form method="post" onsubmit="return confirm('هل تريد استعادة الأسعار والمناطق الافتراضية لجميع المحافظات السورية؟');" style="margin:0;">
@@ -24,13 +26,38 @@
     </div>
 </div>
 
-<form method="post" id="shippingSaveAllForm" class="mt-6">
+<!-- Quick Search Filter + Hierarchy Hint -->
+<div class="mt-5 p-3.5 rounded-2xl bg-slate-900/70 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="relative flex-1 max-w-md">
+        <i class="fas fa-search absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+        <input
+            type="text"
+            id="govFilterInput"
+            oninput="filterGovernorates(this.value)"
+            placeholder="ابحث عن محافظة أو اسم منطقة (مثال: الفرقان، المزة، عفرين)..."
+            class="input input-sm w-full bg-slate-950 border-slate-700 text-xs text-white pr-8"
+        >
+    </div>
+    <div class="flex flex-wrap items-center gap-2 text-[11px]">
+        <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
+            <i class="fas fa-layer-group text-slate-400 ml-1"></i> يتبع المحافظة (توريث تلقائي)
+        </span>
+        <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">
+            <i class="fas fa-tag ml-1"></i> تسعيرة منطقة مخصصة
+        </span>
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            <i class="fas fa-bolt ml-1"></i> توصيل مجاني
+        </span>
+    </div>
+</div>
+
+<form method="post" id="shippingSaveAllForm" class="mt-5">
     {% csrf_token %}
     <input type="hidden" name="action" value="save_all">
 
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5" id="governoratesGrid">
         {% for gov in governorates %}
-        <div class="management-card p-5 flex flex-col justify-between gap-4 border {% if gov.is_aleppo %}border-emerald-500/40 bg-emerald-950/15{% else %}border-white/5{% endif %}">
+        <div class="gov-card management-card p-5 flex flex-col justify-between gap-4 border {% if gov.is_aleppo %}border-emerald-500/40 bg-emerald-950/15{% else %}border-white/5{% endif %}" data-gov-name="{{ gov.name }}" data-gov-code="{{ gov.code }}">
             <div class="flex items-start justify-between gap-3 pb-3 border-b border-white/5">
                 <div class="flex items-center gap-2.5">
                     <div class="w-10 h-10 rounded-xl {% if gov.is_aleppo %}bg-emerald-500/15 text-emerald-400 border border-emerald-500/30{% else %}bg-cyan/10 text-cyan border border-cyan/20{% endif %} flex items-center justify-center shrink-0">
@@ -38,12 +65,12 @@
                     </div>
                     <div>
                         <div class="flex items-center gap-2">
-                            <h3 class="font-bold text-sm text-white">{{ gov.name }}</h3>
+                            <h3 class="font-bold text-base text-white">{{ gov.name }}</h3>
                             {% if gov.is_aleppo %}
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">المركز • بنفس اليوم</span>
                             {% endif %}
                         </div>
-                        <span class="text-[11px] text-slate-400"><span id="area_count_{{ gov.code }}">{{ gov.areas|length }}</span> منطقة مسجلة</span>
+                        <span class="text-[11px] text-slate-400"><span id="area_count_{{ gov.code }}">{{ gov.area_details|length }}</span> منطقة مسجلة</span>
                     </div>
                 </div>
 
@@ -53,12 +80,13 @@
                 </label>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
+            <!-- Level 1: Governorate Base Pricing -->
+            <div class="grid grid-cols-2 gap-3 bg-white/[0.02] p-3 rounded-xl border border-white/5">
                 <div>
-                    <label class="block text-[11px] text-slate-400 mb-1">رسوم الشحن ($ USD)</label>
+                    <label class="block text-[11px] text-slate-300 font-semibold mb-1">1️⃣ تسعيرة المحافظة الأساسية ($)</label>
                     <input
                         type="number"
-                        step="0.5"
+                        step="0.25"
                         min="0"
                         name="fee_{{ gov.code }}"
                         id="fee_{{ gov.code }}"
@@ -72,7 +100,7 @@
                 </div>
 
                 <div>
-                    <label class="block text-[11px] text-slate-400 mb-1">مدة التوصيل المتوقعة</label>
+                    <label class="block text-[11px] text-slate-300 font-semibold mb-1">مدة التوصيل المتوقعة</label>
                     <input
                         type="text"
                         name="eta_{{ gov.code }}"
@@ -80,63 +108,79 @@
                         placeholder="مثال: 24-48 ساعة"
                         class="input input-sm w-full bg-slate-900 border-slate-700 text-xs text-slate-100 px-3"
                     >
+                    <label class="flex items-center gap-2 cursor-pointer select-none mt-2">
+                        <input
+                            type="checkbox"
+                            name="free_{{ gov.code }}"
+                            {% if gov.is_free %}checked{% endif %}
+                            onchange="toggleFreeFee('{{ gov.code }}', this.checked)"
+                            class="checkbox checkbox-xs checkbox-success"
+                        >
+                        <span class="text-[11px] font-semibold {% if gov.is_free %}text-emerald-400{% else %}text-slate-300{% endif %}">
+                            توصيل مجاني لكل المحافظة (0$)
+                        </span>
+                    </label>
                 </div>
             </div>
 
-            <!-- Interactive Districts Manager (Add / Delete / Reset Areas) -->
-            <div class="bg-slate-950/60 border border-white/5 rounded-xl p-3 space-y-2.5">
+            <!-- Level 2: Per-District Final Pricing + Add / Delete Areas -->
+            <div class="bg-slate-950/70 border border-white/5 rounded-xl p-3 space-y-2.5">
                 <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-bold text-slate-300 flex items-center gap-1.5">
-                        <i class="fas fa-location-dot text-cyan-400"></i>
-                        المناطق والأحياء المتاحة
+                    <span class="text-[11.5px] font-bold text-slate-200 flex items-center gap-1.5">
+                        <i class="fas fa-tags text-amber-400"></i>
+                        2️⃣ تسعيرة المناطق النهائية (اضغط على السعر لتخصيصه)
                     </span>
-                    <button type="button" onclick="resetGovAreas('{{ gov.code }}')" class="text-[10px] text-slate-400 hover:text-cyan transition" title="استعادة المناطق الافتراضية">
+                    <button type="button" onclick="resetGovAreas('{{ gov.code }}')" class="text-[10px] text-slate-400 hover:text-cyan transition" title="استعادة المناطق والتسعيرات الافتراضية">
                         <i class="fas fa-rotate-left ml-0.5"></i> استعادة الافتراضي
                     </button>
                 </div>
 
-                <div id="areas_box_{{ gov.code }}" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-0.5">
-                    {% for area_name in gov.areas %}
-                    <span class="inline-flex items-center gap-1 bg-slate-800/90 border border-slate-700/80 text-slate-200 text-[10.5px] px-2 py-0.5 rounded-lg">
-                        <span>{{ area_name }}</span>
-                        <button type="button" onclick="deleteGovArea('{{ gov.code }}', '{{ area_name|escapejs }}')" class="text-slate-400 hover:text-rose-400 px-0.5 leading-none" title="حذف المنطقة">
-                            ×
-                        </button>
-                    </span>
+                <div id="areas_box_{{ gov.code }}" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-0.5">
+                    {% for item in gov.area_details %}
+                    <div class="area-row flex items-center justify-between gap-1.5 bg-slate-900/90 border {% if item.has_custom_fee %}border-amber-500/40{% else %}border-slate-800{% endif %} rounded-lg px-2.5 py-1.5 text-[11px]" data-area-name="{{ item.name }}">
+                        <span class="text-slate-200 font-medium truncate" title="{{ item.name }}">{{ item.name }}</span>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button
+                                type="button"
+                                onclick="openAreaFeeModal('{{ gov.code }}', '{{ gov.name|escapejs }}', '{{ item.name|escapejs }}', '{{ item.custom_fee_usd|default_if_none:"" }}', '{{ gov.fee_usd|floatformat:"-2" }}')"
+                                class="px-1.5 py-0.5 rounded font-mono text-[10px] font-bold transition {% if item.has_custom_fee %}{% if item.is_free %}bg-emerald-500/20 text-emerald-300 border border-emerald-500/30{% else %}bg-amber-500/20 text-amber-300 border border-amber-500/30{% endif %}{% else %}bg-slate-800 text-slate-400 hover:text-cyan border border-slate-700{% endif %}"
+                                title="تعديل تسعيرة المنطقة"
+                            >
+                                {% if item.has_custom_fee %}
+                                    {% if item.is_free %}مجاني $0{% else %}${{ item.effective_fee_usd|floatformat:"-2" }}{% endif %}
+                                {% else %}
+                                    {% if gov.is_free %}المحافظة ($0){% else %}المحافظة (${{ gov.fee_usd|floatformat:"-2" }}){% endif %}
+                                {% endif %}
+                            </button>
+                            <button type="button" onclick="deleteGovArea('{{ gov.code }}', '{{ item.name|escapejs }}')" class="text-slate-500 hover:text-rose-400 px-1 leading-none" title="حذف المنطقة">×</button>
+                        </div>
+                    </div>
                     {% empty %}
-                    <span class="text-[10.5px] text-slate-500 italic">لا توجد مناطق مضافة بعد.</span>
+                    <span class="text-[10.5px] text-slate-500 italic col-span-2">لا توجد مناطق مضافة بعد.</span>
                     {% endfor %}
                 </div>
 
-                <div class="flex gap-1.5 pt-1">
+                <!-- Add New Area with Optional Specific Fee -->
+                <div class="flex flex-col sm:flex-row gap-1.5 pt-1.5 border-t border-white/5">
                     <input
                         type="text"
                         id="new_area_{{ gov.code }}"
-                        placeholder="أضف منطقة أو حي جديد..."
+                        placeholder="اسم منطقة / حي جديد..."
                         onkeydown="if(event.key==='Enter'){event.preventDefault();addGovArea('{{ gov.code }}');}"
                         class="input input-xs flex-1 bg-slate-900 border-slate-700 text-xs text-white px-2.5 h-8"
                     >
+                    <input
+                        type="number"
+                        step="0.25"
+                        min="0"
+                        id="new_area_fee_{{ gov.code }}"
+                        placeholder="السعر $ (اختياري)"
+                        class="input input-xs w-full sm:w-28 bg-slate-900 border-slate-700 text-xs font-mono text-amber-300 px-2.5 h-8"
+                    >
                     <button type="button" onclick="addGovArea('{{ gov.code }}')" class="btn btn-xs bg-cyan-600 hover:bg-cyan-500 text-white border-0 h-8 px-3">
-                        <i class="fas fa-plus"></i>
+                        <i class="fas fa-plus ml-1"></i> إضافة
                     </button>
                 </div>
-            </div>
-
-            <div class="flex items-center justify-between pt-2 border-t border-white/5">
-                <label class="flex items-center gap-2 cursor-pointer select-none">
-                    <input
-                        type="checkbox"
-                        name="free_{{ gov.code }}"
-                        {% if gov.is_free %}checked{% endif %}
-                        onchange="toggleFreeFee('{{ gov.code }}', this.checked)"
-                        class="checkbox checkbox-xs checkbox-success"
-                    >
-                    <span class="text-xs font-semibold {% if gov.is_free %}text-emerald-400{% else %}text-slate-300{% endif %}">
-                        توصيل مجاني (0$)
-                    </span>
-                </label>
-
-                <span class="text-[10px] text-slate-500 font-mono uppercase">{{ gov.code }}</span>
             </div>
         </div>
         {% endfor %}
@@ -145,17 +189,64 @@
     <div class="sticky bottom-4 z-20 mt-6 p-4 rounded-2xl bg-slate-950/95 backdrop-blur border border-cyan/30 shadow-2xl flex flex-col sm:flex-row items-center justify-between gap-3">
         <div class="text-xs text-slate-300 flex items-center gap-2">
             <i class="fas fa-sync-alt text-cyan"></i>
-            <span>يتم تطبيق جميع الرسوم والمناطق فوراً في تطبيق الأندرويد وعند حساب إجمالي السلة والشراء المباشر.</span>
+            <span>تسعيرات المحافظات والمناطق تنعكس فوراً على سلة الشراء والشراء المباشر في تطبيق الأندرويد.</span>
         </div>
         <button type="submit" class="btn btn-primary btn-sm px-6 font-bold text-xs w-full sm:w-auto">
-            <i class="fas fa-save ml-1.5"></i> حفظ جميع إعدادات التوصيل
+            <i class="fas fa-save ml-1.5"></i> حفظ أسعار المحافظات الأساسية
         </button>
     </div>
 </form>
 
+<!-- Inline Modal for Setting Specific District Price -->
+<div id="areaFeeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+        <div class="flex items-center justify-between pb-2 border-b border-white/10">
+            <div>
+                <span class="text-[10px] text-cyan uppercase font-bold">تخصيص تسعيرة منطقة</span>
+                <h4 class="text-base font-bold text-white" id="modalAreaTitle">---</h4>
+            </div>
+            <button type="button" onclick="closeAreaFeeModal()" class="text-slate-400 hover:text-white text-lg">×</button>
+        </div>
+        <input type="hidden" id="modalGovCode">
+        <input type="hidden" id="modalAreaName">
+        <div>
+            <label class="block text-xs text-slate-300 mb-1.5">رسوم الشحن النهائية للمنطقة ($ USD)</label>
+            <input type="number" step="0.25" min="0" id="modalAreaFeeInput" placeholder="اتركه فارغاً لتوريث تسعيرة المحافظة" class="input input-sm w-full bg-slate-950 border-slate-700 text-sm font-mono text-amber-300 px-3">
+            <p class="text-[11px] text-slate-400 mt-1.5" id="modalInheritHint">إذا تركت الحقل فارغاً سيعتمد سعر المحافظة الأساسي تلقائياً.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 pt-2">
+            <button type="button" onclick="submitAreaFee('custom')" class="btn btn-sm bg-cyan-600 hover:bg-cyan-500 text-white border-0 flex-1">
+                <i class="fas fa-check ml-1"></i> حفظ تسعيرة المنطقة
+            </button>
+            <button type="button" onclick="submitAreaFee('free')" class="btn btn-sm bg-emerald-600 hover:bg-emerald-500 text-white border-0">
+                مجاني $0
+            </button>
+            <button type="button" onclick="submitAreaFee('inherit')" class="btn btn-sm btn-outline text-xs">
+                توريث المحافظة
+            </button>
+        </div>
+    </div>
+</div>
+
 <script>
 const SYP_RATE = parseFloat("{{ syp_rate|default:'15000' }}") || 15000;
 const CSRF_TOKEN = "{{ csrf_token }}";
+
+function filterGovernorates(q) {
+    const query = (q || "").trim().toLowerCase();
+    document.querySelectorAll(".gov-card").forEach(function(card) {
+        const gName = (card.getAttribute("data-gov-name") || "").toLowerCase();
+        const rows = card.querySelectorAll(".area-row");
+        let anyAreaMatch = false;
+        rows.forEach(function(r) {
+            const aName = (r.getAttribute("data-area-name") || "").toLowerCase();
+            const hit = !query || gName.includes(query) || aName.includes(query);
+            r.style.display = hit ? "" : "none";
+            if (hit && query && aName.includes(query)) anyAreaMatch = true;
+        });
+        card.style.display = (!query || gName.includes(query) || anyAreaMatch) ? "" : "none";
+    });
+}
 
 function updateSypPreview(code, val) {
     const el = document.getElementById("syp_prev_" + code);
@@ -174,33 +265,81 @@ function toggleFreeFee(code, checked) {
     }
 }
 
-function renderGovAreas(govCode, areas) {
+function openAreaFeeModal(govCode, govName, areaName, currentCustomFee, govBaseFee) {
+    document.getElementById("modalGovCode").value = govCode;
+    document.getElementById("modalAreaName").value = areaName;
+    document.getElementById("modalAreaTitle").textContent = govName + " — " + areaName;
+    document.getElementById("modalAreaFeeInput").value = (currentCustomFee !== "" && currentCustomFee !== "None") ? currentCustomFee : "";
+    document.getElementById("modalInheritHint").textContent = "تسعيرة محافظة " + govName + " الأساسية حالياً: $" + (govBaseFee || "0") + " (اترك الحقل فارغاً لتوريثها).";
+    const m = document.getElementById("areaFeeModal");
+    m.classList.remove("hidden");
+    m.classList.add("flex");
+}
+
+function closeAreaFeeModal() {
+    const m = document.getElementById("areaFeeModal");
+    m.classList.add("hidden");
+    m.classList.remove("flex");
+}
+
+function renderGovAreaDetails(govCode, details) {
     const box = document.getElementById("areas_box_" + govCode);
     const cnt = document.getElementById("area_count_" + govCode);
-    if (cnt) cnt.textContent = String((areas || []).length);
+    const card = box ? box.closest(".gov-card") : null;
+    const govName = card ? card.getAttribute("data-gov-name") : govCode;
+    const feeInp = document.getElementById("fee_" + govCode);
+    const govBaseFee = feeInp ? parseFloat(feeInp.value || "0") : 0;
+
+    if (cnt) cnt.textContent = String((details || []).length);
     if (!box) return;
     box.innerHTML = "";
-    if (!areas || areas.length === 0) {
+    if (!details || details.length === 0) {
         const em = document.createElement("span");
-        em.className = "text-[10.5px] text-slate-500 italic";
+        em.className = "text-[10.5px] text-slate-500 italic col-span-2";
         em.textContent = "لا توجد مناطق مضافة بعد.";
         box.appendChild(em);
         return;
     }
-    areas.forEach(function(name) {
-        const chip = document.createElement("span");
-        chip.className = "inline-flex items-center gap-1 bg-slate-800/90 border border-slate-700/80 text-slate-200 text-[10.5px] px-2 py-0.5 rounded-lg";
-        const lbl = document.createElement("span");
-        lbl.textContent = name;
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "text-slate-400 hover:text-rose-400 px-0.5 leading-none";
-        btn.title = "حذف المنطقة";
-        btn.textContent = "×";
-        btn.onclick = function() { deleteGovArea(govCode, name); };
-        chip.appendChild(lbl);
-        chip.appendChild(btn);
-        box.appendChild(chip);
+    details.forEach(function(item) {
+        const row = document.createElement("div");
+        row.className = "area-row flex items-center justify-between gap-1.5 bg-slate-900/90 border " +
+            (item.has_custom_fee ? "border-amber-500/40" : "border-slate-800") + " rounded-lg px-2.5 py-1.5 text-[11px]";
+        row.setAttribute("data-area-name", item.name);
+
+        const nm = document.createElement("span");
+        nm.className = "text-slate-200 font-medium truncate";
+        nm.title = item.name;
+        nm.textContent = item.name;
+
+        const right = document.createElement("div");
+        right.className = "flex items-center gap-1 shrink-0";
+
+        const feeBtn = document.createElement("button");
+        feeBtn.type = "button";
+        if (item.has_custom_fee) {
+            feeBtn.className = "px-1.5 py-0.5 rounded font-mono text-[10px] font-bold transition " +
+                (item.is_free ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" : "bg-amber-500/20 text-amber-300 border border-amber-500/30");
+            feeBtn.textContent = item.is_free ? "مجاني $0" : ("$" + Number(item.effective_fee_usd).toFixed(2).replace(/\.00$/, ""));
+        } else {
+            feeBtn.className = "px-1.5 py-0.5 rounded font-mono text-[10px] font-bold transition bg-slate-800 text-slate-400 hover:text-cyan border border-slate-700";
+            feeBtn.textContent = (govBaseFee <= 0) ? "المحافظة ($0)" : ("المحافظة ($" + govBaseFee + ")");
+        }
+        feeBtn.onclick = function() {
+            openAreaFeeModal(govCode, govName, item.name, item.custom_fee_usd === null ? "" : String(item.custom_fee_usd), String(govBaseFee));
+        };
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "text-slate-500 hover:text-rose-400 px-1 leading-none";
+        delBtn.title = "حذف المنطقة";
+        delBtn.textContent = "×";
+        delBtn.onclick = function() { deleteGovArea(govCode, item.name); };
+
+        right.appendChild(feeBtn);
+        right.appendChild(delBtn);
+        row.appendChild(nm);
+        row.appendChild(right);
+        box.appendChild(row);
     });
 }
 
@@ -214,15 +353,40 @@ async function postAreaAction(params) {
     return await res.json();
 }
 
+async function submitAreaFee(mode) {
+    const govCode = document.getElementById("modalGovCode").value;
+    const areaName = document.getElementById("modalAreaName").value;
+    const inp = document.getElementById("modalAreaFeeInput").value.trim();
+    const payload = { action: "set_area_fee", gov_code: govCode, area_name: areaName };
+    if (mode === "free") {
+        payload.area_free = "1";
+        payload.area_fee = "0";
+    } else if (mode === "inherit") {
+        payload.area_fee = "";
+    } else {
+        payload.area_fee = inp;
+    }
+    const data = await postAreaAction(payload);
+    if (data.status === "ok") {
+        renderGovAreaDetails(govCode, data.area_details);
+        closeAreaFeeModal();
+    } else if (data.message) {
+        alert(data.message);
+    }
+}
+
 async function addGovArea(govCode) {
     const inp = document.getElementById("new_area_" + govCode);
+    const feeInp = document.getElementById("new_area_fee_" + govCode);
     if (!inp) return;
     const areaName = inp.value.trim();
+    const areaFee = feeInp ? feeInp.value.trim() : "";
     if (!areaName) { inp.focus(); return; }
-    const data = await postAreaAction({ action: "add_area", gov_code: govCode, area_name: areaName });
+    const data = await postAreaAction({ action: "add_area", gov_code: govCode, area_name: areaName, area_fee: areaFee });
     if (data.status === "ok") {
         inp.value = "";
-        renderGovAreas(govCode, data.areas);
+        if (feeInp) feeInp.value = "";
+        renderGovAreaDetails(govCode, data.area_details);
     } else if (data.message) {
         alert(data.message);
     }
@@ -231,15 +395,15 @@ async function addGovArea(govCode) {
 async function deleteGovArea(govCode, areaName) {
     const data = await postAreaAction({ action: "delete_area", gov_code: govCode, area_name: areaName });
     if (data.status === "ok") {
-        renderGovAreas(govCode, data.areas);
+        renderGovAreaDetails(govCode, data.area_details);
     }
 }
 
 async function resetGovAreas(govCode) {
-    if (!confirm("استعادة المناطق الافتراضية لهذه المحافظة؟")) return;
+    if (!confirm("استعادة المناطق والتسعيرات الافتراضية لهذه المحافظة؟")) return;
     const data = await postAreaAction({ action: "reset_areas", gov_code: govCode });
     if (data.status === "ok") {
-        renderGovAreas(govCode, data.areas);
+        renderGovAreaDetails(govCode, data.area_details);
     }
 }
 </script>

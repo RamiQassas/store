@@ -1951,7 +1951,9 @@ private fun DirectCheckoutBottomSheet(
     val selectedGovObj = remember(govList, deliveryInput.governorateCode) {
         govList.firstOrNull { it.code.equals(deliveryInput.governorateCode, ignoreCase = true) } ?: govList.firstOrNull()
     }
-    val shippingFeeUsd = if (selectedGovObj != null && !selectedGovObj.isFree) selectedGovObj.feeUsd else 0.0
+    val shippingFeeUsd = remember(selectedGovObj, deliveryInput.area) {
+        selectedGovObj?.resolveShippingForArea(deliveryInput.area)?.first ?: 0.0
+    }
     val grandTotalUsd = totalUsd + shippingFeeUsd
 
     val apiGateways = remember(uiState.walletState.gateways, uiState.homeFeed?.gateways) {

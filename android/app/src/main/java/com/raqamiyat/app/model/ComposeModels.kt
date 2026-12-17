@@ -73,6 +73,15 @@ data class ProductModel(
     val variants: List<VariantModel> = emptyList()
 )
 
+data class AreaShippingModel(
+    val name: String,
+    val hasCustomFee: Boolean = false,
+    val customFeeUsd: Double? = null,
+    val effectiveFeeUsd: Double = 0.0,
+    val effectiveFeeSyp: Double = 0.0,
+    val isFree: Boolean = false
+)
+
 data class GovernorateShippingModel(
     val code: String,
     val name: String,
@@ -83,8 +92,26 @@ data class GovernorateShippingModel(
     val sameDay: Boolean,
     val eta: String,
     val enabled: Boolean = true,
-    val areas: List<String> = emptyList()
-)
+    val areas: List<String> = emptyList(),
+    val areaDetails: List<AreaShippingModel> = emptyList()
+) {
+    /**
+     * Hierarchical pricing: Area custom override first, otherwise inherit Governorate fee.
+     * Returns Triple(effectiveFeeUsd, effectiveIsFree, isAreaCustomOverride).
+     */
+    fun resolveShippingForArea(areaName: String): Triple<Double, Boolean, Boolean> {
+        val clean = areaName.trim()
+        if (clean.isNotEmpty()) {
+            val match = areaDetails.firstOrNull { it.name.trim() == clean }
+            if (match != null && match.hasCustomFee) {
+                val f = if (match.isFree || match.effectiveFeeUsd <= 0.0) 0.0 else match.effectiveFeeUsd
+                return Triple(f, f == 0.0, true)
+            }
+        }
+        val govFee = if (isFree || feeUsd <= 0.0) 0.0 else feeUsd
+        return Triple(govFee, govFee == 0.0, false)
+    }
+}
 
 data class DeliveryAddressInput(
     val governorateCode: String = "aleppo",
