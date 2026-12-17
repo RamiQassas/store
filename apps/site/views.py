@@ -8955,24 +8955,102 @@ def android_assetlinks_json(request):
     return JsonResponse([], safe=False)
 
 
+def _resolve_latest_apk_version_code() -> int:
+    """
+    Resolves the latest successfully published Android APK build number (`versionCode`).
+    Automatically tracks completed `status=success` GitHub Actions runs of `build_apk.yml`
+    (cached for 3 minutes to stay well under rate limits), with persistent file/cache fallback
+    and optional `ANDROID_APP_VERSION_CODE` setting/env override.
+    """
+    import json as _json
+    import os
+    import requests as http_requests
+    from django.core.cache import cache
+
+    cache_key = "raqamiyat_latest_apk_vcode_v1"
+    persist_key = "raqamiyat_latest_apk_vcode_persist_v1"
+    cached_val = cache.get(cache_key)
+    if isinstance(cached_val, int) and cached_val > 0:
+        return cached_val
+
+    raw_env_code = str(
+        getattr(settings, "ANDROID_APP_VERSION_CODE", "")
+        or os.environ.get("ANDROID_APP_VERSION_CODE", "")
+        or ""
+    ).strip()
+    env_code = int(raw_env_code) if raw_env_code.isdigit() else 0
+    base_code = max(256, env_code)
+    resolved = base_code
+
+    last_good = cache.get(persist_key)
+    if isinstance(last_good, int) and last_good > resolved:
+        resolved = last_good
+
+    vcode_file = os.path.join(settings.MEDIA_ROOT, "apk", ".latest_version_code")
+    try:
+        if os.path.exists(vcode_file):
+            with open(vcode_file, "r", encoding="utf-8") as vf:
+                file_code = int((vf.read() or "0").strip() or 0)
+                if file_code > resolved:
+                    resolved = file_code
+    except Exception:
+        pass
+
+    try:
+        headers = {"User-Agent": "RaqamiyatBackend/1.0", "Accept": "application/vnd.github+json"}
+        gh_token = (os.environ.get("GITHUB_TOKEN") or "").strip()
+        if gh_token:
+            headers["Authorization"] = f"Bearer {gh_token}"
+        resp = http_requests.get(
+            "https://api.github.com/repos/RamiQassas/store/actions/workflows/build_apk.yml/runs?branch=master&status=success&per_page=1",
+            headers=headers,
+            timeout=4,
+        )
+        if resp.status_code == 200:
+            data = _json.loads(resp.text or "{}")
+            runs = data.get("workflow_runs") or []
+            if runs:
+                gh_num = int(runs[0].get("run_number") or 0)
+                if gh_num > resolved:
+                    resolved = gh_num
+                elif gh_num > base_code and last_good is None:
+                    resolved = max(resolved, gh_num)
+                try:
+                    os.makedirs(os.path.dirname(vcode_file), exist_ok=True)
+                    with open(vcode_file, "w", encoding="utf-8") as vf:
+                        vf.write(str(resolved))
+                except Exception:
+                    pass
+    except Exception:
+        pass
+
+    cache.set(persist_key, resolved, 7 * 24 * 3600)
+    cache.set(cache_key, resolved, 180)
+    return resolved
+
+
 def api_app_version_info(request):
     """
-    Returns live app/platform sync & version metadata for automatic updates inside
-    the Native Android App without requiring manual APK downloads for store updates.
+    Returns live app/platform sync & version metadata for mandatory update checks
+    inside the Native Android App. Every new published APK build automatically
+    increments `version_code` while keeping `version_name` locked at "1.0.0",
+    enforcing an immediate mandatory update gate on older builds.
     """
     from apps.common.auto_deploy import get_local_commit_sha
     platform_url = (getattr(settings, "SITE_URL", "https://raqamiyatapp.com") or "https://raqamiyatapp.com").rstrip("/")
+    latest_code = _resolve_latest_apk_version_code()
     return JsonResponse({
         "status": "ok",
-        "version_code": 103,
+        "version_code": latest_code,
         "version_name": "1.0.0",
         "live_sync": True,
         "commit": get_local_commit_sha(),
         "apk_url": "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-Release.apk",
         "aab_url": "https://github.com/RamiQassas/store/releases/download/v1.0.0-apk/Raqamiyat-Release.aab",
         "local_apk_url": f"{platform_url}/download/app/?direct=1",
-        "force_update": False,
-        "release_notes": "إصدار رقميات الرسمي 1.0.0: متجر الأجهزة والمنتجات التقنية مع مزامنة تلقائية دقيقة لبوابات الدفع والشعارات (شام كاش، كاش موبايل، سيريتل كاش، بيميرا)، إصلاح التسجيل ورمز التحقق OTP واستعادة كلمة المرور وتسجيل الدخول عبر Google.",
+        "download_page_url": f"{platform_url}/download/app/",
+        "force_update": True,
+        "release_notes": "يتوفر تحديث جديد لتطبيق رقميات يتضمن تحسينات الأداء والأمان وتطوير تجربة الشراء والدفع الفوري. يرجى التحديث لآخر إصدار للمتابعة.",
     })
 
 

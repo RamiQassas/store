@@ -98,40 +98,6 @@ fun HomeScreen(
             }
         }
 
-        // In-App APK Update Banner if available
-        uiState.availableUpdate?.let { upd ->
-            item {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    shape = RoundedCornerShape(RaqRadius.lg),
-                    color = RaqGold.copy(alpha = 0.14f),
-                    border = BorderStroke(0.8.dp, RaqGold.copy(alpha = 0.35f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("تحديث جديد متاح (${upd.versionName})", color = RaqGoldBright, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text(upd.releaseNotes, color = RaqTextSecondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Button(
-                            onClick = { viewModel.triggerApkSelfUpdate() },
-                            colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
-                            shape = RoundedCornerShape(RaqRadius.pill),
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
-                        ) {
-                            Text("تحديث", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-        }
-
         // 1. Living Greeting + Unified Control Capsule + Animated Search + Trust Perks Ribbon
         item {
             Column(

@@ -81,6 +81,10 @@ data class RaqamiyatUiState(
     val fallbackWebUrl: String? = null,
     val fallbackWebTitle: String = "",
     val availableUpdate: AppVersionInfo? = null,
+    val isCheckingUpdate: Boolean = false,
+    val updateDownloadProgress: Int? = null,
+    val updateDownloadStatus: String = "",
+    val updateDownloadError: String = "",
     val toastMessage: String? = null
 ) {
     val totalCartCount: Int get() = cartItems.sumOf { it.quantity }
@@ -98,7 +102,11 @@ sealed interface UiEffect {
     data class LaunchGoogleSso(val url: String) : UiEffect
     data object LaunchAdminCameraStudio : UiEffect
     data class CopyText(val label: String, val value: String) : UiEffect
-    data class StartApkSelfUpdate(val apkUrl: String, val versionName: String) : UiEffect
+    data class StartApkSelfUpdate(
+        val apkUrl: String,
+        val fallbackApkUrl: String,
+        val versionName: String
+    ) : UiEffect
 }
 
 class RaqamiyatViewModel(application: Application) : AndroidViewModel(application) {
@@ -450,6 +458,8 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
 
+        checkAppUpdate()
+
         safeLaunch {
             val res = api.requestJson("/api/app/home/")
             if (res.isOk) {
@@ -613,38 +623,108 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun checkAppUpdate() {
+    fun checkAppUpdate(manual: Boolean = false) {
+        if (manual && _uiState.value.isCheckingUpdate) return
+        if (manual) {
+            _uiState.update { it.copy(isCheckingUpdate = true, updateDownloadError = "") }
+        }
         safeLaunch {
             val res = api.requestJson("/api/app/version/")
             if (res.httpCode == 200) {
                 val remoteCode = res.json.optInt("version_code", 0)
                 if (remoteCode > BuildConfig.VERSION_CODE) {
+                    val verName = res.json.optString("version_name", "1.0.0").ifBlank { "1.0.0" }
+                    val notes = res.json.optString("release_notes")
+                    val upd = AppVersionInfo(
+                        versionCode = remoteCode,
+                        versionName = verName,
+                        apkUrl = res.json.optString("apk_url"),
+                        localApkUrl = res.json.optString("local_apk_url"),
+                        downloadPageUrl = res.json.optString("download_page_url", "https://raqamiyatapp.com/download/app/"),
+                        releaseNotes = notes,
+                        forceUpdate = true
+                    )
                     _uiState.update {
                         it.copy(
-                            availableUpdate = AppVersionInfo(
-                                versionCode = remoteCode,
-                                versionName = res.json.optString("version_name", ""),
-                                apkUrl = res.json.optString("apk_url"),
-                                localApkUrl = res.json.optString("local_apk_url"),
-                                releaseNotes = res.json.optString("release_notes"),
-                                forceUpdate = res.json.optBoolean("force_update", false)
-                            )
+                            availableUpdate = upd,
+                            isCheckingUpdate = false,
+                            updateDownloadError = ""
                         )
                     }
+                    runCatching {
+                        com.raqamiyat.app.AppNotificationSync(appContext)
+                            .notifyUpdateAvailableIfNeeded(remoteCode, verName, notes)
+                    }
+                    if (manual) {
+                        showToast("التحديث إلى الإصدار الجديد ($verName) مطلوب للمتابعة.")
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            availableUpdate = null,
+                            isCheckingUpdate = false,
+                            updateDownloadProgress = null,
+                            updateDownloadStatus = "",
+                            updateDownloadError = ""
+                        )
+                    }
+                    if (manual) {
+                        showToast("تطبيقك محدّث إلى آخر إصدار ✓")
+                    }
+                }
+            } else {
+                _uiState.update { it.copy(isCheckingUpdate = false) }
+                if (manual) {
+                    showToast("تعذر التحقق من التحديثات حالياً، تأكد من اتصال الإنترنت.")
                 }
             }
         }
     }
 
-    fun dismissUpdateBanner() {
-        _uiState.update { it.copy(availableUpdate = null) }
-    }
-
     fun triggerApkSelfUpdate() {
         val upd = _uiState.value.availableUpdate ?: return
-        val target = upd.localApkUrl.ifBlank { upd.apkUrl }
-        if (target.isNotBlank()) {
-            _effects.tryEmit(UiEffect.StartApkSelfUpdate(target, upd.versionName))
+        if (_uiState.value.updateDownloadProgress != null) return
+        val primary = upd.localApkUrl.ifBlank { upd.apkUrl }
+        val fallback = upd.apkUrl.ifBlank { upd.localApkUrl }
+        if (primary.isNotBlank()) {
+            _uiState.update {
+                it.copy(
+                    updateDownloadProgress = 0,
+                    updateDownloadStatus = "جاري الاتصال بخادم التحديث...",
+                    updateDownloadError = ""
+                )
+            }
+            _effects.tryEmit(UiEffect.StartApkSelfUpdate(primary, fallback, upd.versionName))
+        }
+    }
+
+    fun onApkDownloadProgress(percent: Int, statusText: String) {
+        _uiState.update {
+            it.copy(
+                updateDownloadProgress = percent.coerceIn(0, 100),
+                updateDownloadStatus = statusText,
+                updateDownloadError = ""
+            )
+        }
+    }
+
+    fun onApkDownloadReadyForInstall() {
+        _uiState.update {
+            it.copy(
+                updateDownloadProgress = null,
+                updateDownloadStatus = "اكتمل التحميل — يرجى تأكيد التثبيت للمتابعة",
+                updateDownloadError = ""
+            )
+        }
+    }
+
+    fun onApkDownloadError(message: String) {
+        _uiState.update {
+            it.copy(
+                updateDownloadProgress = null,
+                updateDownloadStatus = "",
+                updateDownloadError = message
+            )
         }
     }
 

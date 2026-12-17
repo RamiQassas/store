@@ -30,7 +30,7 @@ jobs:
       - name: Build Release APK, Release AAB (Google Play) and Debug APK
         run: |
           cd android
-          gradle assembleRelease bundleRelease assembleDebug --stacktrace
+          gradle assembleRelease bundleRelease assembleDebug -PappVersionCode=${{ github.run_number }} --stacktrace
 
       - name: Prepare APK and AAB Deliverables
         run: |

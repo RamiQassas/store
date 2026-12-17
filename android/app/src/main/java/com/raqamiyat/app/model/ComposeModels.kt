@@ -563,6 +563,7 @@ data class AppVersionInfo(
     val versionName: String,
     val apkUrl: String,
     val localApkUrl: String,
+    val downloadPageUrl: String = "https://raqamiyatapp.com/download/app/",
     val releaseNotes: String,
     val forceUpdate: Boolean
 )

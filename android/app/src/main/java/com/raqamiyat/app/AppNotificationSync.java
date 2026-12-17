@@ -53,9 +53,11 @@ public class AppNotificationSync {
 
     private static final String DOMAIN = "https://raqamiyatapp.com";
     private static final String NOTIF_API = DOMAIN + "/api/app/notifications/";
+    private static final String VERSION_API = DOMAIN + "/api/app/version/";
     private static final String PREFS_NAME = "raqamiyat_notif_prefs";
     private static final String KEY_SEEN_IDS = "seen_notif_ids";
     private static final String KEY_INITIAL_SEEDED = "initial_seeded_v2";
+    private static final String KEY_NOTIFIED_UPDATE_CODE = "notified_update_version_code_v1";
     private static final String CHANNEL_ID = "raqamiyat_notifications";
 
     private static ScheduledExecutorService bgPoller;
@@ -184,6 +186,7 @@ public class AppNotificationSync {
                         mainHandler.post(() -> callback.onNotificationsLoaded(list));
                     }
                 }
+                checkVersionAndNotifyInternal();
             } catch (Exception ignored) {
             } finally {
                 if (conn != null) {
@@ -240,6 +243,80 @@ public class AppNotificationSync {
             NotificationManager mgr = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
             if (mgr != null) {
                 mgr.notify(item.id.hashCode(), builder.build());
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void checkVersionAndNotifyInternal() {
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) new URL(VERSION_API).openConnection();
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(6000);
+            conn.setRequestProperty("User-Agent", "RaqamiyatAndroid/3.2 VersionSync");
+            conn.connect();
+            if (conn.getResponseCode() == 200) {
+                Scanner sc = new Scanner(conn.getInputStream(), StandardCharsets.UTF_8.name());
+                String jsonStr = sc.useDelimiter("\\A").hasNext() ? sc.next() : "";
+                sc.close();
+                JSONObject obj = new JSONObject(jsonStr);
+                int remoteCode = obj.optInt("version_code", 0);
+                String verName = obj.optString("version_name", "1.0.0");
+                String notes = obj.optString("release_notes", "");
+                if (remoteCode > BuildConfig.VERSION_CODE) {
+                    notifyUpdateAvailableIfNeeded(remoteCode, verName, notes);
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) {
+                try {
+                    conn.disconnect();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
+    public void notifyUpdateAvailableIfNeeded(int remoteCode, String versionName, String notes) {
+        if (remoteCode <= BuildConfig.VERSION_CODE) {
+            return;
+        }
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            int lastNotified = prefs.getInt(KEY_NOTIFIED_UPDATE_CODE, 0);
+            if (lastNotified >= remoteCode) {
+                return;
+            }
+            prefs.edit().putInt(KEY_NOTIFIED_UPDATE_CODE, remoteCode).apply();
+
+            String verLabel = (versionName != null && !versionName.trim().isEmpty()) ? versionName.trim() : "1.0.0";
+            String bodyText = (notes != null && !notes.trim().isEmpty())
+                    ? "يتوفر تحديث إجباري جديد لمتجر رقميات (" + verLabel + "). يجب التحديث الآن لمتابعة استخدام التطبيق."
+                    : "يتوفر إصدار جديد ومهم من تطبيق رقميات. يرجى التحديث الآن للاستمرار.";
+
+            Intent intent = new Intent(context, MainActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            PendingIntent pi = PendingIntent.getActivity(
+                    context,
+                    9000 + remoteCode,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle("⚡ تحديث إجباري لتطبيق رقميات (" + verLabel + ")")
+                    .setContentText(bodyText)
+                    .setStyle(new NotificationCompat.BigTextStyle().bigText(bodyText))
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setAutoCancel(true)
+                    .setContentIntent(pi);
+
+            NotificationManager mgr = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (mgr != null) {
+                mgr.notify(9000 + remoteCode, builder.build());
             }
         } catch (Exception ignored) {
         }
