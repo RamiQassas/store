@@ -2075,7 +2075,80 @@ fun SyrianDeliveryLocationCard(
                 }
             }
 
-            // GPS Live Location Picker (Mandatory for Courier Google Maps Link)
+            // 3. Detailed Address (Always Visible Right After Area)
+            OutlinedTextField(
+                value = value.street,
+                onValueChange = { onChange(value.copy(street = it)) },
+                label = { Text("العنوان التفصيلي (الشارع، البناء، الطابق، علامة مميزة) *") },
+                placeholder = { Text("مثال: جانب جامع ..., بناء رقم 4, الطابق 2", color = RaqTextMuted, fontSize = 12.sp) },
+                leadingIcon = { Icon(Icons.Filled.HomeWork, contentDescription = null, tint = RaqGold) },
+                singleLine = false,
+                maxLines = 2,
+                shape = RoundedCornerShape(RaqRadius.md),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            // Optional Extra Address Notes Toggle (Building / Floor / Courier Notes)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(RaqRadius.sm))
+                    .bounceClick { showDetailsFields = !showDetailsFields },
+                shape = RoundedCornerShape(RaqRadius.sm),
+                color = Color.Transparent
+            ) {
+                Row(
+                    modifier = Modifier.padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = if (showDetailsFields) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = null,
+                        tint = RaqCyan,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Text(
+                        text = if (showDetailsFields) "إخفاء الحقول الإضافية" else "إضافة رقم البناء / الطابق / ملاحظات إضافية (اختياري)",
+                        color = RaqCyan,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.5.sp
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = showDetailsFields) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = value.building,
+                            onValueChange = { onChange(value.copy(building = it)) },
+                            label = { Text("رقم/اسم البناء (اختياري)") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(RaqRadius.md),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = value.floor,
+                            onValueChange = { onChange(value.copy(floor = it)) },
+                            label = { Text("الطابق / الشقة (اختياري)") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(RaqRadius.md),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    OutlinedTextField(
+                        value = value.notes,
+                        onValueChange = { onChange(value.copy(notes = it)) },
+                        label = { Text("ملاحظات أو علامة مميزة للمندوب (اختياري)") },
+                        maxLines = 2,
+                        shape = RoundedCornerShape(RaqRadius.md),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            // 4. Explicit GPS Location Card ("نحتاج إلى تحديد موقعك لإكمال الطلب")
             val missingGpsAlert = highlightLocationRequired && value.googleMapsUrl.isBlank()
             Surface(
                 modifier = Modifier
@@ -2123,30 +2196,29 @@ fun SyrianDeliveryLocationCard(
                                 missingGpsAlert -> RaqCoralRed
                                 else -> RaqGold
                             },
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                     }
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = when {
-                                isFetchingGps -> "جاري التقاط إحداثيات GPS بدقة..."
-                                value.googleMapsUrl.isNotBlank() -> "تم إرفاق موقعك الدقيق لخرائط المندوب ✓"
-                                missingGpsAlert -> "اضغط هنا لتحديد موقعك (إجباري لإتمام الطلب)"
-                                else -> "تحديد موقعي عبر خرائط Google للمندوب (إجباري)"
+                                isFetchingGps -> "جاري تحديد موقعك بدقة..."
+                                value.googleMapsUrl.isNotBlank() -> "تم تحديد موقعك لإكمال الطلب ✓"
+                                else -> "نحتاج إلى تحديد موقعك لإكمال الطلب"
                             },
                             color = when {
                                 value.googleMapsUrl.isNotBlank() -> RaqEmerald
                                 missingGpsAlert -> RaqCoralRed
                                 else -> RaqTextPrimary
                             },
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.ExtraBold,
                             fontSize = 12.5.sp
                         )
                         Text(
                             text = if (value.googleMapsUrl.isNotBlank()) {
-                                "سيتمكن المندوب من فتح موقعك مباشرة للوصول إليك"
+                                "اضغط لتحديث الموقع أو الأيقونة لمعاينته على خرائط Google"
                             } else {
-                                "مطلوب لتوجيه المندوب بدقة وضمان سرعة التوصيل"
+                                "اضغط هنا لمشاركة موقعك الدقيق على الخريطة ليصل إليك المندوب"
                             },
                             color = RaqTextSecondary,
                             fontSize = 11.sp
@@ -2165,117 +2237,264 @@ fun SyrianDeliveryLocationCard(
                         }
                     } else {
                         StatusChipBadge(
-                            text = "مطلوب 📍",
+                            text = "تحديد الموقع 📍",
                             accent = if (missingGpsAlert) RaqCoralRed else RaqGold
                         )
                     }
                 }
             }
 
-            // Expandable Optional Detailed Address Fields (Street, Building, Home/Floor, Notes)
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(RaqRadius.sm))
-                    .bounceClick { showDetailsFields = !showDetailsFields },
-                shape = RoundedCornerShape(RaqRadius.sm),
-                color = Color.Transparent
+            // 5. Recipient Info + Optional Authorized Delegate (Always Visible Directly Below Location)
+            HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.55f), modifier = Modifier.padding(vertical = 2.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = if (showDetailsFields) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                        contentDescription = null,
-                        tint = RaqCyan,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = if (showDetailsFields) "إخفاء تفاصيل الشارع والبناء الاختيارية" else "إضافة اسم الشارع، البناء، المنزل، أو ملاحظات (اختياري)",
-                        color = RaqCyan,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp
-                    )
-                }
+                Icon(Icons.Filled.PersonPin, contentDescription = null, tint = RaqGold, modifier = Modifier.size(18.dp))
+                Text("بيانات المستلم والشخص المفوض", color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
             }
 
-            AnimatedVisibility(visible = showDetailsFields) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = value.recipientName,
-                        onValueChange = { onChange(value.copy(recipientName = it)) },
-                        label = { Text("اسم المستلم") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(RaqRadius.md),
-                        modifier = Modifier.fillMaxWidth()
+            OutlinedTextField(
+                value = value.recipientName,
+                onValueChange = { onChange(value.copy(recipientName = it)) },
+                label = { Text("اسم المستلم الكامل *") },
+                leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null, tint = RaqGold) },
+                singleLine = true,
+                shape = RoundedCornerShape(RaqRadius.md),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = value.recipientPhone,
+                onValueChange = { onChange(value.copy(recipientPhone = DigitNormalizer.phoneChars(it))) },
+                label = { Text("رقم هاتف للتواصل *") },
+                placeholder = { Text("09XXXXXXXX", color = RaqTextMuted) },
+                leadingIcon = { Icon(Icons.Filled.Phone, contentDescription = null, tint = RaqGold) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                singleLine = true,
+                shape = RoundedCornerShape(RaqRadius.md),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Surface(
+                shape = RoundedCornerShape(RaqRadius.md),
+                color = RaqCardElevated.copy(alpha = 0.65f),
+                border = BorderStroke(1.dp, RaqBorderSubtle)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "شخص مفوض بالاستلام في حال غياب المستلم الأساسي (اختياري)",
+                        color = RaqTextSecondary,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold
                     )
                     OutlinedTextField(
                         value = value.delegateName,
                         onValueChange = { onChange(value.copy(delegateName = it)) },
-                        label = { Text("اسم شخص مفوض بالاستلام عند الغياب (اختياري)") },
+                        label = { Text("اسم الشخص المفوض (اختياري)") },
                         singleLine = true,
                         shape = RoundedCornerShape(RaqRadius.md),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = value.recipientPhone,
-                            onValueChange = { onChange(value.copy(recipientPhone = DigitNormalizer.phoneChars(it))) },
-                            label = { Text("رقم هاتف للاتصال") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            singleLine = true,
-                            shape = RoundedCornerShape(RaqRadius.md),
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = value.altPhone,
-                            onValueChange = { onChange(value.copy(altPhone = DigitNormalizer.phoneChars(it))) },
-                            label = { Text("رقم ثانٍ (اختياري)") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            singleLine = true,
-                            shape = RoundedCornerShape(RaqRadius.md),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
                     OutlinedTextField(
-                        value = value.street,
-                        onValueChange = { onChange(value.copy(street = it)) },
-                        label = { Text("اسم الشارع أو الجادة (اختياري)") },
+                        value = value.altPhone,
+                        onValueChange = { onChange(value.copy(altPhone = DigitNormalizer.phoneChars(it))) },
+                        label = { Text("رقم هاتف المفوض (اختياري)") },
+                        placeholder = { Text("09XXXXXXXX", color = RaqTextMuted) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                         singleLine = true,
-                        shape = RoundedCornerShape(RaqRadius.md),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = value.building,
-                            onValueChange = { onChange(value.copy(building = it)) },
-                            label = { Text("رقم/اسم البناء") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(RaqRadius.md),
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = value.floor,
-                            onValueChange = { onChange(value.copy(floor = it)) },
-                            label = { Text("المنزل / الطابق") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(RaqRadius.md),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    OutlinedTextField(
-                        value = value.notes,
-                        onValueChange = { onChange(value.copy(notes = it)) },
-                        label = { Text("ملاحظات أو علامة مميزة للمندوب (اختياري)") },
-                        maxLines = 2,
                         shape = RoundedCornerShape(RaqRadius.md),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+fun CheckoutCouponCard(
+    couponInput: String,
+    onCouponInputChange: (String) -> Unit,
+    couponState: CouponState,
+    onApply: () -> Unit,
+    onClear: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(RaqRadius.lg),
+        color = RaqCardSurface,
+        border = BorderStroke(1.dp, RaqCardStroke)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Icon(Icons.Filled.ConfirmationNumber, contentDescription = null, tint = RaqGold, modifier = Modifier.size(18.dp))
+                Text("كود الكوبون (اختياري)", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                TextField(
+                    value = couponInput,
+                    onValueChange = onCouponInputChange,
+                    placeholder = { Text("أدخل رمز الكوبون...", color = RaqTextMuted, fontSize = 13.sp) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(RaqRadius.md),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = RaqCardElevated,
+                        unfocusedContainerColor = RaqCardElevated,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        focusedTextColor = RaqTextPrimary,
+                        unfocusedTextColor = RaqTextPrimary,
+                        cursorColor = RaqGold
+                    ),
+                    modifier = Modifier.weight(1f)
+                )
+                if (couponState.isValid) {
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(RaqRadius.md))
+                            .bounceClick(onClick = onClear),
+                        shape = RoundedCornerShape(RaqRadius.md),
+                        color = RaqCoralRed.copy(alpha = 0.12f)
+                    ) {
+                        Text(
+                            text = "إلغاء",
+                            color = RaqCoralRed,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 15.dp)
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = onApply,
+                        enabled = !couponState.isChecking,
+                        shape = RoundedCornerShape(RaqRadius.md),
+                        colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 15.dp)
+                    ) {
+                        Text(if (couponState.isChecking) "..." else "تطبيق", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    }
+                }
+            }
+            if (couponState.message.isNotBlank()) {
+                Text(
+                    text = couponState.message,
+                    color = if (couponState.isValid) RaqEmerald else RaqCoralRed,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun CheckoutBreakdownSummaryCard(
+    breakdown: CheckoutCostBreakdown,
+    couponCode: String = "",
+    governorateName: String = "",
+    gatewayName: String = ""
+) {
+    Surface(
+        shape = RoundedCornerShape(RaqRadius.xl),
+        color = RaqCardSurface,
+        border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.3f))
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Filled.ReceiptLong, contentDescription = null, tint = RaqGold, modifier = Modifier.size(19.dp))
+                Text("حساب الطلب النهائي", color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+            }
+
+            // 1. Goods Price (Always shown)
+            CheckoutBreakdownRow(
+                label = "ثمن البضاعة",
+                value = CurrencyFormatter.formatSypDirect(breakdown.goodsSyp.toDouble()),
+                valueColor = RaqTextPrimary
+            )
+
+            // 2. Discount (Hidden if 0)
+            if (breakdown.hasDiscount) {
+                CheckoutBreakdownRow(
+                    label = if (couponCode.isNotBlank()) "الخصم ($couponCode)" else "الخصم",
+                    value = "- ${CurrencyFormatter.formatSypDirect(breakdown.discountSyp.toDouble())}",
+                    valueColor = RaqEmerald
+                )
+            }
+
+            // 3. Delivery Fee (Hidden completely if 0)
+            if (breakdown.hasShippingFee) {
+                CheckoutBreakdownRow(
+                    label = if (governorateName.isNotBlank()) "أجور التوصيل ($governorateName)" else "أجور التوصيل",
+                    value = CurrencyFormatter.formatSypDirect(breakdown.shippingFeeSyp.toDouble()),
+                    valueColor = RaqTextPrimary
+                )
+            }
+
+            // 4. Gateway Fee (Hidden completely if 0)
+            if (breakdown.hasGatewayFee) {
+                CheckoutBreakdownRow(
+                    label = if (gatewayName.isNotBlank()) "رسوم البوابة ($gatewayName)" else "رسوم البوابة",
+                    value = "+ ${CurrencyFormatter.formatSypFee(breakdown.gatewayFeeSyp)}",
+                    valueColor = RaqWarmAmber
+                )
+            }
+
+            HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.65f))
+
+            CheckoutBreakdownRow(
+                label = "الإجمالي النهائي",
+                value = CurrencyFormatter.formatSypFee(breakdown.finalTotalSyp),
+                valueColor = RaqGoldBright,
+                bold = true
+            )
+        }
+    }
+}
+
+@Composable
+private fun CheckoutBreakdownRow(
+    label: String,
+    value: String,
+    valueColor: Color = RaqTextPrimary,
+    bold: Boolean = false
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            color = if (bold) RaqTextPrimary else RaqTextSecondary,
+            fontWeight = if (bold) FontWeight.ExtraBold else FontWeight.Medium,
+            fontSize = if (bold) 15.sp else 13.sp
+        )
+        Text(
+            text = value,
+            color = valueColor,
+            fontWeight = if (bold) FontWeight.Black else FontWeight.Bold,
+            fontSize = if (bold) 16.sp else 13.5.sp
+        )
     }
 }
 

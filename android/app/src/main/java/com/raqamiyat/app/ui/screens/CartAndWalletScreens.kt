@@ -53,16 +53,22 @@ fun CartScreen(
     viewModel: RaqamiyatViewModel
 ) {
     var couponInput by remember { mutableStateOf(uiState.couponState.code) }
-    var selectedPayment by remember { mutableStateOf("wallet") }
+    val apiGateways = remember(uiState.walletState.gateways, uiState.homeFeed?.gateways) {
+        val list = uiState.walletState.gateways.ifEmpty { uiState.homeFeed?.gateways.orEmpty() }
+        list.filter { it.type == "api_gateway" || it.type == "gateway" }
+    }
+    var selectedPayment by remember(uiState.preferredCheckoutMethod, apiGateways) {
+        val pref = uiState.preferredCheckoutMethod
+        val isPrefValid = pref == "wallet" || apiGateways.any { it.provider == pref && !it.isBlocked }
+        mutableStateOf(if (isPrefValid) pref else "wallet")
+    }
     val gatewayCurrency = "SYP"
-    var deliveryInput by remember(uiState.userProfile.fullName, uiState.userProfile.phone) {
+    var deliveryInput by remember(uiState.savedDeliveryPrefs, uiState.userProfile.fullName, uiState.userProfile.phone) {
+        val prefs = uiState.savedDeliveryPrefs
         mutableStateOf(
-            DeliveryAddressInput(
-                governorateCode = "aleppo",
-                governorateName = "حلب",
-                area = "الفرقان",
-                recipientName = uiState.userProfile.fullName,
-                recipientPhone = uiState.userProfile.phone
+            prefs.copy(
+                recipientName = prefs.recipientName.ifBlank { uiState.userProfile.fullName },
+                recipientPhone = prefs.recipientPhone.ifBlank { uiState.userProfile.phone }
             )
         )
     }
@@ -76,11 +82,18 @@ fun CartScreen(
     val shippingFeeUsd = remember(selectedGovObj, deliveryInput.area) {
         selectedGovObj?.resolveShippingForArea(deliveryInput.area)?.first ?: 0.0
     }
-    val finalCartTotalUsd = uiState.cartNetTotalUsd + shippingFeeUsd
-
-    val apiGateways = remember(uiState.walletState.gateways, uiState.homeFeed?.gateways) {
-        val list = uiState.walletState.gateways.ifEmpty { uiState.homeFeed?.gateways.orEmpty() }
-        list.filter { it.type == "api_gateway" || it.type == "gateway" }
+    val selectedGatewayObj = remember(selectedPayment, apiGateways) {
+        if (selectedPayment == "wallet") null else apiGateways.firstOrNull { it.provider == selectedPayment }
+    }
+    val cartDiscountUsd = if (uiState.couponState.isValid) uiState.couponState.discountUsd else 0.0
+    val breakdown = remember(uiState.cartSubtotalUsd, cartDiscountUsd, shippingFeeUsd, selectedGatewayObj, uiState.sypRate) {
+        computeCheckoutCostBreakdown(
+            goodsUsd = uiState.cartSubtotalUsd,
+            discountUsd = cartDiscountUsd,
+            shippingFeeUsd = shippingFeeUsd,
+            selectedGateway = selectedGatewayObj,
+            sypRate = uiState.sypRate
+        )
     }
 
     Column(
@@ -255,76 +268,24 @@ fun CartScreen(
                 }
             }
 
-            // Sleek Coupon Section
+            // 1–5. Ordered Syrian Delivery Location + Detailed Address + Required GPS + Recipient & Optional Delegate
             item {
-                Surface(
-                    shape = RoundedCornerShape(RaqRadius.lg),
-                    color = RaqCardSurface
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text("كود الخصم", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            TextField(
-                                value = couponInput,
-                                onValueChange = { couponInput = it },
-                                placeholder = { Text("أدخل رمز القسيمة...", color = RaqTextMuted, fontSize = 13.sp) },
-                                singleLine = true,
-                                shape = RoundedCornerShape(RaqRadius.md),
-                                colors = TextFieldDefaults.colors(
-                                    focusedContainerColor = RaqCardElevated,
-                                    unfocusedContainerColor = RaqCardElevated,
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent,
-                                    focusedTextColor = RaqTextPrimary,
-                                    unfocusedTextColor = RaqTextPrimary,
-                                    cursorColor = RaqGold
-                                ),
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (uiState.couponState.isValid) {
-                                Surface(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(RaqRadius.md))
-                                        .bounceClick {
-                                            couponInput = ""
-                                            viewModel.clearCoupon()
-                                        },
-                                    shape = RoundedCornerShape(RaqRadius.md),
-                                    color = RaqCoralRed.copy(alpha = 0.12f)
-                                ) {
-                                    Text("إلغاء", color = RaqCoralRed, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 15.dp))
-                                }
-                            } else {
-                                Button(
-                                    onClick = { viewModel.applyCouponCode(couponInput) },
-                                    enabled = !uiState.couponState.isChecking,
-                                    shape = RoundedCornerShape(RaqRadius.md),
-                                    colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
-                                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 15.dp)
-                                ) {
-                                    Text(if (uiState.couponState.isChecking) "..." else "تطبيق", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                }
-                            }
-                        }
-                        if (uiState.couponState.message.isNotBlank()) {
-                            Text(
-                                text = uiState.couponState.message,
-                                color = if (uiState.couponState.isValid) RaqEmerald else RaqCoralRed,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
+                SyrianDeliveryLocationCard(
+                    governorates = uiState.shippingGovernorates,
+                    value = deliveryInput,
+                    onChange = {
+                        deliveryInput = it
+                        if (it.googleMapsUrl.isNotBlank()) highlightMissingGps = false
+                        viewModel.saveCheckoutPreferences(it, selectedPayment)
+                    },
+                    preferredCurrency = uiState.preferredCurrency,
+                    sypRate = uiState.sypRate,
+                    onNotify = { viewModel.showToast(it) },
+                    highlightLocationRequired = highlightMissingGps
+                )
             }
 
-            // Payment Method Selection
+            // 6. Payment Method Selection
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("طريقة الدفع", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
@@ -333,7 +294,10 @@ fun CartScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(RaqRadius.lg))
-                            .bounceClick { selectedPayment = "wallet" },
+                            .bounceClick {
+                                selectedPayment = "wallet"
+                                viewModel.saveCheckoutPreferences(deliveryInput, "wallet")
+                            },
                         shape = RoundedCornerShape(RaqRadius.lg),
                         color = if (selectedPayment == "wallet") RaqGold.copy(alpha = 0.10f) else RaqCardSurface,
                         border = BorderStroke(
@@ -382,6 +346,7 @@ fun CartScreen(
                             onClick = {
                                 if (!gw.isBlocked) {
                                     selectedPayment = gw.provider
+                                    viewModel.saveCheckoutPreferences(deliveryInput, gw.provider)
                                 } else viewModel.showToast(if (gw.isMaintenanceMode) "البوابة قيد الصيانة حالياً" else "البوابة ستتوفر قريباً")
                             }
                         )
@@ -389,58 +354,28 @@ fun CartScreen(
                 }
             }
 
-            // Syrian Delivery Location + Mandatory Google Maps GPS Picker
+            // 7. Sleek Coupon Section
             item {
-                SyrianDeliveryLocationCard(
-                    governorates = uiState.shippingGovernorates,
-                    value = deliveryInput,
-                    onChange = {
-                        deliveryInput = it
-                        if (it.googleMapsUrl.isNotBlank()) highlightMissingGps = false
-                    },
-                    preferredCurrency = uiState.preferredCurrency,
-                    sypRate = uiState.sypRate,
-                    onNotify = { viewModel.showToast(it) },
-                    highlightLocationRequired = highlightMissingGps
+                CheckoutCouponCard(
+                    couponInput = couponInput,
+                    onCouponInputChange = { couponInput = it },
+                    couponState = uiState.couponState,
+                    onApply = { viewModel.applyCouponCode(couponInput) },
+                    onClear = {
+                        couponInput = ""
+                        viewModel.clearCoupon()
+                    }
                 )
             }
 
-            // Clean Order Summary
+            // 8. Final Conditional Summary Breakdown (Goods, Discount if >0, Delivery if >0, Gateway Fee if >0)
             item {
-                Surface(
-                    shape = RoundedCornerShape(RaqRadius.lg),
-                    color = RaqCardSurface
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text("ملخص الطلب", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        SummaryLine(
-                            label = "المجموع الفرعي",
-                            value = CurrencyFormatter.formatPrimary(uiState.cartSubtotalUsd, uiState.preferredCurrency, uiState.sypRate)
-                        )
-                        SummaryLine(
-                            label = "التوصيل (${deliveryInput.governorateName})",
-                            value = if (shippingFeeUsd <= 0.0) "مجاني ⚡" else CurrencyFormatter.formatPrimary(shippingFeeUsd, uiState.preferredCurrency, uiState.sypRate),
-                            valueColor = if (shippingFeeUsd <= 0.0) RaqEmerald else RaqTextPrimary
-                        )
-                        if (uiState.couponState.isValid && uiState.couponState.discountUsd > 0) {
-                            SummaryLine(
-                                label = "الخصم (${uiState.couponState.code})",
-                                value = "- ${CurrencyFormatter.formatPrimary(uiState.couponState.discountUsd, uiState.preferredCurrency, uiState.sypRate)}",
-                                valueColor = RaqEmerald
-                            )
-                        }
-                        HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.6f))
-                        SummaryLine(
-                            label = "الإجمالي النهائي",
-                            value = CurrencyFormatter.formatPrimary(finalCartTotalUsd, uiState.preferredCurrency, uiState.sypRate),
-                            valueColor = RaqTextPrimary,
-                            bold = true
-                        )
-                    }
-                }
+                CheckoutBreakdownSummaryCard(
+                    breakdown = breakdown,
+                    couponCode = if (uiState.couponState.isValid) uiState.couponState.code else "",
+                    governorateName = deliveryInput.governorateName,
+                    gatewayName = selectedGatewayObj?.name.orEmpty()
+                )
             }
         }
 
@@ -451,12 +386,24 @@ fun CartScreen(
                 Button(
                     onClick = {
                         if (deliveryInput.area.isBlank()) {
-                            viewModel.showToast("يرجى اختيار أو كتابة المنطقة السكنية أولاً 📍")
+                            viewModel.showToast("يرجى اختيار أو كتابة المنطقة أولاً 📍")
+                            return@Button
+                        }
+                        if (deliveryInput.street.isBlank() && deliveryInput.building.isBlank()) {
+                            viewModel.showToast("يرجى كتابة العنوان التفصيلي أولاً 🏠")
                             return@Button
                         }
                         if (deliveryInput.googleMapsUrl.isBlank()) {
                             highlightMissingGps = true
-                            viewModel.showToast("مشاركة موقعك عبر خرائط Google إجبارية لتأكيد طلب السلة 📍")
+                            viewModel.showToast("نحتاج إلى تحديد موقعك على خرائط Google لإكمال الطلب 📍")
+                            return@Button
+                        }
+                        if (deliveryInput.recipientName.isBlank()) {
+                            viewModel.showToast("يرجى إدخال اسم المستلم الكامل")
+                            return@Button
+                        }
+                        if (deliveryInput.recipientPhone.isBlank()) {
+                            viewModel.showToast("يرجى إدخال رقم هاتف للتواصل")
                             return@Button
                         }
                         viewModel.executeCartCheckout(selectedPayment, gatewayCurrency, delivery = deliveryInput)
@@ -473,7 +420,7 @@ fun CartScreen(
                     Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (uiState.isCheckoutBusy) "جاري تأكيد الطلب..." else "إتمام الشراء • ${CurrencyFormatter.formatPrimary(finalCartTotalUsd, uiState.preferredCurrency, uiState.sypRate)}",
+                        text = if (uiState.isCheckoutBusy) "جاري تأكيد الطلب..." else "إتمام الشراء • ${CurrencyFormatter.formatSypFee(breakdown.finalTotalSyp)}",
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp,
                         maxLines = 1,

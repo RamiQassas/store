@@ -41,6 +41,9 @@ data class RaqamiyatUiState(
     val cartItems: List<CartEntry> = emptyList(),
     val showCartScreen: Boolean = false,
     val couponState: CouponState = CouponState(),
+    val directCouponState: CouponState = CouponState(),
+    val savedDeliveryPrefs: DeliveryAddressInput = DeliveryAddressInput(governorateCode = "aleppo", governorateName = "حلب", area = "الفرقان"),
+    val preferredCheckoutMethod: String = "wallet",
     val isCheckoutBusy: Boolean = false,
     val showWalletScreen: Boolean = false,
     val walletState: WalletState = WalletState(),
@@ -123,6 +126,8 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             sypRate = storage.getSypRate(),
             favoriteIds = storage.getFavoriteIds(),
             cartItems = storage.getCartEntries(),
+            savedDeliveryPrefs = storage.getDeliveryPreferences() ?: DeliveryAddressInput(governorateCode = "aleppo", governorateName = "حلب", area = "الفرقان"),
+            preferredCheckoutMethod = storage.getPreferredCheckoutPayment(),
             isAuthenticated = storage.getAuthToken().isNotBlank(),
             userProfile = UserProfileModel(
                 fullName = storage.getCachedUserName(),
@@ -1082,6 +1087,72 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         _uiState.update { it.copy(couponState = CouponState()) }
     }
 
+    fun applyDirectCouponCode(productId: String, variantId: String, quantity: Int, rawCode: String) {
+        val code = rawCode.trim()
+        if (code.isEmpty()) {
+            showToast("يرجى كتابة كود الخصم أولاً.")
+            return
+        }
+        if (!_uiState.value.isAuthenticated) {
+            showToast("يرجى تسجيل الدخول أولاً لتطبيق كوبون الخصم.")
+            openAuthScreen("login")
+            return
+        }
+        _uiState.update { it.copy(directCouponState = it.directCouponState.copy(code = code, isChecking = true, message = "")) }
+        safeLaunch {
+            val cartArr = JSONArray().put(
+                JSONObject()
+                    .put("product_id", productId)
+                    .put("variant_id", variantId)
+                    .put("quantity", quantity.coerceAtLeast(1))
+            )
+            val body = JSONObject()
+                .put("code", code)
+                .put("cart_items", cartArr)
+            val res = api.requestJson("/api/app/coupons/validate/", method = "POST", bodyJson = body)
+            if (res.httpCode == 200 && res.json.optBoolean("valid", false)) {
+                _uiState.update {
+                    it.copy(
+                        directCouponState = CouponState(
+                            code = res.json.optString("code", code),
+                            isValid = true,
+                            discountUsd = res.json.optDouble("discount_usd", 0.0),
+                            finalTotalUsd = res.json.optDouble("final_total_usd", 0.0),
+                            message = res.json.optString("message", "تم تطبيق الخصم بنجاح!"),
+                            isChecking = false
+                        )
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        directCouponState = CouponState(
+                            code = code,
+                            isValid = false,
+                            message = res.errorMessage,
+                            isChecking = false
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearDirectCoupon() {
+        _uiState.update { it.copy(directCouponState = CouponState()) }
+    }
+
+    fun saveCheckoutPreferences(delivery: DeliveryAddressInput, paymentMethod: String) {
+        storage.saveDeliveryPreferences(delivery)
+        storage.savePreferredCheckoutPayment(paymentMethod)
+        _uiState.update {
+            it.copy(
+                savedDeliveryPrefs = delivery,
+                preferredCheckoutMethod = paymentMethod.ifBlank { "wallet" }
+            )
+        }
+    }
+
     // ─── Direct Product Checkout & Multi-Item Cart Checkout ─────────────
     private fun appendShippingToOrderJson(body: JSONObject, delivery: DeliveryAddressInput?) {
         if (delivery == null) return
@@ -1143,15 +1214,23 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             )
             return
         }
+        saveCheckoutPreferences(delivery, paymentMethod)
         if (_uiState.value.isCheckoutBusy) return
 
+        val resolvedCoupon = if (couponCode.isNotBlank()) {
+            couponCode.trim()
+        } else if (_uiState.value.directCouponState.isValid) {
+            _uiState.value.directCouponState.code.trim()
+        } else {
+            ""
+        }
         val body = JSONObject().apply {
             put("product_id", product.id)
             put("variant_id", variant?.id ?: product.variants.firstOrNull()?.id ?: "default")
             put("quantity", quantity.coerceAtLeast(1))
             put("payment_method", paymentMethod)
             put("currency_code", gatewayCurrency)
-            if (couponCode.isNotBlank()) put("coupon_code", couponCode.trim())
+            if (resolvedCoupon.isNotBlank()) put("coupon_code", resolvedCoupon)
             val inputsJson = JSONObject()
             formInputs.forEach { (k, v) -> if (v.isNotBlank()) inputsJson.put(k, v.trim()) }
             put("customer_inputs", inputsJson)
@@ -1187,6 +1266,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             )
             return
         }
+        saveCheckoutPreferences(delivery, paymentMethod)
 
         val cartArr = JSONArray()
         for (ci in items) {

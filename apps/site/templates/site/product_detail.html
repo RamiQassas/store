@@ -446,68 +446,7 @@
             </div>
           </div>
 
-          <!-- 3. Physical Product Shipping & Accurate Location Pinpointing Fields (Optional) -->
-          {% if product.product_type == 'physical' or not product.is_api_product %}
-          <div style="margin-bottom: 1.15rem; padding: 1rem; background: var(--rq-bg-elevated); border: 1px solid var(--rq-border); border-radius: 16px;" data-shipping-box="pdp">
-            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
-              <div style="font-size: 0.84rem; font-weight: 800; color: var(--rq-navy); display: flex; align-items: center; gap: 0.45rem;">
-                <i class="fas fa-truck-fast" style="color: var(--rq-primary-light);"></i>
-                <span>بيانات التوصيل وتحديد الموقع</span>
-                <span style="font-size: 0.68rem; font-weight: 700; color: var(--rq-text-muted); background: var(--rq-surface-card); padding: 0.12rem 0.45rem; border-radius: 999px; border: 1px solid var(--rq-border);">اختياري</span>
-              </div>
-              <button type="button" id="pdp-locate-btn" onclick="pinpointCustomerLocation('pdp')"
-                      style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.38rem 0.78rem; border-radius: 999px; border: 1px solid rgba(16, 185, 129, 0.4); background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(5, 150, 105, 0.08)); color: #10b981; font-size: 0.74rem; font-weight: 800; cursor: pointer; transition: all 0.2s ease;">
-                <i class="fas fa-location-crosshairs"></i>
-                <span id="pdp-locate-btn-text">تحديد موقعي بدقة (اختياري)</span>
-              </button>
-            </div>
-
-            <input type="hidden" name="shipping_lat" id="pdp-shipping-lat" value="">
-            <input type="hidden" name="shipping_lng" id="pdp-shipping-lng" value="">
-            <input type="hidden" name="shipping_map_url" id="pdp-shipping-map-url" value="">
-
-            <div class="rq-pdp-shipping-grid" style="margin-bottom: 0.65rem;">
-              <div>
-                <label class="rq-label" style="font-size: 0.74rem;">اسم المستلم</label>
-                <input type="text" name="shipping_name" class="rq-input" placeholder="الاسم الكامل للمستلم" value="{{ user.display_name|default:'' }}">
-              </div>
-              <div>
-                <label class="rq-label" style="font-size: 0.74rem;">اسم مفوض بالاستلام في حال الغياب (اختياري)</label>
-                <input type="text" name="shipping_delegate_name" class="rq-input" placeholder="اسم شخص آخر ينوب عند الغياب (اختياري)">
-              </div>
-              <div>
-                <label class="rq-label" style="font-size: 0.74rem;">رقم هاتف للاتصال</label>
-                <input type="tel" name="shipping_phone" class="rq-input" placeholder="09xxxxxxxx" value="{{ user.phone_number|default:'' }}">
-              </div>
-              <div>
-                <label class="rq-label" style="font-size: 0.74rem;">رقم ثانٍ في حال تعذر الأول (اختياري)</label>
-                <input type="tel" name="shipping_alt_phone" class="rq-input" placeholder="رقم هاتف بديل (اختياري)">
-              </div>
-            </div>
-            <div>
-              <label class="rq-label" style="font-size: 0.74rem;">العنوان داخل سوريا (المحافظة — المنطقة — العنوان التفصيلي)</label>
-              <input type="text" name="shipping_address" id="pdp-shipping-address" class="rq-input" placeholder="مثال: حلب — الفرقان — شارع ... بناء ... طابق ...">
-            </div>
-
-            <!-- Interactive Accurate Location Preview Card -->
-            <div id="pdp-location-preview-box" style="display: none; margin-top: 0.75rem; padding: 0.75rem; border-radius: 12px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3);">
-              <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; flex-wrap: wrap;">
-                <span style="font-size: 0.76rem; font-weight: 800; color: #10b981; display: inline-flex; align-items: center; gap: 0.35rem;">
-                  <i class="fas fa-circle-check"></i> تم تثبيت إحداثيات موقعك بدقة للتوصيل
-                </span>
-                <a href="#" id="pdp-location-map-link" target="_blank" rel="noopener" style="font-size: 0.72rem; font-weight: 800; color: var(--rq-primary-light); text-decoration: underline;">
-                  <i class="fas fa-map-location-dot"></i> فتح على خرائط Google
-                </a>
-              </div>
-              <div style="border-radius: 10px; overflow: hidden; border: 1px solid var(--rq-border); height: 155px; background: #0f172a;">
-                <iframe id="pdp-location-iframe" src="" style="width: 100%; height: 100%; border: 0;" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-              </div>
-              <div id="pdp-location-coords-label" class="font-mono" style="font-size: 0.7rem; color: var(--rq-text-muted); margin-top: 0.35rem; direction: ltr; text-align: left;"></div>
-            </div>
-          </div>
-          {% endif %}
-
-          <!-- 4. Dynamic Custom Fields (if any) -->
+          <!-- 3. Dynamic Custom Fields (if any) -->
           {% if product.form_schema %}
           <div style="margin-bottom: 1.15rem; padding: 0.95rem; background: var(--rq-bg-elevated); border: 1px solid var(--rq-border); border-radius: 14px;">
             <div style="font-size: 0.82rem; font-weight: 800; color: var(--rq-navy); margin-bottom: 0.65rem;">
@@ -526,137 +465,9 @@
           </div>
           {% endif %}
 
-          <!-- 5. Payment Gateway Selection (Strict Order: 1. Raqamiyat Wallet, 2. ShamCash, 3. Paymera) -->
+          <!-- 4. Ordered Checkout Sequence: Governorate -> Area -> Detailed Address -> GPS -> Recipient/Delegate -> Payment -> Coupon -> Final Breakdown -->
           <div style="margin-bottom: 1.15rem;">
-            <label class="rq-label" style="font-size: 0.82rem; margin-bottom: 0.45rem;">اختر طريقة الدفع المفضلة:</label>
-            <div class="rq-pdp-pm-grid">
-
-              <!-- 1. محفظة رقميات (Raqamiyat Wallet - Primary Default) -->
-              <div class="rq-pdp-pm-card selected is-wallet" id="pm-btn-wallet" onclick="selectPdpMethod('wallet', 'wallet', this)">
-                <div style="display: flex; align-items: center; justify-content: space-between;">
-                  <div style="display: flex; align-items: center; gap: 0.45rem;">
-                    <i class="fas fa-wallet" style="color: var(--rq-primary-light); font-size: 1.05rem;"></i>
-                    <span style="font-size: 0.86rem; font-weight: 900; color: var(--rq-navy);">محفظة رقميات</span>
-                  </div>
-                  <span class="pm-radio-ring" style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--rq-primary); background: var(--rq-primary); display: inline-block;"></span>
-                </div>
-                <span style="font-size: 0.72rem; color: var(--rq-text-muted); font-weight: 700;">
-                  {% if user.is_authenticated and user.wallet %}رصيدك: {% format_price user.wallet.available_balance %}{% else %}خصم فوري من رصيدك{% endif %}
-                </span>
-              </div>
-
-              <!-- 2. شام كاش (ShamCash - Second) -->
-              {% for gw in gateway_methods %}
-              {% if gw.code == 'sham_cash' %}
-              <div class="rq-pdp-pm-card is-sham_cash"
-                   id="pm-btn-{{ gw.code }}"
-                   data-gw-id="{{ gw.id }}"
-                   data-gw-code="{{ gw.code }}"
-                   {% if gw.is_unavailable %}style="opacity: 0.58; cursor: not-allowed; pointer-events: none;" title="{{ gw.unavailable_label }}"{% else %}onclick="selectPdpMethod('{{ gw.id }}', '{{ gw.code }}', this)"{% endif %}>
-                <div style="display: flex; align-items: center; justify-content: space-between;">
-                  <div style="display: flex; align-items: center; gap: 0.45rem;">
-                    {% if gw.logo %}
-                    <img src="{{ gw.logo }}" alt="شام كاش" style="height: 22px; width: auto; object-fit: contain;">
-                    {% else %}
-                    <i class="fas fa-bolt" style="color: #0d9488; font-size: 1.1rem;"></i>
-                    {% endif %}
-                    <span style="font-size: 0.86rem; font-weight: 900; color: var(--rq-navy);">شام كاش</span>
-                  </div>
-                  {% if gw.is_unavailable %}
-                  <span style="font-size: 0.68rem; font-weight: 900; padding: 2px 7px; border-radius: 999px; background: {% if gw.is_maintenance_mode %}rgba(239,68,68,0.16); color: #ef4444;{% else %}rgba(245,158,11,0.16); color: #d97706;{% endif %}">{{ gw.unavailable_label }}</span>
-                  {% else %}
-                  <span class="pm-radio-ring" style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--rq-border-strong); background: transparent; display: inline-block;"></span>
-                  {% endif %}
-                </div>
-                <span style="font-size: 0.72rem; color: {% if gw.is_unavailable %}#94a3b8{% else %}#0d9488{% endif %}; font-weight: 800;">{% if gw.is_unavailable %}متوقفة مؤقتاً ({{ gw.unavailable_label }}){% else %}⚡ دفع إلكتروني فوري{% endif %}</span>
-              </div>
-              {% endif %}
-              {% endfor %}
-
-              <!-- 3. بيميرا (Paymera - Third) -->
-              {% for gw in gateway_methods %}
-              {% if gw.code == 'paymera' %}
-              <div class="rq-pdp-pm-card is-paymera"
-                   id="pm-btn-{{ gw.code }}"
-                   data-gw-id="{{ gw.id }}"
-                   data-gw-code="{{ gw.code }}"
-                   {% if gw.is_unavailable %}style="opacity: 0.58; cursor: not-allowed; pointer-events: none;" title="{{ gw.unavailable_label }}"{% else %}onclick="selectPdpMethod('{{ gw.id }}', '{{ gw.code }}', this)"{% endif %}>
-                <div style="display: flex; align-items: center; justify-content: space-between;">
-                  <div style="display: flex; align-items: center; gap: 0.45rem;">
-                    {% if gw.logo %}
-                    <img src="{{ gw.logo }}" alt="بيميرا" style="height: 20px; width: auto; object-fit: contain;">
-                    {% else %}
-                    <i class="fas fa-credit-card" style="color: #4f46e5;"></i>
-                    {% endif %}
-                    <span style="font-size: 0.86rem; font-weight: 900; color: var(--rq-navy);">بيميرا</span>
-                  </div>
-                  {% if gw.is_unavailable %}
-                  <span style="font-size: 0.68rem; font-weight: 900; padding: 2px 7px; border-radius: 999px; background: {% if gw.is_maintenance_mode %}rgba(239,68,68,0.16); color: #ef4444;{% else %}rgba(245,158,11,0.16); color: #d97706;{% endif %}">{{ gw.unavailable_label }}</span>
-                  {% else %}
-                  <span class="pm-radio-ring" style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--rq-border-strong); background: transparent; display: inline-block;"></span>
-                  {% endif %}
-                </div>
-                <span style="font-size: 0.72rem; color: var(--rq-text-muted); font-weight: 700;">{% if gw.is_unavailable %}متوقفة مؤقتاً ({{ gw.unavailable_label }}){% else %}بطاقات وبوابات{% endif %}</span>
-              </div>
-              {% endif %}
-              {% endfor %}
-
-              <!-- 4. Other Gateways (Cash Mobile / MTN & others) -->
-              {% for gw in gateway_methods %}
-              {% if gw.code != 'sham_cash' and gw.code != 'paymera' %}
-              <div class="rq-pdp-pm-card is-{{ gw.code }}"
-                   id="pm-btn-{{ gw.code }}"
-                   data-gw-id="{{ gw.id }}"
-                   data-gw-code="{{ gw.code }}"
-                   {% if gw.is_unavailable %}style="opacity: 0.58; cursor: not-allowed; pointer-events: none;" title="{{ gw.unavailable_label }}"{% else %}onclick="selectPdpMethod('{{ gw.id }}', '{{ gw.code }}', this)"{% endif %}>
-                <div style="display: flex; align-items: center; justify-content: space-between;">
-                  <div style="display: flex; align-items: center; gap: 0.45rem;">
-                    {% if gw.logo %}
-                    <img src="{{ gw.logo }}" alt="{% if gw.code == 'mtn_pay' %}Cash Mobile{% elif gw.code == 'syriatel_cash' %}سيريتل كاش{% else %}{{ gw.name }}{% endif %}" style="height: 22px; width: auto; object-fit: contain; border-radius: 5px;">
-                    {% elif gw.code == 'mtn_pay' %}
-                    <img src="/static/site/img/brands/cash-mobile.jpg" alt="Cash Mobile" style="height: 24px; width: auto; object-fit: contain; border-radius: 6px;">
-                    {% elif gw.code == 'syriatel_cash' %}
-                    <img src="/static/site/img/brands/syriatel-cash.png" alt="Syriatel Cash" style="height: 24px; width: auto; object-fit: contain; border-radius: 6px;">
-                    {% else %}
-                    <i class="fas fa-credit-card" style="color: #6366f1;"></i>
-                    {% endif %}
-                    <span style="font-size: 0.86rem; font-weight: 900; color: var(--rq-navy);">{% if gw.code == 'mtn_pay' %}Cash Mobile{% elif gw.code == 'syriatel_cash' %}سيريتل كاش{% else %}{{ gw.name }}{% endif %}</span>
-                  </div>
-                  {% if gw.is_unavailable %}
-                  <span style="font-size: 0.68rem; font-weight: 900; padding: 2px 7px; border-radius: 999px; background: {% if gw.is_maintenance_mode %}rgba(239,68,68,0.16); color: #ef4444;{% else %}rgba(245,158,11,0.16); color: #d97706;{% endif %}">{{ gw.unavailable_label }}</span>
-                  {% else %}
-                  <span class="pm-radio-ring" style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--rq-border-strong); background: transparent; display: inline-block;"></span>
-                  {% endif %}
-                </div>
-                <span style="font-size: 0.72rem; color: {% if gw.is_unavailable %}#94a3b8{% elif gw.code == 'mtn_pay' %}#d97706{% elif gw.code == 'syriatel_cash' %}#dc2626{% else %}var(--rq-text-muted){% endif %}; font-weight: 800;">{% if gw.is_unavailable %}متوقفة مؤقتاً ({{ gw.unavailable_label }}){% elif gw.code == 'mtn_pay' %}⚡ دفع فوري (MTN Cash){% elif gw.code == 'syriatel_cash' %}⚡ دفع فوري (Syriatel Cash){% else %}دفع إلكتروني{% endif %}</span>
-              </div>
-              {% endif %}
-              {% endfor %}
-
-            </div>
-
-            <!-- ShamCash SYP Preview Card (No Currency Switcher) -->
-            <div id="pdp-shamcash-currency-box" style="display: none; margin-top: 0.75rem; padding: 0.85rem 1rem; border-radius: 14px; background: rgba(13, 148, 136, 0.08); border: 1.5px solid rgba(13, 148, 136, 0.3);">
-              <div id="shamcash-calc-preview" style="font-size: 0.78rem; color: var(--rq-text-secondary); font-weight: 700; display: flex; justify-content: space-between; align-items: center;">
-                <span>المبلغ المطلوب في شام كاش:</span>
-                <strong id="sc-calc-val" style="color: #0d9488; font-family: monospace; font-size: 0.9rem;">0 ل.س</strong>
-              </div>
-            </div>
-
-            <!-- Cash Mobile (MTN) Live Provider Fee & 50,000 SYP Limit Box -->
-            <div id="pdp-mtn-fee-box" style="display: none; margin-top: 0.75rem; padding: 0.75rem 0.95rem; border-radius: 12px; background: rgba(245, 158, 11, 0.09); border: 1.5px solid rgba(245, 158, 11, 0.35);">
-              <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; font-weight: 800; color: #d97706;">
-                <span><i class="fas fa-info-circle ml-1"></i> رسوم اقتطاع مزود الخدمة (MTN Cash)</span>
-                <span id="pdp-mtn-fee-val" class="font-mono" dir="ltr">+0.75 ل.س</span>
-              </div>
-              <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.84rem; font-weight: 900; color: var(--rq-navy); margin-top: 0.3rem;">
-                <span>المبلغ المقتطع من محفظتك</span>
-                <span id="pdp-mtn-total-val" class="font-mono" dir="ltr" style="color: #d97706;">0 ل.س</span>
-              </div>
-            </div>
-            <div id="pdp-mtn-limit-alert" style="display: none; margin-top: 0.6rem; padding: 0.6rem 0.85rem; border-radius: 10px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.35); color: #ef4444; font-size: 0.76rem; font-weight: 800;">
-              <i class="fas fa-ban ml-1"></i> بوابة Cash Mobile غير متاحة للطلبات التي تتجاوز 50,000 ل.س.
-            </div>
+            {% include "site/partials/_ordered_checkout_steps.html" with prefix="pdp" %}
           </div>
 
           <!-- 6. Action Buttons: Direct Purchase + Add to Cart -->
@@ -1068,8 +879,22 @@
     addToCartAjax('{{ product.id }}', vId, qty, btnEl);
   }
 
-  // Prevent double submission & show loading spinner
-  document.getElementById('pdp-order-form')?.addEventListener('submit', function() {
+  window.__RQ_GOVS_JSON = '{{ shipping_governorates_json|default:"[]"|escapejs }}';
+  window.__RQ_SAVED_PREFS_JSON = '{{ saved_checkout_prefs_json|default:"{}"|escapejs }}';
+  window.__RQ_SYP_RATE = parseFloat('{{ syp_rate|default:15000.0 }}') || 15000.0;
+
+  // Hook recalcPdpTotal into shared breakdown calculation
+  var _origRecalcPdpTotal = typeof recalcPdpTotal === 'function' ? recalcPdpTotal : null;
+  function recalcPdpTotal() {
+    if (_origRecalcPdpTotal) _origRecalcPdpTotal();
+    if (typeof window.rqCheckoutRecalc === 'function') {
+      window.rqCheckoutRecalc('pdp');
+    }
+  }
+
+  // Prevent double submission only when validation passed
+  document.getElementById('pdp-order-form')?.addEventListener('submit', function(ev) {
+    if (ev.defaultPrevented) return;
     const btn = document.getElementById('pdp-submit-btn');
     if (btn) {
       btn.disabled = true;
@@ -1077,10 +902,27 @@
     }
   });
 
-  // Initial calculation on load
+  // Initial calculation & ordered checkout restore on load
   document.addEventListener('DOMContentLoaded', () => {
+    if (typeof window.rqInitOrderedCheckout === 'function') {
+      window.rqInitOrderedCheckout({
+        prefix: 'pdp',
+        formId: 'pdp-order-form',
+        hiddenMethodId: 'selected-payment-method',
+        getGoodsUsd: function() {
+          const qty = Math.max(1, parseInt(document.getElementById('pdp-qty-input')?.value || '1', 10) || 1);
+          return (Number(currentUnitBasePrice) || 0) * qty;
+        },
+        getVariantId: function() {
+          return document.getElementById('selected-variant-id')?.value || '';
+        },
+        getQty: function() {
+          return Math.max(1, parseInt(document.getElementById('pdp-qty-input')?.value || '1', 10) || 1);
+        }
+      });
+    }
     recalcPdpTotal();
-    const totalEl = document.getElementById('pdp-total-val');
+    const totalEl = document.getElementById('pdp-sum-total') || document.getElementById('pdp-total-val');
     const stickyPriceEl = document.getElementById('rq-sticky-price');
     if (totalEl && stickyPriceEl) {
       stickyPriceEl.textContent = totalEl.textContent;

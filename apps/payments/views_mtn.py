@@ -247,7 +247,7 @@ def mtn_invoice_checkout_view(request, invoice_number: int):
             if len(local10) == 10 and local10.startswith(("094", "095", "096")) and local10 not in seen:
                 seen.add(local10)
                 saved_mtn_phones.append(local10)
-                if len(saved_mtn_phones) >= 5:
+                if len(saved_mtn_phones) >= 3:
                     break
     except Exception:
         saved_mtn_phones = []

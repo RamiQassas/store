@@ -3141,6 +3141,170 @@ def v3_security_triggers_view(request):
         
     return render(request, "site/v3/v3_security_triggers.html", {"sp_verified": sp_verified})
 
+def _save_checkout_prefs(request, prefs_data: dict) -> None:
+    """Persist user's latest shipping location, recipient/delegate & preferred payment method in session."""
+    try:
+        current = dict(request.session.get("rq_checkout_prefs") or {})
+        for key in (
+            "shipping_governorate", "shipping_area", "shipping_area_manual",
+            "shipping_address", "shipping_street", "shipping_building",
+            "shipping_floor", "shipping_notes", "shipping_lat", "shipping_lng",
+            "shipping_map_url", "shipping_name", "shipping_phone",
+            "shipping_delegate_name", "shipping_alt_phone", "payment_method",
+        ):
+            val = str(prefs_data.get(key) or "").strip()
+            if val:
+                current[key] = val
+            elif key in ("shipping_delegate_name", "shipping_alt_phone", "shipping_area_manual") and key in prefs_data:
+                current[key] = ""
+        request.session["rq_checkout_prefs"] = current
+        request.session.modified = True
+    except Exception:
+        pass
+
+
+def _get_checkout_prefs(request) -> dict:
+    """Return user's saved checkout preferences (from session or most recent order metadata)."""
+    prefs = dict(request.session.get("rq_checkout_prefs") or {})
+    user = getattr(request, "user", None)
+    if user and getattr(user, "is_authenticated", False):
+        if not prefs.get("shipping_name"):
+            prefs["shipping_name"] = (getattr(user, "display_name", "") or "").strip()
+        if not prefs.get("shipping_phone"):
+            prefs["shipping_phone"] = (getattr(user, "phone_number", "") or getattr(user, "phone", "") or "").strip()
+        if not prefs.get("shipping_governorate") or not prefs.get("shipping_map_url"):
+            try:
+                from apps.orders.models import Order
+                last_ord = Order.objects.filter(customer=user).order_by("-created_at").only(
+                    "shipping_name", "shipping_phone", "shipping_address", "metadata"
+                ).first()
+                if last_ord:
+                    meta = last_ord.metadata if isinstance(last_ord.metadata, dict) else {}
+                    for k in (
+                        "shipping_governorate", "shipping_area", "shipping_street",
+                        "shipping_building", "shipping_floor", "shipping_notes",
+                        "shipping_lat", "shipping_lng", "shipping_map_url",
+                        "shipping_delegate_name", "shipping_alt_phone", "shipping_address",
+                    ):
+                        if not prefs.get(k) and meta.get(k):
+                            prefs[k] = str(meta.get(k) or "").strip()
+                    if not prefs.get("shipping_name") and last_ord.shipping_name:
+                        prefs["shipping_name"] = str(last_ord.shipping_name).strip()
+                    if not prefs.get("shipping_phone") and last_ord.shipping_phone:
+                        prefs["shipping_phone"] = str(last_ord.shipping_phone).strip()
+            except Exception:
+                pass
+    return prefs
+
+
+def _resolve_web_shipping_and_save(request, post_data):
+    """Unified website shipping parser, fee calculator, metadata builder & preference saver."""
+    from decimal import Decimal
+    from apps.accounts.models import KYCSettings
+    from apps.orders.syria_shipping import compute_delivery_shipping_details
+
+    shipping_name = (post_data.get("shipping_name") or "").strip()
+    shipping_delegate = (post_data.get("shipping_delegate_name") or "").strip()
+    shipping_phone = (post_data.get("shipping_phone") or "").strip()
+    shipping_alt_phone = (post_data.get("shipping_alt_phone") or "").strip()
+    shipping_gov = (post_data.get("shipping_governorate") or "").strip()
+    raw_area = (post_data.get("shipping_area") or "").strip()
+    manual_area = (post_data.get("shipping_area_manual") or "").strip()
+    shipping_area = manual_area if (raw_area == "__manual__" or (not raw_area and manual_area)) else raw_area
+    shipping_street = (post_data.get("shipping_street") or "").strip()
+    shipping_building = (post_data.get("shipping_building") or "").strip()
+    shipping_floor = (post_data.get("shipping_floor") or "").strip()
+    shipping_notes = (post_data.get("shipping_notes") or "").strip()
+    shipping_address_raw = (post_data.get("shipping_address") or "").strip()
+    shipping_lat = (post_data.get("shipping_lat") or "").strip()
+    shipping_lng = (post_data.get("shipping_lng") or "").strip()
+    shipping_map_url = (post_data.get("shipping_map_url") or "").strip()
+    if shipping_lat and shipping_lng and not shipping_map_url:
+        shipping_map_url = f"https://www.google.com/maps?q={shipping_lat},{shipping_lng}"
+
+    shipping_fee_usd = Decimal("0.00")
+    canonical_gov = shipping_gov
+    shipping_eta = ""
+    shipping_fee_source = "governorate"
+    if shipping_gov:
+        try:
+            saved_ov = KYCSettings.get_settings().governorate_shipping_fees
+            shipping_fee_usd, canonical_gov, _, shipping_eta, shipping_fee_source = compute_delivery_shipping_details(
+                shipping_gov, saved_overrides=saved_ov, area_raw=shipping_area
+            )
+        except Exception:
+            shipping_fee_usd = Decimal("0.00")
+
+    addr_parts = []
+    if canonical_gov or shipping_area:
+        addr_parts.append("سوريا")
+    if canonical_gov:
+        addr_parts.append(canonical_gov)
+    if shipping_area:
+        addr_parts.append(shipping_area)
+    if shipping_address_raw:
+        addr_parts.append(shipping_address_raw)
+    if shipping_street:
+        addr_parts.append(f"الشارع: {shipping_street}")
+    if shipping_building:
+        addr_parts.append(f"البناء: {shipping_building}")
+    if shipping_floor:
+        addr_parts.append(f"الطابق/المنزل: {shipping_floor}")
+    if shipping_notes:
+        addr_parts.append(f"ملاحظات: {shipping_notes}")
+    shipping_address = " — ".join(addr_parts) if addr_parts else shipping_address_raw
+
+    meta_out = {}
+    if shipping_delegate:
+        meta_out["shipping_delegate_name"] = shipping_delegate
+    if shipping_alt_phone:
+        meta_out["shipping_alt_phone"] = shipping_alt_phone
+    if canonical_gov:
+        meta_out["shipping_governorate"] = canonical_gov
+    if shipping_area:
+        meta_out["shipping_area"] = shipping_area
+    if shipping_street:
+        meta_out["shipping_street"] = shipping_street
+    if shipping_building:
+        meta_out["shipping_building"] = shipping_building
+    if shipping_floor:
+        meta_out["shipping_floor"] = shipping_floor
+    if shipping_notes:
+        meta_out["shipping_notes"] = shipping_notes
+    if shipping_address_raw:
+        meta_out["shipping_address"] = shipping_address_raw
+    if shipping_lat and shipping_lng:
+        meta_out["shipping_lat"] = shipping_lat
+        meta_out["shipping_lng"] = shipping_lng
+    if shipping_map_url:
+        meta_out["shipping_map_url"] = shipping_map_url
+    if shipping_eta:
+        meta_out["shipping_eta"] = shipping_eta
+    meta_out["shipping_fee_usd"] = float(shipping_fee_usd)
+    meta_out["shipping_fee_source"] = shipping_fee_source
+
+    _save_checkout_prefs(request, {
+        "shipping_governorate": canonical_gov or shipping_gov,
+        "shipping_area": shipping_area,
+        "shipping_area_manual": manual_area if raw_area == "__manual__" else "",
+        "shipping_address": shipping_address_raw,
+        "shipping_street": shipping_street,
+        "shipping_building": shipping_building,
+        "shipping_floor": shipping_floor,
+        "shipping_notes": shipping_notes,
+        "shipping_lat": shipping_lat,
+        "shipping_lng": shipping_lng,
+        "shipping_map_url": shipping_map_url,
+        "shipping_name": shipping_name,
+        "shipping_phone": shipping_phone,
+        "shipping_delegate_name": shipping_delegate,
+        "shipping_alt_phone": shipping_alt_phone,
+        "payment_method": (post_data.get("payment_method") or "").strip(),
+    })
+
+    return shipping_name, shipping_phone, shipping_address, shipping_fee_usd, meta_out
+
+
 def product_detail(request, pk):
     from decimal import Decimal, ROUND_HALF_UP
     from django.http import Http404
@@ -3409,10 +3573,14 @@ def product_detail(request, pk):
                 messages.error(request, err_msg)
                 return redirect("product_detail", pk=pk)
 
-        # Check balance only for wallet payments
+        # Check balance only for wallet payments (including computed delivery shipping fee)
+        shipping_name, shipping_phone, shipping_address, shipping_fee_usd, ship_meta = _resolve_web_shipping_and_save(request, request.POST)
+        metadata.update(ship_meta)
+        price_with_shipping = price + shipping_fee_usd
+
         if not is_direct_gateway:
-            if request.user.wallet.available_balance < price:
-                missing_amount = price - request.user.wallet.available_balance
+            if request.user.wallet.available_balance < price_with_shipping:
+                missing_amount = price_with_shipping - request.user.wallet.available_balance
                 syp_curr_err = Currency.all_objects.filter(code__iexact="SYP", is_active=True).first()
                 if syp_curr_err:
                     display_missing = syp_curr_err.from_base(missing_amount, "deposit")
@@ -3430,43 +3598,7 @@ def product_detail(request, pk):
                 request.session['missing_currency'] = missing_code
                 return redirect("product_detail", pk=pk)
 
-        # Physical product shipping & accurate GPS location
-        shipping_name = request.POST.get("shipping_name", "").strip()
-        shipping_delegate = request.POST.get("shipping_delegate_name", "").strip()
-        shipping_phone = request.POST.get("shipping_phone", "").strip()
-        shipping_alt_phone = request.POST.get("shipping_alt_phone", "").strip()
-        shipping_gov = request.POST.get("shipping_governorate", "").strip()
-        shipping_area = request.POST.get("shipping_area", "").strip()
-        shipping_street = request.POST.get("shipping_street", "").strip()
-        shipping_building = request.POST.get("shipping_building", "").strip()
-        shipping_floor = request.POST.get("shipping_floor", "").strip()
-        shipping_notes = request.POST.get("shipping_notes", "").strip()
-        shipping_address_raw = request.POST.get("shipping_address", "").strip()
-        shipping_lat = request.POST.get("shipping_lat", "").strip()
-        shipping_lng = request.POST.get("shipping_lng", "").strip()
-        shipping_map_url = request.POST.get("shipping_map_url", "").strip()
-        if shipping_lat and shipping_lng and not shipping_map_url:
-            shipping_map_url = f"https://www.google.com/maps?q={shipping_lat},{shipping_lng}"
-
-        addr_parts = []
-        if shipping_gov or shipping_area:
-            addr_parts.append("سوريا")
-        if shipping_gov:
-            addr_parts.append(shipping_gov)
-        if shipping_area:
-            addr_parts.append(shipping_area)
-        if shipping_address_raw:
-            addr_parts.append(shipping_address_raw)
-        if shipping_street:
-            addr_parts.append(f"الشارع: {shipping_street}")
-        if shipping_building:
-            addr_parts.append(f"البناء: {shipping_building}")
-        if shipping_floor:
-            addr_parts.append(f"الطابق/المنزل: {shipping_floor}")
-        if shipping_notes:
-            addr_parts.append(f"ملاحظات: {shipping_notes}")
-        shipping_address = " — ".join(addr_parts) if addr_parts else shipping_address_raw
-
+        # Physical product shipping fallback defaults when optional/legacy caller omits fields
         schema_fields = []
         if isinstance(getattr(product, "form_schema", None), dict):
             schema_fields = product.form_schema.get("fields") or []
@@ -3476,32 +3608,10 @@ def product_detail(request, pk):
             if not shipping_phone:
                 shipping_phone = getattr(request.user, "phone_number", "") or getattr(request.user, "phone", "") or ""
             if not shipping_address:
-                if shipping_lat and shipping_lng:
+                if ship_meta.get("shipping_lat") and ship_meta.get("shipping_lng"):
                     shipping_address = "سوريا — موقع محدد على الخريطة"
                 else:
                     shipping_address = "سوريا — حسب التواصل"
-
-        if shipping_delegate:
-            metadata["shipping_delegate_name"] = shipping_delegate
-        if shipping_alt_phone:
-            metadata["shipping_alt_phone"] = shipping_alt_phone
-        if shipping_gov:
-            metadata["shipping_governorate"] = shipping_gov
-        if shipping_area:
-            metadata["shipping_area"] = shipping_area
-        if shipping_street:
-            metadata["shipping_street"] = shipping_street
-        if shipping_building:
-            metadata["shipping_building"] = shipping_building
-        if shipping_floor:
-            metadata["shipping_floor"] = shipping_floor
-        if shipping_notes:
-            metadata["shipping_notes"] = shipping_notes
-        if shipping_lat and shipping_lng:
-            metadata["shipping_lat"] = shipping_lat
-            metadata["shipping_lng"] = shipping_lng
-        if shipping_map_url:
-            metadata["shipping_map_url"] = shipping_map_url
 
         # Verification check (only for internal wallet debit)
         if not is_direct_gateway:
@@ -3558,6 +3668,7 @@ def product_detail(request, pk):
                     shipping_name=shipping_name,
                     shipping_phone=shipping_phone,
                     shipping_address=shipping_address,
+                    shipping_fee=shipping_fee_usd,
                     gateway_code=selected_gateway.provider,
                     exact_unit_price=base_unit_price,
                 )
@@ -3594,6 +3705,7 @@ def product_detail(request, pk):
                     shipping_name=shipping_name,
                     shipping_phone=shipping_phone,
                     shipping_address=shipping_address,
+                    shipping_fee=shipping_fee_usd,
                 )
                 if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.POST.get('ajax') == '1':
                     from apps.site.templatetags.site_tags import clean_fulfillment_items
@@ -3743,6 +3855,7 @@ def product_detail(request, pk):
                 "is_maintenance_mode": bool(gw.is_maintenance_mode),
                 "is_unavailable": gw.is_temporarily_unavailable,
                 "unavailable_label": gw.unavailable_badge_label,
+                "fee_percent": float(getattr(gw, "deposit_fee_percent", 0) or 0),
             })
 
     # Navigation: previous and next products across products in current category (or store catalog fallback)
@@ -3836,6 +3949,18 @@ def product_detail(request, pk):
     )
     can_review = bool(_user_eligible_product_order(request.user, product)) if request.user.is_authenticated else False
 
+    import json as _json
+    from apps.accounts.models import KYCSettings
+    from apps.orders.syria_shipping import build_governorates_payload
+    _syp_curr = Currency.all_objects.filter(code="SYP", is_active=True).first()
+    _syp_rate_val = float(_syp_curr.buy_rate) if (_syp_curr and _syp_curr.buy_rate) else 15000.0
+    try:
+        _ship_overrides = KYCSettings.get_settings().governorate_shipping_fees
+    except Exception:
+        _ship_overrides = {}
+    _govs_json = _json.dumps(build_governorates_payload(_ship_overrides, syp_rate=_syp_rate_val), ensure_ascii=False)
+    _prefs_json = _json.dumps(_get_checkout_prefs(request), ensure_ascii=False)
+
     return render(request, "site/product_detail.html", {
         "product": product, 
         "variants": variants,
@@ -3846,7 +3971,9 @@ def product_detail(request, pk):
         "missing_amount": missing_amount,
         "missing_currency": missing_currency,
         "gateway_methods": gateway_methods,
-        "syp_rate": float(Currency.all_objects.filter(code="SYP", is_active=True).first().buy_rate) if Currency.all_objects.filter(code="SYP", is_active=True).exists() else 15000.0,
+        "syp_rate": _syp_rate_val,
+        "shipping_governorates_json": _govs_json,
+        "saved_checkout_prefs_json": _prefs_json,
         "prev_product": prev_product,
         "next_product": next_product,
         "product_index": product_index,
@@ -16575,20 +16702,37 @@ def get_active_gateway_methods(store=None):
                 "name": gw_name,
                 "provider_name": gw.get_provider_display(),
                 "logo": gw_logo,
+                "is_coming_soon": bool(gw.is_coming_soon),
+                "is_maintenance_mode": bool(gw.is_maintenance_mode),
+                "is_unavailable": gw.is_temporarily_unavailable,
+                "unavailable_label": gw.unavailable_badge_label,
+                "fee_percent": float(getattr(gw, "deposit_fee_percent", 0) or 0),
             })
     return gateway_methods
 
 
 def cart_view(request):
     """Render the dedicated shopping cart & checkout summary page."""
+    import json as _json
     from apps.site.context_processors import _build_cart_context
     from apps.common.models import Currency
+    from apps.accounts.models import KYCSettings
+    from apps.orders.syria_shipping import build_governorates_payload
     cart_ctx = _build_cart_context(request)
     store = getattr(request, "store", None)
     cart_ctx["gateway_methods"] = get_active_gateway_methods(store=store)
     syp_curr = Currency.all_objects.filter(code="SYP", is_active=True).first()
-    cart_ctx["syp_rate"] = float(syp_curr.buy_rate) if (syp_curr and syp_curr.buy_rate) else 15000.0
+    syp_rate_val = float(syp_curr.buy_rate) if (syp_curr and syp_curr.buy_rate) else 15000.0
+    cart_ctx["syp_rate"] = syp_rate_val
     cart_ctx["has_physical_items"] = bool(cart_ctx.get("cart_items"))
+    try:
+        ship_overrides = KYCSettings.get_settings().governorate_shipping_fees
+    except Exception:
+        ship_overrides = {}
+    cart_ctx["shipping_governorates_json"] = _json.dumps(build_governorates_payload(ship_overrides, syp_rate=syp_rate_val), ensure_ascii=False)
+    cart_ctx["saved_checkout_prefs_json"] = _json.dumps(_get_checkout_prefs(request), ensure_ascii=False)
+    cart_items_list = cart_ctx.get("cart_items") or []
+    cart_ctx["first_cart_variant_id"] = str(cart_items_list[0].get("variant_id", "")) if cart_items_list else ""
     return render(request, "site/cart.html", cart_ctx)
 
 
@@ -16797,29 +16941,20 @@ def cart_checkout_view(request):
         messages.warning(request, "جاري معالجة طلبك بالفعل، يرجى عدم الضغط المتكرر.")
         return redirect("dashboard_orders")
 
-    shipping_name = (request.POST.get("shipping_name") or "").strip()
-    shipping_delegate = (request.POST.get("shipping_delegate_name") or "").strip()
-    shipping_phone = (request.POST.get("shipping_phone") or "").strip()
-    shipping_alt_phone = (request.POST.get("shipping_alt_phone") or "").strip()
-    shipping_gov = (request.POST.get("shipping_governorate") or "").strip()
-    shipping_area = (request.POST.get("shipping_area") or "").strip()
-    shipping_address_raw = (request.POST.get("shipping_address") or "").strip()
-    shipping_lat = (request.POST.get("shipping_lat") or "").strip()
-    shipping_lng = (request.POST.get("shipping_lng") or "").strip()
-    shipping_map_url = (request.POST.get("shipping_map_url") or "").strip()
-    if shipping_lat and shipping_lng and not shipping_map_url:
-        shipping_map_url = f"https://www.google.com/maps?q={shipping_lat},{shipping_lng}"
-
-    cart_addr_parts = []
-    if shipping_gov or shipping_area:
-        cart_addr_parts.append("سوريا")
-    if shipping_gov:
-        cart_addr_parts.append(shipping_gov)
-    if shipping_area:
-        cart_addr_parts.append(shipping_area)
-    if shipping_address_raw:
-        cart_addr_parts.append(shipping_address_raw)
-    shipping_address = " — ".join(cart_addr_parts) if cart_addr_parts else shipping_address_raw
+    shipping_name, shipping_phone, shipping_address, shipping_fee_usd, ship_meta = _resolve_web_shipping_and_save(request, request.POST)
+    coupon_code = (request.POST.get("coupon_code") or "").strip()
+    coupon_obj = None
+    cart_discount_usd = Decimal("0.00")
+    if coupon_code and cart_items:
+        try:
+            from apps.orders.services import validate_coupon
+            first_var = ProductVariant.objects.filter(id=cart_items[0].get("variant_id")).first()
+            coupon_obj = Coupon.objects.filter(code__iexact=coupon_code).first()
+            if coupon_obj and first_var:
+                cart_discount_usd = validate_coupon(coupon_obj, request.user, first_var, subtotal=cart_total)
+        except Exception:
+            coupon_obj = None
+            cart_discount_usd = Decimal("0.00")
 
     needs_shipping = bool(cart_items)
     if needs_shipping:
@@ -16828,7 +16963,7 @@ def cart_checkout_view(request):
         if not shipping_phone:
             shipping_phone = getattr(request.user, "phone_number", "") or getattr(request.user, "phone", "") or ""
         if not shipping_address:
-            if shipping_lat and shipping_lng:
+            if ship_meta.get("shipping_lat") and ship_meta.get("shipping_lng"):
                 shipping_address = "سوريا — موقع محدد على الخريطة"
             else:
                 shipping_address = "سوريا — حسب التواصل"
@@ -16899,32 +17034,26 @@ def cart_checkout_view(request):
                 order_metadata = dict(item.get("metadata") or {})
                 order_metadata["gateway_currency"] = gateway_curr
                 order_metadata["selected_currency"] = gateway_curr
-                if shipping_delegate:
-                    order_metadata["shipping_delegate_name"] = shipping_delegate
-                if shipping_alt_phone:
-                    order_metadata["shipping_alt_phone"] = shipping_alt_phone
-                if shipping_gov:
-                    order_metadata["shipping_governorate"] = shipping_gov
-                if shipping_area:
-                    order_metadata["shipping_area"] = shipping_area
-                if shipping_lat and shipping_lng:
-                    order_metadata["shipping_lat"] = shipping_lat
-                    order_metadata["shipping_lng"] = shipping_lng
-                if shipping_map_url:
-                    order_metadata["shipping_map_url"] = shipping_map_url
+                order_metadata.update(ship_meta)
                 order = create_pending_gateway_order(
                     customer=request.user,
                     variant_id=item["variant_id"],
                     quantity=item["quantity"],
                     fulfillment_data={},
+                    coupon=coupon_obj,
                     metadata=order_metadata,
                     shipping_name=shipping_name,
                     shipping_phone=shipping_phone,
                     shipping_address=shipping_address,
+                    shipping_fee=shipping_fee_usd,
                     gateway_code=selected_gateway.provider,
                     exact_unit_price=item.get("unit_price"),
                 )
             else:
+                cart_meta = dict(ship_meta)
+                if coupon_obj and cart_discount_usd > Decimal("0.00"):
+                    cart_meta["coupon_code"] = coupon_obj.code
+                    cart_meta["coupon_discount_usd"] = float(cart_discount_usd)
                 order = create_pending_gateway_cart_order(
                     customer=request.user,
                     cart_items=cart_items,
@@ -16933,24 +17062,9 @@ def cart_checkout_view(request):
                     shipping_address=shipping_address,
                     gateway_code=selected_gateway.provider,
                     gateway_currency=gateway_curr,
+                    metadata=cart_meta,
+                    shipping_fee=shipping_fee_usd,
                 )
-                if shipping_lat or shipping_lng or shipping_map_url or shipping_delegate or shipping_alt_phone or shipping_gov or shipping_area:
-                    meta = dict(order.metadata or {})
-                    if shipping_delegate:
-                        meta["shipping_delegate_name"] = shipping_delegate
-                    if shipping_alt_phone:
-                        meta["shipping_alt_phone"] = shipping_alt_phone
-                    if shipping_gov:
-                        meta["shipping_governorate"] = shipping_gov
-                    if shipping_area:
-                        meta["shipping_area"] = shipping_area
-                    if shipping_lat and shipping_lng:
-                        meta["shipping_lat"] = shipping_lat
-                        meta["shipping_lng"] = shipping_lng
-                    if shipping_map_url:
-                        meta["shipping_map_url"] = shipping_map_url
-                    order.metadata = meta
-                    order.save(update_fields=["metadata", "updated_at"])
 
             gw_instance = gateway_for(selected_gateway)
             gw_res = gw_instance.create_order_payment(order, request=request)
@@ -16976,40 +17090,32 @@ def cart_checkout_view(request):
 
     else:
         wallet = getattr(request.user, "wallet", None)
-        if not wallet or wallet.available_balance < cart_total:
-            missing = cart_total - (wallet.available_balance if wallet else Decimal("0.00"))
+        effective_cart_needed = max(Decimal("0.00"), cart_total - cart_discount_usd) + shipping_fee_usd
+        if not wallet or wallet.available_balance < effective_cart_needed:
+            missing = effective_cart_needed - (wallet.available_balance if wallet else Decimal("0.00"))
             messages.error(
                 request,
-                f"رصيد محفظتك غير كافٍ ({wallet.available_balance if wallet else 0:,.2f} $). "
-                f"المبلغ المتبقي المطلوب: {missing:,.2f} $. يمكنك اختيار شام كاش أو بيميرا للدفع المباشر."
+                f"رصيد محفظتك غير كافٍ. المبلغ المطلوب إضافته لإتمام الطلب يعادل {missing:,.2f} $. يمكنك اختيار الدفع مباشرة عبر البوابات الإلكترونية."
             )
             return redirect("cart_detail")
 
         created_orders = []
         try:
-            for item in cart_items:
+            for idx_item, item in enumerate(cart_items):
                 item_meta = dict(item.get("metadata") or {})
-                if shipping_delegate:
-                    item_meta["shipping_delegate_name"] = shipping_delegate
-                if shipping_alt_phone:
-                    item_meta["shipping_alt_phone"] = shipping_alt_phone
-                if shipping_gov:
-                    item_meta["shipping_governorate"] = shipping_gov
-                if shipping_area:
-                    item_meta["shipping_area"] = shipping_area
-                if shipping_lat and shipping_lng:
-                    item_meta["shipping_lat"] = shipping_lat
-                    item_meta["shipping_lng"] = shipping_lng
-                if shipping_map_url:
-                    item_meta["shipping_map_url"] = shipping_map_url
+                item_meta.update(ship_meta)
+                item_ship_fee = shipping_fee_usd if idx_item == 0 else Decimal("0.00")
+                item_coupon = coupon_obj if idx_item == 0 else None
                 order = create_order(
                     customer=request.user,
                     variant_id=item["variant_id"],
                     quantity=item["quantity"],
+                    coupon=item_coupon,
                     metadata=item_meta,
                     shipping_name=shipping_name,
                     shipping_phone=shipping_phone,
                     shipping_address=shipping_address,
+                    shipping_fee=item_ship_fee,
                 )
                 created_orders.append(order)
 

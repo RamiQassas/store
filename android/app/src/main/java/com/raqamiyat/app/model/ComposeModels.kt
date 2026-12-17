@@ -588,4 +588,81 @@ object CurrencyFormatter {
         val syp = amountSyp.roundToLong()
         return "${NumberFormat.getNumberInstance(Locale.US).format(syp)} ل.س"
     }
+
+    fun formatSypFee(amountSyp: Double): String {
+        val clean = amountSyp.coerceAtLeast(0.0)
+        val rounded = clean.roundToLong().toDouble()
+        return if (kotlin.math.abs(clean - rounded) < 0.01) {
+            "${NumberFormat.getNumberInstance(Locale.US).format(clean.roundToLong())} ل.س"
+        } else {
+            val formatted = String.format(Locale.US, "%.2f", clean).trimEnd('0').trimEnd('.')
+            "$formatted ل.س"
+        }
+    }
+}
+
+data class CheckoutCostBreakdown(
+    val goodsUsd: Double,
+    val discountUsd: Double,
+    val shippingFeeUsd: Double,
+    val goodsSyp: Long,
+    val discountSyp: Long,
+    val shippingFeeSyp: Long,
+    val gatewayFeeSyp: Double,
+    val finalTotalUsd: Double,
+    val finalTotalSyp: Double,
+    val hasDiscount: Boolean,
+    val hasShippingFee: Boolean,
+    val hasGatewayFee: Boolean
+)
+
+fun computeCheckoutCostBreakdown(
+    goodsUsd: Double,
+    discountUsd: Double,
+    shippingFeeUsd: Double,
+    selectedGateway: GatewayModel?,
+    sypRate: Double
+): CheckoutCostBreakdown {
+    val safeRate = if (sypRate > 1.0) sypRate else 15000.0
+    val safeGoodsUsd = goodsUsd.coerceAtLeast(0.0)
+    val safeDiscountUsd = discountUsd.coerceIn(0.0, safeGoodsUsd)
+    val safeShippingUsd = shippingFeeUsd.coerceAtLeast(0.0)
+
+    val goodsSyp = (safeGoodsUsd * safeRate).roundToLong()
+    val discountSyp = (safeDiscountUsd * safeRate).roundToLong().coerceAtMost(goodsSyp)
+    val shippingFeeSyp = (safeShippingUsd * safeRate).roundToLong()
+    val baseBeforeGwSyp = (goodsSyp - discountSyp + shippingFeeSyp).coerceAtLeast(0L)
+
+    val gwFeeSyp = when {
+        selectedGateway == null -> 0.0
+        selectedGateway.provider == "mtn_pay" && baseBeforeGwSyp > 0L && baseBeforeGwSyp <= 50000L -> {
+            when {
+                baseBeforeGwSyp <= 9 -> 0.75
+                baseBeforeGwSyp <= 99 -> 1.0
+                baseBeforeGwSyp <= 199 -> 1.5
+                else -> 2.0
+            }
+        }
+        selectedGateway.depositFeePercent > 0.0 && baseBeforeGwSyp > 0L -> {
+            ((baseBeforeGwSyp * selectedGateway.depositFeePercent) / 100.0)
+        }
+        else -> 0.0
+    }
+    val finalTotalSyp = baseBeforeGwSyp.toDouble() + gwFeeSyp
+    val finalTotalUsd = (safeGoodsUsd - safeDiscountUsd).coerceAtLeast(0.0) + safeShippingUsd + (gwFeeSyp / safeRate)
+
+    return CheckoutCostBreakdown(
+        goodsUsd = safeGoodsUsd,
+        discountUsd = safeDiscountUsd,
+        shippingFeeUsd = safeShippingUsd,
+        goodsSyp = goodsSyp,
+        discountSyp = discountSyp,
+        shippingFeeSyp = shippingFeeSyp,
+        gatewayFeeSyp = gwFeeSyp,
+        finalTotalUsd = finalTotalUsd,
+        finalTotalSyp = finalTotalSyp,
+        hasDiscount = discountSyp > 0L,
+        hasShippingFee = shippingFeeSyp > 0L,
+        hasGatewayFee = gwFeeSyp >= 0.01
+    )
 }

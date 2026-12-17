@@ -318,6 +318,67 @@ class SecureSessionStorage(context: Context) {
     fun getRecentSyriatelPhones(): List<String> = getRecentPhones(KEY_RECENT_SYRIATEL_PHONES)
     fun addRecentSyriatelPhone(phone10: String) = addRecentPhone(KEY_RECENT_SYRIATEL_PHONES, phone10)
 
+    fun saveDeliveryPreferences(d: com.raqamiyat.app.model.DeliveryAddressInput) {
+        try {
+            val obj = JSONObject().apply {
+                put("governorateCode", d.governorateCode)
+                put("governorateName", d.governorateName)
+                put("area", d.area)
+                put("isManualArea", d.isManualArea)
+                put("recipientName", d.recipientName)
+                put("delegateName", d.delegateName)
+                put("recipientPhone", d.recipientPhone)
+                put("altPhone", d.altPhone)
+                put("street", d.street)
+                put("building", d.building)
+                put("floor", d.floor)
+                put("notes", d.notes)
+                d.latitude?.let { put("latitude", it) }
+                d.longitude?.let { put("longitude", it) }
+                put("googleMapsUrl", d.googleMapsUrl)
+            }
+            plainPrefs.edit().putString(KEY_SAVED_DELIVERY_JSON, obj.toString()).apply()
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun getDeliveryPreferences(): com.raqamiyat.app.model.DeliveryAddressInput? {
+        return try {
+            val raw = plainPrefs.getString(KEY_SAVED_DELIVERY_JSON, "")?.trim().orEmpty()
+            if (raw.isEmpty()) return null
+            val o = JSONObject(raw)
+            val lat = if (o.has("latitude") && !o.isNull("latitude")) o.optDouble("latitude") else null
+            val lng = if (o.has("longitude") && !o.isNull("longitude")) o.optDouble("longitude") else null
+            com.raqamiyat.app.model.DeliveryAddressInput(
+                governorateCode = o.optString("governorateCode", "aleppo").ifBlank { "aleppo" },
+                governorateName = o.optString("governorateName", "حلب").ifBlank { "حلب" },
+                area = o.optString("area", ""),
+                isManualArea = o.optBoolean("isManualArea", false),
+                recipientName = o.optString("recipientName", ""),
+                delegateName = o.optString("delegateName", ""),
+                recipientPhone = o.optString("recipientPhone", ""),
+                altPhone = o.optString("altPhone", ""),
+                street = o.optString("street", ""),
+                building = o.optString("building", ""),
+                floor = o.optString("floor", ""),
+                notes = o.optString("notes", ""),
+                latitude = lat,
+                longitude = lng,
+                googleMapsUrl = o.optString("googleMapsUrl", "")
+            )
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    fun savePreferredCheckoutPayment(method: String) {
+        val clean = method.trim().ifBlank { "wallet" }
+        plainPrefs.edit().putString(KEY_SAVED_PAYMENT_METHOD, clean).apply()
+    }
+
+    fun getPreferredCheckoutPayment(): String =
+        plainPrefs.getString(KEY_SAVED_PAYMENT_METHOD, "wallet")?.trim().orEmpty().ifBlank { "wallet" }
+
     companion object {
         private const val KEY_ONBOARDING_DONE = "onboarding_completed_v4"
         private const val KEY_AUTH_TOKEN = "app_auth_token_enc"
@@ -332,5 +393,7 @@ class SecureSessionStorage(context: Context) {
         private const val KEY_CACHED_BAL_USD = "cached_bal_usd"
         private const val KEY_RECENT_MTN_PHONES = "recent_mtn_phones_v1"
         private const val KEY_RECENT_SYRIATEL_PHONES = "recent_syriatel_phones_v1"
+        private const val KEY_SAVED_DELIVERY_JSON = "saved_delivery_prefs_v1"
+        private const val KEY_SAVED_PAYMENT_METHOD = "saved_checkout_payment_v1"
     }
 }

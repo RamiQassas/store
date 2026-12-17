@@ -1,0 +1,596 @@
+{% load site_tags %}
+<div class="rq-ordered-checkout" data-checkout-prefix="{{ prefix }}" data-shipping-box="{{ prefix }}" style="display: flex; flex-direction: column; gap: 1rem;">
+
+  <!-- 1–4. الموقع والعنوان التفصيلي وتحديد الموقع -->
+  <div style="padding: 1rem; background: var(--rq-bg-elevated); border: 1px solid var(--rq-border); border-radius: 16px; display: flex; flex-direction: column; gap: 0.78rem;">
+    <div style="font-size: 0.86rem; font-weight: 900; color: var(--rq-navy); display: flex; align-items: center; gap: 0.45rem;">
+      <i class="fas fa-location-dot" style="color: var(--rq-primary-light);"></i>
+      <span>1. العنوان وتحديد الموقع</span>
+    </div>
+
+    <!-- 1. المحافظة -->
+    <div>
+      <label class="rq-label" for="{{ prefix }}-gov-select" style="font-size: 0.76rem;">اختر المحافظة <span style="color: var(--rq-danger);">*</span></label>
+      <select name="shipping_governorate" id="{{ prefix }}-gov-select" class="rq-input" required></select>
+    </div>
+
+    <!-- 2. المنطقة -->
+    <div>
+      <label class="rq-label" for="{{ prefix }}-area-select" style="font-size: 0.76rem;">اختر المنطقة <span style="color: var(--rq-danger);">*</span></label>
+      <select name="shipping_area" id="{{ prefix }}-area-select" class="rq-input" required></select>
+      <input type="text"
+             name="shipping_area_manual"
+             id="{{ prefix }}-area-manual"
+             class="rq-input"
+             placeholder="اكتب اسم المنطقة أو الحي يدوياً..."
+             style="display: none; margin-top: 0.5rem;">
+    </div>
+
+    <!-- 3. العنوان التفصيلي -->
+    <div>
+      <label class="rq-label" for="{{ prefix }}-shipping-address" style="font-size: 0.76rem;">العنوان التفصيلي <span style="color: var(--rq-danger);">*</span></label>
+      <input type="text"
+             name="shipping_address"
+             id="{{ prefix }}-shipping-address"
+             class="rq-input"
+             placeholder="الشارع، رقم أو اسم البناء، الطابق، أقرب علامة مميزة..."
+             required>
+    </div>
+
+    <!-- 4. تحديد الموقع لإكمال الطلب -->
+    <input type="hidden" name="shipping_lat" id="{{ prefix }}-shipping-lat" value="">
+    <input type="hidden" name="shipping_lng" id="{{ prefix }}-shipping-lng" value="">
+    <input type="hidden" name="shipping_map_url" id="{{ prefix }}-shipping-map-url" value="">
+
+    <div id="{{ prefix }}-loc-card" style="padding: 0.85rem 0.95rem; border-radius: 13px; background: rgba(37, 99, 235, 0.08); border: 1px solid rgba(37, 99, 235, 0.28); display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; flex-wrap: wrap;">
+      <div style="flex: 1; min-width: 180px;">
+        <div id="{{ prefix }}-loc-title" style="font-size: 0.81rem; font-weight: 900; color: var(--rq-navy);">
+          نحتاج إلى تحديد موقعك لإكمال الطلب
+        </div>
+        <div style="font-size: 0.72rem; color: var(--rq-text-muted); margin-top: 0.18rem;">
+          لمشاركة موقعك الدقيق مع مندوب التوصيل وضمان سرعة التسليم
+        </div>
+      </div>
+      <button type="button" id="{{ prefix }}-locate-btn" onclick="pinpointCustomerLocation('{{ prefix }}')"
+              style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.48rem 0.92rem; border-radius: 999px; border: 1px solid rgba(16, 185, 129, 0.45); background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(5, 150, 105, 0.10)); color: #10b981; font-size: 0.76rem; font-weight: 800; cursor: pointer;">
+        <i class="fas fa-location-crosshairs"></i>
+        <span id="{{ prefix }}-locate-btn-text">تحديد موقعي الآن</span>
+      </button>
+    </div>
+
+    <div id="{{ prefix }}-location-preview-box" style="display: none; padding: 0.75rem; border-radius: 12px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.3);">
+      <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; flex-wrap: wrap;">
+        <span style="font-size: 0.76rem; font-weight: 800; color: #10b981; display: inline-flex; align-items: center; gap: 0.35rem;">
+          <i class="fas fa-circle-check"></i> تم تحديد موقعك لإكمال الطلب بنجاح
+        </span>
+        <a href="#" id="{{ prefix }}-location-map-link" target="_blank" rel="noopener" style="font-size: 0.72rem; font-weight: 800; color: var(--rq-primary-light); text-decoration: underline;">
+          <i class="fas fa-map-location-dot"></i> فتح على خرائط Google
+        </a>
+      </div>
+      <div style="border-radius: 10px; overflow: hidden; border: 1px solid var(--rq-border); height: 145px; background: #0f172a;">
+        <iframe id="{{ prefix }}-location-iframe" src="" style="width: 100%; height: 100%; border: 0;" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+      <div id="{{ prefix }}-location-coords-label" class="font-mono" style="font-size: 0.7rem; color: var(--rq-text-muted); margin-top: 0.35rem; direction: ltr; text-align: left;"></div>
+    </div>
+  </div>
+
+  <!-- 5. بيانات المستلم والشخص المفوض -->
+  <div style="padding: 1rem; background: var(--rq-bg-elevated); border: 1px solid var(--rq-border); border-radius: 16px; display: flex; flex-direction: column; gap: 0.75rem;">
+    <div style="font-size: 0.86rem; font-weight: 900; color: var(--rq-navy); display: flex; align-items: center; gap: 0.45rem;">
+      <i class="fas fa-user-check" style="color: var(--rq-primary-light);"></i>
+      <span>2. بيانات المستلم والشخص المفوض</span>
+    </div>
+
+    <div class="rq-pdp-shipping-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.65rem;">
+      <div>
+        <label class="rq-label" for="{{ prefix }}-shipping-name" style="font-size: 0.75rem;">اسم المستلم الكامل <span style="color: var(--rq-danger);">*</span></label>
+        <input type="text"
+               name="shipping_name"
+               id="{{ prefix }}-shipping-name"
+               class="rq-input"
+               placeholder="الاسم الكامل للمستلم"
+               value="{{ user.display_name|default:'' }}"
+               required>
+      </div>
+      <div>
+        <label class="rq-label" for="{{ prefix }}-shipping-phone" style="font-size: 0.75rem;">رقم هاتف للتواصل <span style="color: var(--rq-danger);">*</span></label>
+        <input type="tel"
+               name="shipping_phone"
+               id="{{ prefix }}-shipping-phone"
+               class="rq-input"
+               placeholder="09xxxxxxxx"
+               value="{{ user.phone_number|default:'' }}"
+               required>
+      </div>
+    </div>
+
+    <div style="padding: 0.78rem 0.9rem; border-radius: 12px; background: var(--rq-surface-card); border: 1px dashed var(--rq-border-strong); display: flex; flex-direction: column; gap: 0.55rem;">
+      <div style="font-size: 0.74rem; font-weight: 800; color: var(--rq-text-secondary);">
+        اسم شخص مفوض بحال غياب المستلم الأساسي (اختياري)
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.6rem;">
+        <div>
+          <label class="rq-label" for="{{ prefix }}-shipping-delegate" style="font-size: 0.72rem;">اسم المفوض (اختياري)</label>
+          <input type="text"
+                 name="shipping_delegate_name"
+                 id="{{ prefix }}-shipping-delegate"
+                 class="rq-input"
+                 placeholder="اسم الشخص المفوض (اختياري)">
+        </div>
+        <div>
+          <label class="rq-label" for="{{ prefix }}-shipping-alt-phone" style="font-size: 0.72rem;">رقم هاتف المفوض (اختياري)</label>
+          <input type="tel"
+                 name="shipping_alt_phone"
+                 id="{{ prefix }}-shipping-alt-phone"
+                 class="rq-input"
+                 placeholder="رقم هاتف المفوض (اختياري)">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6 & 7. طريقة الدفع + خانة الكوبون -->
+  <div style="padding: 1rem; background: var(--rq-bg-elevated); border: 1px solid var(--rq-border); border-radius: 16px; display: flex; flex-direction: column; gap: 0.85rem;">
+    <div style="font-size: 0.86rem; font-weight: 900; color: var(--rq-navy); display: flex; align-items: center; gap: 0.45rem;">
+      <i class="fas fa-credit-card" style="color: var(--rq-primary-light);"></i>
+      <span>3. طريقة الدفع والكوبون</span>
+    </div>
+
+    <div class="rq-pdp-pm-grid" id="{{ prefix }}-pm-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.65rem;">
+      <!-- 1. محفظة رقميات -->
+      <div class="rq-pdp-pm-card selected is-wallet"
+           id="{{ prefix }}-pm-btn-wallet"
+           data-gw-id="wallet"
+           data-gw-code="wallet"
+           data-fee-percent="0"
+           onclick="rqCheckoutSelectMethod('{{ prefix }}', 'wallet', 'wallet', this)">
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 0.45rem;">
+            <i class="fas fa-wallet" style="color: var(--rq-primary-light); font-size: 1.05rem;"></i>
+            <span style="font-size: 0.85rem; font-weight: 900; color: var(--rq-navy);">محفظة رقميات</span>
+          </div>
+          <span class="pm-radio-ring" style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--rq-primary); background: var(--rq-primary); display: inline-block;"></span>
+        </div>
+        <span style="font-size: 0.72rem; color: var(--rq-text-muted); font-weight: 700;">
+          {% if user.is_authenticated and user.wallet %}رصيدك: {% format_price user.wallet.available_balance %}{% else %}خصم فوري من رصيدك{% endif %}
+        </span>
+      </div>
+
+      {% for gw in gateway_methods %}
+      <div class="rq-pdp-pm-card is-{{ gw.code }}"
+           id="{{ prefix }}-pm-btn-{{ gw.code }}"
+           data-gw-id="{{ gw.id }}"
+           data-gw-code="{{ gw.code }}"
+           data-gw-name="{{ gw.name }}"
+           data-fee-percent="{{ gw.fee_percent|default:0 }}"
+           {% if gw.is_unavailable %}style="opacity: 0.56; cursor: not-allowed; pointer-events: none;" title="{{ gw.unavailable_label }}"{% else %}onclick="rqCheckoutSelectMethod('{{ prefix }}', '{{ gw.id }}', '{{ gw.code }}', this)"{% endif %}>
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 0.45rem;">
+            {% if gw.logo %}
+            <img src="{{ gw.logo }}" alt="{{ gw.name }}" style="height: 22px; width: auto; object-fit: contain; border-radius: 5px;">
+            {% elif gw.code == 'mtn_pay' %}
+            <img src="/static/site/img/brands/cash-mobile.jpg" alt="Cash Mobile" style="height: 22px; width: auto; object-fit: contain; border-radius: 5px;">
+            {% elif gw.code == 'syriatel_cash' %}
+            <img src="/static/site/img/brands/syriatel-cash.png" alt="سيريتل كاش" style="height: 22px; width: auto; object-fit: contain; border-radius: 5px;">
+            {% else %}
+            <i class="fas fa-bolt" style="color: var(--rq-primary-light);"></i>
+            {% endif %}
+            <span style="font-size: 0.85rem; font-weight: 900; color: var(--rq-navy);">{{ gw.name }}</span>
+          </div>
+          {% if gw.is_unavailable %}
+          <span style="font-size: 0.66rem; font-weight: 900; padding: 2px 7px; border-radius: 999px; background: {% if gw.is_maintenance_mode %}rgba(239,68,68,0.16); color: #ef4444;{% else %}rgba(245,158,11,0.16); color: #d97706;{% endif %}">{{ gw.unavailable_label }}</span>
+          {% else %}
+          <span class="pm-radio-ring" style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--rq-border-strong); background: transparent; display: inline-block;"></span>
+          {% endif %}
+        </div>
+        <span style="font-size: 0.71rem; color: var(--rq-text-muted); font-weight: 700;">
+          {% if gw.is_unavailable %}متوقفة مؤقتاً ({{ gw.unavailable_label }}){% elif gw.code == 'sham_cash' %}دفع فوري عبر شام كاش{% elif gw.code == 'paymera' %}دفع بالبطاقة عبر بيميرا{% elif gw.code == 'mtn_pay' %}دفع فوري Cash Mobile{% elif gw.code == 'syriatel_cash' %}دفع فوري سيريتل كاش{% else %}بوابة دفع إلكترونية{% endif %}
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div id="{{ prefix }}-mtn-limit-alert" style="display: none; padding: 0.55rem 0.85rem; border-radius: 10px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.35); color: #ef4444; font-size: 0.75rem; font-weight: 800;">
+      <i class="fas fa-ban ml-1"></i> هذه البوابة غير متاحة للطلبات التي تتجاوز 50,000 ل.س.
+    </div>
+
+    <!-- 7. خانة الكوبون -->
+    <div>
+      <label class="rq-label" for="{{ prefix }}-coupon-input" style="font-size: 0.75rem;">كود الكوبون (اختياري)</label>
+      <div style="display: flex; gap: 0.5rem;">
+        <input type="text"
+               name="coupon_code"
+               id="{{ prefix }}-coupon-input"
+               class="rq-input"
+               placeholder="أدخل كود الخصم إن وجد..."
+               style="flex: 1;">
+        <button type="button"
+                id="{{ prefix }}-apply-coupon-btn"
+                onclick="rqCheckoutApplyCoupon('{{ prefix }}')"
+                style="padding: 0 1.15rem; border-radius: 10px; border: none; background: var(--rq-primary); color: #ffffff; font-weight: 800; font-size: 0.8rem; cursor: pointer; white-space: nowrap;">
+          تطبيق
+        </button>
+      </div>
+      <div id="{{ prefix }}-coupon-msg" style="display: none; font-size: 0.75rem; font-weight: 800; margin-top: 0.35rem;"></div>
+    </div>
+  </div>
+
+  <!-- 8. آخر واجهة: حساب ثمن البضاعة، أجور التوصيل إن وجدت، رسوم البوابة إن وجدت، الإجمالي -->
+  <div style="padding: 1rem 1.1rem; background: var(--rq-surface-card); border: 1.5px solid rgba(37, 99, 235, 0.32); border-radius: 16px; display: flex; flex-direction: column; gap: 0.6rem;">
+    <div style="font-size: 0.88rem; font-weight: 900; color: var(--rq-navy); display: flex; align-items: center; gap: 0.45rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--rq-border);">
+      <i class="fas fa-receipt" style="color: var(--rq-primary-light);"></i>
+      <span>4. حساب الطلب النهائي</span>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; font-size: 0.84rem; color: var(--rq-text-secondary); font-weight: 700;">
+      <span>ثمن البضاعة</span>
+      <span id="{{ prefix }}-sum-goods" class="font-mono tabular-nums" style="color: var(--rq-navy); font-weight: 800;">0 ل.س</span>
+    </div>
+
+    <div id="{{ prefix }}-sum-discount-row" style="display: none; justify-content: space-between; font-size: 0.84rem; color: #10b981; font-weight: 800;">
+      <span>الخصم</span>
+      <span id="{{ prefix }}-sum-discount" class="font-mono tabular-nums">- 0 ل.س</span>
+    </div>
+
+    <div id="{{ prefix }}-sum-shipping-row" style="display: none; justify-content: space-between; font-size: 0.84rem; color: var(--rq-text-secondary); font-weight: 700;">
+      <span id="{{ prefix }}-sum-shipping-label">أجور التوصيل</span>
+      <span id="{{ prefix }}-sum-shipping" class="font-mono tabular-nums" style="color: var(--rq-navy); font-weight: 800;">0 ل.س</span>
+    </div>
+
+    <div id="{{ prefix }}-sum-gwfee-row" style="display: none; justify-content: space-between; font-size: 0.84rem; color: #d97706; font-weight: 800;">
+      <span id="{{ prefix }}-sum-gwfee-label">رسوم بوابة الدفع</span>
+      <span id="{{ prefix }}-sum-gwfee" class="font-mono tabular-nums">+ 0 ل.س</span>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; padding-top: 0.55rem; border-top: 1px solid var(--rq-border); font-size: 1rem; font-weight: 900; color: var(--rq-navy);">
+      <span>الإجمالي النهائي</span>
+      <strong id="{{ prefix }}-sum-total" class="font-mono tabular-nums" style="color: var(--rq-primary-light); font-size: 1.15rem;">0 ل.س</strong>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  if (window.__RQ_CHECKOUT_INIT) return;
+  window.__RQ_CHECKOUT_INIT = true;
+
+  var PREFS_KEY = 'rq_checkout_prefs_v1';
+  var stateByPrefix = {};
+
+  function formatSypNumber(val) {
+    var clean = Math.max(0, Number(val) || 0);
+    if (Math.abs(clean - Math.round(clean)) < 0.01) {
+      return Math.round(clean).toLocaleString('en-US') + ' ل.س';
+    }
+    return parseFloat(clean.toFixed(2)) + ' ل.س';
+  }
+
+  function loadStoredPrefs() {
+    var serverPrefs = {};
+    try { serverPrefs = JSON.parse(window.__RQ_SAVED_PREFS_JSON || '{}') || {}; } catch (e) {}
+    var localPrefs = {};
+    try { localPrefs = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; } catch (e) {}
+    return Object.assign({}, serverPrefs, localPrefs);
+  }
+
+  function saveStoredPrefs(prefix) {
+    var payload = {
+      shipping_governorate: document.getElementById(prefix + '-gov-select')?.value || '',
+      shipping_area: document.getElementById(prefix + '-area-select')?.value || '',
+      shipping_area_manual: document.getElementById(prefix + '-area-manual')?.value || '',
+      shipping_address: document.getElementById(prefix + '-shipping-address')?.value || '',
+      shipping_lat: document.getElementById(prefix + '-shipping-lat')?.value || '',
+      shipping_lng: document.getElementById(prefix + '-shipping-lng')?.value || '',
+      shipping_map_url: document.getElementById(prefix + '-shipping-map-url')?.value || '',
+      shipping_name: document.getElementById(prefix + '-shipping-name')?.value || '',
+      shipping_phone: document.getElementById(prefix + '-shipping-phone')?.value || '',
+      shipping_delegate_name: document.getElementById(prefix + '-shipping-delegate')?.value || '',
+      shipping_alt_phone: document.getElementById(prefix + '-shipping-alt-phone')?.value || '',
+      payment_method: (stateByPrefix[prefix] && stateByPrefix[prefix].selectedCode) || 'wallet'
+    };
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(payload)); } catch (e) {}
+  }
+
+  function getGovList() {
+    try { return JSON.parse(window.__RQ_GOVS_JSON || '[]') || []; } catch (e) { return []; }
+  }
+
+  function populateAreas(prefix, govName, desiredArea, desiredManual) {
+    var govs = getGovList();
+    var g = govs.find(function(x) { return x.name === govName || x.code === govName; }) || govs[0];
+    var areaSel = document.getElementById(prefix + '-area-select');
+    var manualEl = document.getElementById(prefix + '-area-manual');
+    if (!areaSel || !g) return;
+    areaSel.innerHTML = '';
+    (g.areas || []).forEach(function(a) {
+      var opt = document.createElement('option');
+      opt.value = a;
+      opt.textContent = a;
+      areaSel.appendChild(opt);
+    });
+    var manOpt = document.createElement('option');
+    manOpt.value = '__manual__';
+    manOpt.textContent = 'منطقة أخرى (إدخال يدوي)';
+    areaSel.appendChild(manOpt);
+
+    if (desiredManual || (desiredArea && !(g.areas || []).includes(desiredArea) && desiredArea !== '__manual__')) {
+      areaSel.value = '__manual__';
+      if (manualEl) {
+        manualEl.style.display = 'block';
+        manualEl.value = desiredManual || desiredArea || '';
+      }
+    } else if (desiredArea && (g.areas || []).includes(desiredArea)) {
+      areaSel.value = desiredArea;
+      if (manualEl) { manualEl.style.display = 'none'; manualEl.value = ''; }
+    } else if ((g.areas || []).length) {
+      areaSel.value = g.areas[0];
+      if (manualEl) { manualEl.style.display = 'none'; manualEl.value = ''; }
+    }
+  }
+
+  function resolveShippingSyp(prefix) {
+    var govSel = document.getElementById(prefix + '-gov-select');
+    var areaSel = document.getElementById(prefix + '-area-select');
+    if (!govSel) return { feeSyp: 0, govName: '' };
+    var govs = getGovList();
+    var g = govs.find(function(x) { return x.name === govSel.value || x.code === govSel.value; });
+    if (!g || g.enabled === false) return { feeSyp: 0, govName: govSel.value || '' };
+    var areaVal = areaSel ? areaSel.value : '';
+    var detail = (g.area_details || []).find(function(ad) { return ad.name === areaVal; });
+    var feeUsd = detail ? Number(detail.effective_fee_usd || 0) : Number(g.fee_usd || 0);
+    if ((detail && detail.is_free) || (!detail && g.is_free) || feeUsd <= 0) feeUsd = 0;
+    var rate = Number(window.__RQ_SYP_RATE || 15000) || 15000;
+    return { feeSyp: Math.round(feeUsd * rate), govName: g.name };
+  }
+
+  function computeMtnFeeSyp(sypAmt) {
+    if (sypAmt <= 0 || sypAmt > 50000) return 0;
+    if (sypAmt <= 9.99) return 0.75;
+    if (sypAmt <= 99.99) return 1;
+    if (sypAmt <= 199.99) return 1.5;
+    return 2;
+  }
+
+  window.rqCheckoutRecalc = function(prefix) {
+    var st = stateByPrefix[prefix] || {};
+    var rate = Number(window.__RQ_SYP_RATE || 15000) || 15000;
+    var goodsUsd = Number(typeof st.getGoodsUsd === 'function' ? st.getGoodsUsd() : st.goodsUsd || 0);
+    var goodsSyp = Math.round(goodsUsd * rate);
+    var discUsd = Number(st.discountUsd || 0);
+    var discSyp = Math.min(goodsSyp, Math.round(discUsd * rate));
+    var ship = resolveShippingSyp(prefix);
+    var shipSyp = ship.feeSyp;
+    var beforeGwSyp = Math.max(0, goodsSyp - discSyp + shipSyp);
+
+    var gwCode = st.selectedCode || 'wallet';
+    var gwFeePct = Number(st.selectedFeePercent || 0);
+    var gwFeeSyp = 0;
+    if (gwCode === 'mtn_pay') {
+      gwFeeSyp = computeMtnFeeSyp(beforeGwSyp);
+    } else if (gwCode !== 'wallet' && gwFeePct > 0 && beforeGwSyp > 0) {
+      gwFeeSyp = (beforeGwSyp * gwFeePct) / 100.0;
+    }
+
+    var totalSyp = beforeGwSyp + gwFeeSyp;
+    var elGoods = document.getElementById(prefix + '-sum-goods');
+    var elDiscRow = document.getElementById(prefix + '-sum-discount-row');
+    var elDisc = document.getElementById(prefix + '-sum-discount');
+    var elShipRow = document.getElementById(prefix + '-sum-shipping-row');
+    var elShipLbl = document.getElementById(prefix + '-sum-shipping-label');
+    var elShip = document.getElementById(prefix + '-sum-shipping');
+    var elGwRow = document.getElementById(prefix + '-sum-gwfee-row');
+    var elGwLbl = document.getElementById(prefix + '-sum-gwfee-label');
+    var elGw = document.getElementById(prefix + '-sum-gwfee');
+    var elTotal = document.getElementById(prefix + '-sum-total');
+
+    if (elGoods) elGoods.textContent = formatSypNumber(goodsSyp);
+    if (elDiscRow && elDisc) {
+      elDiscRow.style.display = discSyp > 0 ? 'flex' : 'none';
+      elDisc.textContent = '- ' + formatSypNumber(discSyp);
+    }
+    if (elShipRow && elShip) {
+      elShipRow.style.display = shipSyp > 0 ? 'flex' : 'none';
+      if (elShipLbl) elShipLbl.textContent = ship.govName ? ('أجور التوصيل (' + ship.govName + ')') : 'أجور التوصيل';
+      elShip.textContent = formatSypNumber(shipSyp);
+    }
+    if (elGwRow && elGw) {
+      elGwRow.style.display = gwFeeSyp >= 0.01 ? 'flex' : 'none';
+      if (elGwLbl) elGwLbl.textContent = st.selectedGwName ? ('رسوم البوابة (' + st.selectedGwName + ')') : 'رسوم بوابة الدفع';
+      elGw.textContent = '+ ' + formatSypNumber(gwFeeSyp);
+    }
+    if (elTotal) elTotal.textContent = formatSypNumber(totalSyp);
+
+    // Toggle 50,000 SYP limit alert on MTN/Syriatel if over limit
+    var mtnLimitAlert = document.getElementById(prefix + '-mtn-limit-alert');
+    var over50k = beforeGwSyp > 50000;
+    ['mtn_pay', 'syriatel_cash'].forEach(function(c) {
+      var card = document.getElementById(prefix + '-pm-btn-' + c);
+      if (card) {
+        if (over50k) {
+          card.style.opacity = '0.45';
+          card.style.pointerEvents = 'none';
+        } else {
+          card.style.opacity = '';
+          card.style.pointerEvents = '';
+        }
+      }
+    });
+    if (mtnLimitAlert) {
+      mtnLimitAlert.style.display = (over50k && (gwCode === 'mtn_pay' || gwCode === 'syriatel_cash')) ? 'block' : 'none';
+    }
+  };
+
+  window.rqCheckoutSelectMethod = function(prefix, idVal, code, el) {
+    var st = stateByPrefix[prefix] || (stateByPrefix[prefix] = {});
+    st.selectedCode = code || 'wallet';
+    st.selectedFeePercent = Number(el?.getAttribute('data-fee-percent') || 0);
+    st.selectedGwName = el?.getAttribute('data-gw-name') || '';
+
+    var hiddenMethod = document.getElementById(st.hiddenMethodId);
+    if (hiddenMethod) hiddenMethod.value = idVal;
+
+    var grid = document.getElementById(prefix + '-pm-grid');
+    if (grid) {
+      grid.querySelectorAll('.rq-pdp-pm-card').forEach(function(c) {
+        c.classList.remove('selected');
+        c.style.borderColor = 'var(--rq-border)';
+        var ring = c.querySelector('.pm-radio-ring');
+        if (ring) {
+          ring.style.background = 'transparent';
+          ring.style.borderColor = 'var(--rq-border-strong)';
+        }
+      });
+    }
+    if (el) {
+      el.classList.add('selected');
+      var ring = el.querySelector('.pm-radio-ring');
+      var col = (code === 'sham_cash') ? '#0d9488' : ((code === 'paymera') ? '#4f46e5' : ((code === 'mtn_pay') ? '#f59e0b' : ((code === 'syriatel_cash') ? '#dc2626' : 'var(--rq-primary)')));
+      el.style.borderColor = col;
+      if (ring) { ring.style.background = col; ring.style.borderColor = col; }
+    }
+    saveStoredPrefs(prefix);
+    window.rqCheckoutRecalc(prefix);
+  };
+
+  window.rqCheckoutApplyCoupon = function(prefix) {
+    var st = stateByPrefix[prefix] || {};
+    var code = (document.getElementById(prefix + '-coupon-input')?.value || '').trim();
+    var msgEl = document.getElementById(prefix + '-coupon-msg');
+    if (!code) {
+      if (msgEl) { msgEl.style.display = 'block'; msgEl.style.color = '#ef4444'; msgEl.textContent = 'يرجى كتابة كود الكوبون أولاً.'; }
+      return;
+    }
+    var variantId = typeof st.getVariantId === 'function' ? st.getVariantId() : st.variantId;
+    var qty = typeof st.getQty === 'function' ? st.getQty() : 1;
+    if (!variantId) return;
+    fetch('/ajax/validate-coupon/?code=' + encodeURIComponent(code) + '&variant_id=' + encodeURIComponent(variantId) + '&quantity=' + encodeURIComponent(qty))
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.valid) {
+          st.discountUsd = Number(data.discount_amount || 0);
+          if (msgEl) { msgEl.style.display = 'block'; msgEl.style.color = '#10b981'; msgEl.textContent = 'تم تطبيق الكوبون بنجاح ✓'; }
+        } else {
+          st.discountUsd = 0;
+          if (msgEl) { msgEl.style.display = 'block'; msgEl.style.color = '#ef4444'; msgEl.textContent = data.error || 'الكوبون غير صالح'; }
+        }
+        window.rqCheckoutRecalc(prefix);
+      })
+      .catch(function() {
+        if (msgEl) { msgEl.style.display = 'block'; msgEl.style.color = '#ef4444'; msgEl.textContent = 'تعذر التحقق من الكوبون حالياً.'; }
+      });
+  };
+
+  window.rqInitOrderedCheckout = function(cfg) {
+    var prefix = cfg.prefix;
+    stateByPrefix[prefix] = Object.assign({ selectedCode: 'wallet', discountUsd: 0 }, cfg);
+    var prefs = loadStoredPrefs();
+
+    var govs = getGovList();
+    var govSel = document.getElementById(prefix + '-gov-select');
+    if (govSel) {
+      govSel.innerHTML = '';
+      govs.forEach(function(g) {
+        if (g.enabled === false) return;
+        var opt = document.createElement('option');
+        opt.value = g.name;
+        opt.textContent = g.is_free ? (g.name + ' (توصيل مجاني ⚡)') : g.name;
+        govSel.appendChild(opt);
+      });
+      var initialGov = prefs.shipping_governorate || (govs[0] ? govs[0].name : 'حلب');
+      if (Array.from(govSel.options).some(function(o) { return o.value === initialGov; })) {
+        govSel.value = initialGov;
+      }
+      populateAreas(prefix, govSel.value, prefs.shipping_area || '', prefs.shipping_area_manual || '');
+
+      govSel.addEventListener('change', function() {
+        populateAreas(prefix, govSel.value, '', '');
+        saveStoredPrefs(prefix);
+        window.rqCheckoutRecalc(prefix);
+      });
+    }
+
+    var areaSel = document.getElementById(prefix + '-area-select');
+    var manualEl = document.getElementById(prefix + '-area-manual');
+    if (areaSel) {
+      areaSel.addEventListener('change', function() {
+        if (manualEl) manualEl.style.display = areaSel.value === '__manual__' ? 'block' : 'none';
+        saveStoredPrefs(prefix);
+        window.rqCheckoutRecalc(prefix);
+      });
+    }
+
+    [
+      [prefix + '-area-manual', 'shipping_area_manual'],
+      [prefix + '-shipping-address', 'shipping_address'],
+      [prefix + '-shipping-name', 'shipping_name'],
+      [prefix + '-shipping-phone', 'shipping_phone'],
+      [prefix + '-shipping-delegate', 'shipping_delegate_name'],
+      [prefix + '-shipping-alt-phone', 'shipping_alt_phone']
+    ].forEach(function(pair) {
+      var el = document.getElementById(pair[0]);
+      if (!el) return;
+      if (!el.value && prefs[pair[1]]) el.value = prefs[pair[1]];
+      el.addEventListener('input', function() { saveStoredPrefs(prefix); });
+    });
+
+    // Restore saved GPS location if available
+    if (prefs.shipping_map_url && prefs.shipping_lat && prefs.shipping_lng) {
+      var latEl = document.getElementById(prefix + '-shipping-lat');
+      var lngEl = document.getElementById(prefix + '-shipping-lng');
+      var mapEl = document.getElementById(prefix + '-shipping-map-url');
+      if (latEl && !latEl.value) latEl.value = prefs.shipping_lat;
+      if (lngEl && !lngEl.value) lngEl.value = prefs.shipping_lng;
+      if (mapEl && !mapEl.value) mapEl.value = prefs.shipping_map_url;
+      var pvBox = document.getElementById(prefix + '-location-preview-box');
+      var pvLink = document.getElementById(prefix + '-location-map-link');
+      var pvFrame = document.getElementById(prefix + '-location-iframe');
+      var pvLbl = document.getElementById(prefix + '-location-coords-label');
+      var locBtnTxt = document.getElementById(prefix + '-locate-btn-text');
+      if (pvBox) pvBox.style.display = 'block';
+      if (pvLink) pvLink.href = prefs.shipping_map_url;
+      if (pvFrame) pvFrame.src = 'https://maps.google.com/maps?q=' + encodeURIComponent(prefs.shipping_lat + ',' + prefs.shipping_lng) + '&z=16&output=embed';
+      if (pvLbl) pvLbl.textContent = Number(prefs.shipping_lat).toFixed(5) + ', ' + Number(prefs.shipping_lng).toFixed(5);
+      if (locBtnTxt) locBtnTxt.textContent = 'تحديث موقعي الحالي';
+    }
+
+    // Restore preferred payment method if active
+    var prefCode = prefs.payment_method || 'wallet';
+    var prefCard = document.getElementById(prefix + '-pm-btn-' + prefCode);
+    if (prefCard && prefCard.style.pointerEvents !== 'none') {
+      window.rqCheckoutSelectMethod(prefix, prefCard.getAttribute('data-gw-id'), prefCode, prefCard);
+    } else {
+      window.rqCheckoutRecalc(prefix);
+    }
+
+    // Validate required fields on form submit & persist preferences
+    var formEl = document.getElementById(cfg.formId);
+    if (formEl) {
+      formEl.addEventListener('submit', function(ev) {
+        var mapUrl = document.getElementById(prefix + '-shipping-map-url')?.value || '';
+        var addrVal = (document.getElementById(prefix + '-shipping-address')?.value || '').trim();
+        var nameVal = (document.getElementById(prefix + '-shipping-name')?.value || '').trim();
+        var phoneVal = (document.getElementById(prefix + '-shipping-phone')?.value || '').trim();
+        if (!addrVal) {
+          ev.preventDefault();
+          alert('يرجى كتابة العنوان التفصيلي أولاً.');
+          document.getElementById(prefix + '-shipping-address')?.focus();
+          return false;
+        }
+        if (!mapUrl) {
+          ev.preventDefault();
+          var card = document.getElementById(prefix + '-loc-card');
+          if (card) { card.style.borderColor = '#ef4444'; card.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+          alert('نحتاج إلى تحديد موقعك على الخريطة لإكمال الطلب. اضغط على زر تحديد موقعي الآن.');
+          return false;
+        }
+        if (!nameVal || !phoneVal) {
+          ev.preventDefault();
+          alert('يرجى إدخال اسم المستلم الكامل ورقم هاتف التواصل.');
+          return false;
+        }
+        saveStoredPrefs(prefix);
+      });
+    }
+  };
+})();
+</script>

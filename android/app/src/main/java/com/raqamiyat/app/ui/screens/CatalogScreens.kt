@@ -2421,17 +2421,23 @@ private fun DirectCheckoutBottomSheet(
     viewModel: RaqamiyatViewModel,
     onDismiss: () -> Unit
 ) {
-    var selectedMethod by remember { mutableStateOf("wallet") }
+    val apiGateways = remember(uiState.walletState.gateways, uiState.homeFeed?.gateways) {
+        val list = uiState.walletState.gateways.ifEmpty { uiState.homeFeed?.gateways.orEmpty() }
+        list.filter { it.type == "api_gateway" || it.type == "gateway" }
+    }
+    var selectedMethod by remember(uiState.preferredCheckoutMethod, apiGateways) {
+        val pref = uiState.preferredCheckoutMethod
+        val isPrefValid = pref == "wallet" || apiGateways.any { it.provider == pref && !it.isBlocked }
+        mutableStateOf(if (isPrefValid) pref else "wallet")
+    }
     val gatewayCurrency = "SYP"
-    var couponCode by remember { mutableStateOf("") }
-    var deliveryInput by remember(uiState.userProfile.fullName, uiState.userProfile.phone) {
+    var couponCode by remember { mutableStateOf(uiState.directCouponState.code) }
+    var deliveryInput by remember(uiState.savedDeliveryPrefs, uiState.userProfile.fullName, uiState.userProfile.phone) {
+        val prefs = uiState.savedDeliveryPrefs
         mutableStateOf(
-            DeliveryAddressInput(
-                governorateCode = "aleppo",
-                governorateName = "حلب",
-                area = "الفرقان",
-                recipientName = uiState.userProfile.fullName,
-                recipientPhone = uiState.userProfile.phone
+            prefs.copy(
+                recipientName = prefs.recipientName.ifBlank { uiState.userProfile.fullName },
+                recipientPhone = prefs.recipientPhone.ifBlank { uiState.userProfile.phone }
             )
         )
     }
@@ -2446,11 +2452,18 @@ private fun DirectCheckoutBottomSheet(
     val shippingFeeUsd = remember(selectedGovObj, deliveryInput.area) {
         selectedGovObj?.resolveShippingForArea(deliveryInput.area)?.first ?: 0.0
     }
-    val grandTotalUsd = totalUsd + shippingFeeUsd
-
-    val apiGateways = remember(uiState.walletState.gateways, uiState.homeFeed?.gateways) {
-        val list = uiState.walletState.gateways.ifEmpty { uiState.homeFeed?.gateways.orEmpty() }
-        list.filter { it.type == "api_gateway" || it.type == "gateway" }
+    val selectedGatewayObj = remember(selectedMethod, apiGateways) {
+        if (selectedMethod == "wallet") null else apiGateways.firstOrNull { it.provider == selectedMethod }
+    }
+    val directDiscountUsd = if (uiState.directCouponState.isValid) uiState.directCouponState.discountUsd else 0.0
+    val breakdown = remember(totalUsd, directDiscountUsd, shippingFeeUsd, selectedGatewayObj, uiState.sypRate) {
+        computeCheckoutCostBreakdown(
+            goodsUsd = totalUsd,
+            discountUsd = directDiscountUsd,
+            shippingFeeUsd = shippingFeeUsd,
+            selectedGateway = selectedGatewayObj,
+            sypRate = uiState.sypRate
+        )
     }
 
     ModalBottomSheet(
@@ -2463,7 +2476,7 @@ private fun DirectCheckoutBottomSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 8.dp)
                 .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("إتمام الشراء الفوري ⚡", style = MaterialTheme.typography.headlineMedium, color = RaqTextPrimary)
             Text(
@@ -2472,12 +2485,31 @@ private fun DirectCheckoutBottomSheet(
                 fontSize = 13.sp
             )
 
-            // Wallet Option
+            // 1–5. Ordered Location & Delivery Flow: Governorate -> Area -> Detailed Address -> Required GPS -> Recipient & Optional Delegate
+            SyrianDeliveryLocationCard(
+                governorates = uiState.shippingGovernorates,
+                value = deliveryInput,
+                onChange = {
+                    deliveryInput = it
+                    if (it.googleMapsUrl.isNotBlank()) highlightMissingGps = false
+                    viewModel.saveCheckoutPreferences(it, selectedMethod)
+                },
+                preferredCurrency = uiState.preferredCurrency,
+                sypRate = uiState.sypRate,
+                onNotify = { viewModel.showToast(it) },
+                highlightLocationRequired = highlightMissingGps
+            )
+
+            // 6. Payment Method Selection
+            Text("طريقة الدفع", color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .clickable { selectedMethod = "wallet" },
+                    .clickable {
+                        selectedMethod = "wallet"
+                        viewModel.saveCheckoutPreferences(deliveryInput, "wallet")
+                    },
                 shape = RoundedCornerShape(16.dp),
                 color = if (selectedMethod == "wallet") RaqGold.copy(alpha = 0.12f) else RaqCardSurface,
                 border = BorderStroke(if (selectedMethod == "wallet") 2.dp else 1.dp, if (selectedMethod == "wallet") RaqGold else RaqBorderSubtle)
@@ -2498,11 +2530,13 @@ private fun DirectCheckoutBottomSheet(
                             )
                         }
                     }
-                    RadioButton(selected = selectedMethod == "wallet", onClick = { selectedMethod = "wallet" })
+                    RadioButton(selected = selectedMethod == "wallet", onClick = {
+                        selectedMethod = "wallet"
+                        viewModel.saveCheckoutPreferences(deliveryInput, "wallet")
+                    })
                 }
             }
 
-            // Electronic Gateways
             apiGateways.forEach { gw ->
                 GatewaySelectorCard(
                     gateway = gw,
@@ -2510,6 +2544,7 @@ private fun DirectCheckoutBottomSheet(
                     onClick = {
                         if (!gw.isBlocked) {
                             selectedMethod = gw.provider
+                            viewModel.saveCheckoutPreferences(deliveryInput, gw.provider)
                         } else {
                             viewModel.showToast(if (gw.isMaintenanceMode) "البوابة قيد الصيانة حالياً" else "البوابة ستتوفر قريباً")
                         }
@@ -2517,54 +2552,50 @@ private fun DirectCheckoutBottomSheet(
                 )
             }
 
-            OutlinedTextField(
-                value = couponCode,
-                onValueChange = { couponCode = it },
-                label = { Text("كود خصم (اختياري)") },
-                leadingIcon = { Icon(Icons.Filled.ConfirmationNumber, contentDescription = null, tint = RaqGold) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // Syrian Governorate / District / Optional Details + Mandatory Google Maps GPS
-            SyrianDeliveryLocationCard(
-                governorates = uiState.shippingGovernorates,
-                value = deliveryInput,
-                onChange = {
-                    deliveryInput = it
-                    if (it.googleMapsUrl.isNotBlank()) highlightMissingGps = false
+            // 7. Coupon Card
+            CheckoutCouponCard(
+                couponInput = couponCode,
+                onCouponInputChange = { couponCode = it },
+                couponState = uiState.directCouponState,
+                onApply = {
+                    val vId = variant?.id ?: product.variants.firstOrNull()?.id ?: "default"
+                    viewModel.applyDirectCouponCode(product.id, vId, quantity, couponCode)
                 },
-                preferredCurrency = uiState.preferredCurrency,
-                sypRate = uiState.sypRate,
-                onNotify = { viewModel.showToast(it) },
-                highlightLocationRequired = highlightMissingGps
+                onClear = {
+                    couponCode = ""
+                    viewModel.clearDirectCoupon()
+                }
             )
 
-            if (shippingFeeUsd > 0.0) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("رسوم الشحن (${deliveryInput.governorateName})", color = RaqTextSecondary, fontSize = 12.5.sp)
-                    Text(
-                        text = CurrencyFormatter.formatPrimary(shippingFeeUsd, uiState.preferredCurrency, uiState.sypRate),
-                        color = RaqGold,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.5.sp
-                    )
-                }
-            }
+            // 8. Final Conditional Breakdown Summary (Goods, Shipping if >0, Gateway Fee if >0)
+            CheckoutBreakdownSummaryCard(
+                breakdown = breakdown,
+                couponCode = if (uiState.directCouponState.isValid) uiState.directCouponState.code else "",
+                governorateName = deliveryInput.governorateName,
+                gatewayName = selectedGatewayObj?.name.orEmpty()
+            )
 
             Button(
                 onClick = {
                     if (deliveryInput.area.isBlank()) {
-                        viewModel.showToast("يرجى اختيار أو كتابة المنطقة السكنية أولاً 📍")
+                        viewModel.showToast("يرجى اختيار أو كتابة المنطقة أولاً 📍")
+                        return@Button
+                    }
+                    if (deliveryInput.street.isBlank() && deliveryInput.building.isBlank()) {
+                        viewModel.showToast("يرجى كتابة العنوان التفصيلي أولاً 🏠")
                         return@Button
                     }
                     if (deliveryInput.googleMapsUrl.isBlank()) {
                         highlightMissingGps = true
-                        viewModel.showToast("يرجى الضغط على زر مشاركة الموقع عبر خرائط Google لإتمام الطلب 📍")
+                        viewModel.showToast("نحتاج إلى تحديد موقعك على خرائط Google لإكمال الطلب 📍")
+                        return@Button
+                    }
+                    if (deliveryInput.recipientName.isBlank()) {
+                        viewModel.showToast("يرجى إدخال اسم المستلم الكامل")
+                        return@Button
+                    }
+                    if (deliveryInput.recipientPhone.isBlank()) {
+                        viewModel.showToast("يرجى إدخال رقم هاتف للتواصل")
                         return@Button
                     }
                     onDismiss()
@@ -2581,13 +2612,13 @@ private fun DirectCheckoutBottomSheet(
                 },
                 enabled = !uiState.isCheckoutBusy,
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqObsidian),
+                colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 54.dp)
             ) {
                 Text(
-                    text = "تأكيد ودفع ${CurrencyFormatter.formatPrimary(grandTotalUsd, uiState.preferredCurrency, uiState.sypRate)}",
+                    text = "تأكيد ودفع ${CurrencyFormatter.formatSypFee(breakdown.finalTotalSyp)}",
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 15.5.sp,
                     maxLines = 1,
