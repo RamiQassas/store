@@ -512,7 +512,6 @@ object DigitNormalizer {
         carrierLabelAr: String
     ): CarrierPhoneCheck {
         val clean = syrianLocal10(raw)
-        val prefixJoined = prefixes.joinToString(" أو ")
         val mismatch = when {
             clean.length >= 3 -> prefixes.none { clean.startsWith(it) }
             clean.length == 2 -> clean != "09"
@@ -521,11 +520,11 @@ object DigitNormalizer {
         }
         val err = when {
             clean.isEmpty() ->
-                "يرجى إدخال رقم $carrierLabelAr مكون من 10 أرقام (${prefixes.joinToString(" / ")})."
+                "يرجى إدخال رقم $carrierLabelAr المكون من 10 أرقام."
             mismatch ->
-                "الرقم غير تابع لشبكة $carrierLabelAr — يجب أن يبدأ بـ $prefixJoined."
+                "هذا الرقم غير تابع لشبكة $carrierLabelAr، يرجى التحقق من الرقم."
             clean.length != 10 ->
-                "يجب أن يتكون الرقم من 10 أرقام فقط (الحالي ${clean.length} من 10)."
+                "يجب أن يتكون الرقم من 10 أرقام (الحالي ${clean.length} من 10)."
             else -> ""
         }
         return CarrierPhoneCheck(

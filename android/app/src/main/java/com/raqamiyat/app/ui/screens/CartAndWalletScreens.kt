@@ -3,6 +3,7 @@ package com.raqamiyat.app.ui.screens
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -24,6 +25,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -35,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import coil.compose.AsyncImage
+import com.raqamiyat.app.R
 import com.raqamiyat.app.model.*
 import com.raqamiyat.app.ui.components.*
 import com.raqamiyat.app.ui.theme.*
@@ -1130,7 +1133,7 @@ private fun CarrierFintechHeader(
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = RaqCardSurface,
-        border = BorderStroke(1.2.dp, accent.copy(alpha = 0.48f))
+        border = BorderStroke(1.2.dp, RaqGold.copy(alpha = 0.42f))
     ) {
         Box(
             modifier = Modifier
@@ -1138,9 +1141,9 @@ private fun CarrierFintechHeader(
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            accent.copy(alpha = 0.16f),
+                            RaqGold.copy(alpha = 0.16f),
                             RaqCardSurface,
-                            accent.copy(alpha = 0.06f)
+                            accent.copy(alpha = 0.12f)
                         )
                     )
                 )
@@ -1152,24 +1155,61 @@ private fun CarrierFintechHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(54.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color.White)
-                            .border(1.5.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-                            .padding(6.dp),
-                        contentAlignment = Alignment.Center
+                    // Unified Raqamiyat x Carrier Co-Branded Emblem
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy((-8).dp)
                     ) {
-                        if (logoUrl.isNotBlank()) {
-                            AsyncImage(
-                                model = logoUrl,
-                                contentDescription = titleAr,
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color(0xFF0B1324))
+                                .border(1.4.dp, RaqGold.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+                                .padding(8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.raqamiyat_icon),
+                                contentDescription = "شعار رقميات",
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize()
                             )
-                        } else {
-                            Icon(fallbackIcon, contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(RaqGold)
+                                .border(1.5.dp, RaqDeepNavy, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.VerifiedUser,
+                                contentDescription = null,
+                                tint = RaqOnPrimary,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White)
+                                .border(1.4.dp, accent.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                                .padding(5.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (logoUrl.isNotBlank()) {
+                                AsyncImage(
+                                    model = logoUrl,
+                                    contentDescription = titleAr,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Icon(fallbackIcon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+                            }
                         }
                     }
 
@@ -1178,12 +1218,12 @@ private fun CarrierFintechHeader(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            PulsingLiveDot(color = accent, size = 6.dp)
+                            PulsingLiveDot(color = RaqGoldBright, size = 6.dp)
                             Text(
-                                text = titleAr,
+                                text = "رقميات × $titleAr",
                                 color = RaqTextPrimary,
                                 fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.5.sp,
+                                fontSize = 15.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1207,18 +1247,18 @@ private fun CarrierFintechHeader(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = accent.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
+                        color = RaqGold.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.42f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Icon(Icons.Filled.Payments, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Filled.Payments, contentDescription = null, tint = RaqGoldBright, modifier = Modifier.size(16.dp))
                             Text(
                                 text = amountDisplay,
-                                color = accent,
+                                color = RaqTextPrimary,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 14.5.sp
                             )
@@ -1329,11 +1369,9 @@ private fun CarrierFintechStepper(
 private fun CarrierPhoneStepContent(
     onPhoneChange: (String) -> Unit,
     phoneCheck: CarrierPhoneCheck,
-    allowedPrefixes: List<String>,
     carrierTag: String,
     carrierTitleAr: String,
     placeholderExample: String,
-    policyBulletAr: String,
     savedPhones: List<String>,
     accent: Color,
     ctaTextColor: Color,
@@ -1342,165 +1380,14 @@ private fun CarrierPhoneStepContent(
     ctaBusyLabel: String,
     onSubmit: () -> Unit
 ) {
-    // 1. Carrier Prefix & 10-Digit Policy Strip
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = RaqCardSurface,
-        border = BorderStroke(
-            1.dp,
-            when {
-                phoneCheck.isValid -> RaqEmerald.copy(alpha = 0.55f)
-                phoneCheck.hasPrefixMismatch -> RaqCoralRed.copy(alpha = 0.55f)
-                else -> RaqBorderSubtle
-            }
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(13.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(Icons.Filled.Shield, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
-                    Text(
-                        text = "شروط شبكة $carrierTitleAr",
-                        color = RaqTextPrimary,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.5.sp
-                    )
-                }
+    // 1. Phone Input Box Shown Immediately (strict 10-digit carrier policy enforced silently)
+    Text(
+        text = "أدخل رقم هاتف $carrierTitleAr:",
+        color = RaqTextSecondary,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold
+    )
 
-                val countColor = when {
-                    phoneCheck.isValid -> RaqEmerald
-                    phoneCheck.hasPrefixMismatch -> RaqCoralRed
-                    else -> RaqTextMuted
-                }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = countColor.copy(alpha = 0.14f)
-                ) {
-                    Text(
-                        text = "${phoneCheck.cleanPhone.length} / 10 أرقام",
-                        color = countColor,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                    )
-                }
-            }
-
-            // Interactive Prefix Chips (094 / 095 / 096 or 093 / 098 / 099)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("النداءات المعتمدة:", color = RaqTextMuted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                allowedPrefixes.forEach { prefix ->
-                    val matched = phoneCheck.cleanPhone.startsWith(prefix)
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = when {
-                            matched -> RaqEmerald.copy(alpha = 0.18f)
-                            phoneCheck.hasPrefixMismatch -> RaqCoralRed.copy(alpha = 0.1f)
-                            else -> accent.copy(alpha = 0.12f)
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            when {
-                                matched -> RaqEmerald
-                                phoneCheck.hasPrefixMismatch -> RaqCoralRed.copy(alpha = 0.45f)
-                                else -> accent.copy(alpha = 0.35f)
-                            }
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            if (matched) {
-                                Icon(Icons.Filled.Check, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(12.dp))
-                            }
-                            Text(
-                                text = prefix,
-                                color = if (matched) RaqEmerald else accent,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 12.sp
-                            )
-                        }
-                    }
-                }
-            }
-
-            Text(
-                text = policyBulletAr,
-                color = RaqTextSecondary,
-                fontSize = 11.5.sp,
-                lineHeight = 17.sp
-            )
-        }
-    }
-
-    // 2. Quick Saved Phones Chips
-    if (savedPhones.isNotEmpty()) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = "أرقامك المستخدمة سابقاً (اضغط للاختيار الفوري)",
-                color = RaqTextMuted,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold
-            )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(savedPhones) { rawSaved ->
-                    val ph = DigitNormalizer.syrianLocal10(rawSaved)
-                    if (ph.length == 10) {
-                        val isChosen = phoneCheck.cleanPhone == ph
-                        Surface(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .bounceClick { onPhoneChange(ph) },
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isChosen) accent.copy(alpha = 0.18f) else RaqCardSurface,
-                            border = BorderStroke(1.2.dp, if (isChosen) accent else RaqBorderSubtle)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (isChosen) Icons.Filled.CheckCircle else Icons.Filled.SimCard,
-                                    contentDescription = null,
-                                    tint = if (isChosen) accent else RaqTextMuted,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Text(
-                                    text = ph,
-                                    color = if (isChosen) accent else RaqTextPrimary,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // 3. Strictly Enforced 10-Digit LTR Phone Input Field
     val borderColor = when {
         phoneCheck.isValid -> RaqEmerald
         phoneCheck.hasPrefixMismatch -> RaqCoralRed
@@ -1513,7 +1400,7 @@ private fun CarrierPhoneStepContent(
             placeholder = {
                 Text(
                     text = placeholderExample,
-                    color = RaqTextMuted.copy(alpha = 0.5f),
+                    color = RaqTextMuted.copy(alpha = 0.45f),
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold
                 )
@@ -1521,13 +1408,13 @@ private fun CarrierPhoneStepContent(
             leadingIcon = {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = accent.copy(alpha = 0.16f),
-                    border = BorderStroke(1.dp, accent.copy(alpha = 0.4f)),
+                    color = RaqGold.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.35f)),
                     modifier = Modifier.padding(start = 8.dp)
                 ) {
                     Text(
                         text = carrierTag,
-                        color = accent,
+                        color = RaqGoldBright,
                         fontWeight = FontWeight.ExtraBold,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
@@ -1574,7 +1461,7 @@ private fun CarrierPhoneStepContent(
             ),
             shape = RoundedCornerShape(16.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = if (phoneCheck.hasPrefixMismatch) RaqCoralRed else accent,
+                focusedBorderColor = if (phoneCheck.hasPrefixMismatch) RaqCoralRed else RaqGold,
                 unfocusedBorderColor = borderColor,
                 errorBorderColor = RaqCoralRed,
                 focusedContainerColor = RaqCardElevated,
@@ -1584,34 +1471,77 @@ private fun CarrierPhoneStepContent(
         )
     }
 
-    // Inline Precision Feedback Under Input
-    AnimatedVisibility(visible = phoneCheck.cleanPhone.isNotEmpty()) {
-        val statusColor = when {
-            phoneCheck.isValid -> RaqEmerald
-            phoneCheck.hasPrefixMismatch -> RaqCoralRed
-            else -> RaqTextMuted
-        }
+    // Inline error ONLY if user types mismatched carrier number
+    AnimatedVisibility(visible = phoneCheck.hasPrefixMismatch || phoneCheck.isValid) {
+        val statusColor = if (phoneCheck.isValid) RaqEmerald else RaqCoralRed
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(
-                imageVector = when {
-                    phoneCheck.isValid -> Icons.Filled.Verified
-                    phoneCheck.hasPrefixMismatch -> Icons.Filled.WarningAmber
-                    else -> Icons.Filled.Info
-                },
+                imageVector = if (phoneCheck.isValid) Icons.Filled.Verified else Icons.Filled.WarningAmber,
                 contentDescription = null,
                 tint = statusColor,
                 modifier = Modifier.size(14.dp)
             )
             Text(
-                text = if (phoneCheck.isValid) "رقم $carrierTitleAr صحيح ومطابق (10 أرقام) ✓" else phoneCheck.errorMessage,
+                text = if (phoneCheck.isValid) "الرقم صحيح وجاهز للمتابعة ✓" else phoneCheck.errorMessage,
                 color = statusColor,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold
             )
+        }
+    }
+
+    // 2. Last 3 Used Phone Numbers (compact quick-fill pills)
+    val lastThree = remember(savedPhones) {
+        savedPhones.map { DigitNormalizer.syrianLocal10(it) }
+            .filter { it.length == 10 }
+            .distinct()
+            .take(3)
+    }
+    if (lastThree.isNotEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "آخر أرقامك المستخدمة",
+                color = RaqTextMuted,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold
+            )
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(lastThree) { ph ->
+                    val isChosen = phoneCheck.cleanPhone == ph
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(14.dp))
+                            .bounceClick { onPhoneChange(ph) },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (isChosen) RaqGold.copy(alpha = 0.18f) else RaqCardSurface,
+                        border = BorderStroke(1.2.dp, if (isChosen) RaqGold else RaqBorderSubtle)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isChosen) Icons.Filled.CheckCircle else Icons.Filled.History,
+                                contentDescription = null,
+                                tint = if (isChosen) RaqGoldBright else RaqTextMuted,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = ph,
+                                color = if (isChosen) RaqGoldBright else RaqTextPrimary,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -1620,10 +1550,10 @@ private fun CarrierPhoneStepContent(
         enabled = !isBusy && phoneCheck.isValid,
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = accent,
-            contentColor = ctaTextColor,
-            disabledContainerColor = accent.copy(alpha = 0.25f),
-            disabledContentColor = ctaTextColor.copy(alpha = 0.5f)
+            containerColor = RaqGold,
+            contentColor = RaqOnPrimary,
+            disabledContainerColor = RaqGold.copy(alpha = 0.25f),
+            disabledContentColor = RaqOnPrimary.copy(alpha = 0.5f)
         ),
         modifier = Modifier.fillMaxWidth().height(54.dp)
     ) {
@@ -1812,14 +1742,12 @@ fun MtnCashOtpBottomSheet(
                 CarrierPhoneStepContent(
                     onPhoneChange = { phoneInput = it },
                     phoneCheck = phoneCheck,
-                    allowedPrefixes = DigitNormalizer.MTN_PREFIXES,
-                    carrierTag = "MTN 10",
+                    carrierTag = "MTN",
                     carrierTitleAr = "كاش موبايل",
-                    placeholderExample = "094XXXXXXX",
-                    policyBulletAr = "يلزم رقم سوري مفعّل عليه محفظة كاش موبايل من 10 أرقام فقط (094 / 095 / 096).",
+                    placeholderExample = "09XXXXXXXX",
                     savedPhones = savedPhones,
                     accent = mtnAccent,
-                    ctaTextColor = Color(0xFF09090B),
+                    ctaTextColor = RaqOnPrimary,
                     isBusy = mtnState.isBusy,
                     ctaLabel = "إرسال رمز التأكيد عبر SMS",
                     ctaBusyLabel = "جاري إرسال رسالة التأكيد...",
@@ -2025,14 +1953,12 @@ fun SyriatelCashOtpBottomSheet(
                 CarrierPhoneStepContent(
                     onPhoneChange = { phoneInput = it },
                     phoneCheck = phoneCheck,
-                    allowedPrefixes = DigitNormalizer.SYRIATEL_PREFIXES,
-                    carrierTag = "SYR 10",
+                    carrierTag = "SYR",
                     carrierTitleAr = "سيريتل كاش",
-                    placeholderExample = "093XXXXXXX",
-                    policyBulletAr = "حد الصرف اليومي 50,000 ل.س • صلاحية الرمز 10 دقائق • رقم سيريتل من 10 أرقام (093 / 098 / 099).",
+                    placeholderExample = "09XXXXXXXX",
                     savedPhones = savedPhones,
                     accent = syrAccent,
-                    ctaTextColor = Color.White,
+                    ctaTextColor = RaqOnPrimary,
                     isBusy = syrState.isBusy,
                     ctaLabel = "إرسال رمز التأكيد عبر SMS",
                     ctaBusyLabel = "جاري إرسال رمز التأكيد...",

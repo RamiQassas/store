@@ -902,7 +902,7 @@
           merged.push(clean);
         }
       });
-      return merged.slice(0, 5);
+      return merged.slice(0, 3);
     }
 
     function saveRecentMtnPhone(phone10) {
@@ -910,7 +910,7 @@
       var current = getRecentMtnPhones().filter(function(p) { return p !== phone10; });
       current.unshift(phone10);
       try {
-        localStorage.setItem(MTN_RECENT_PHONES_KEY, JSON.stringify(current.slice(0, 5)));
+        localStorage.setItem(MTN_RECENT_PHONES_KEY, JSON.stringify(current.slice(0, 3)));
       } catch (e) {}
       renderRecentMtnPhones();
     }

@@ -661,14 +661,14 @@
         var clean = String(p || '').replace(/[^0-9]/g, '');
         if (/^(093|098|099)\d{7}$/.test(clean) && merged.indexOf(clean) === -1) merged.push(clean);
       });
-      return merged.slice(0, 5);
+      return merged.slice(0, 3);
     }
 
     function saveRecentSyrPhone(p10) {
       if (!/^(093|098|099)\d{7}$/.test(p10)) return;
       var cur = getRecentSyrPhones().filter(function(x) { return x !== p10; });
       cur.unshift(p10);
-      try { localStorage.setItem(SYR_RECENT_KEY, JSON.stringify(cur.slice(0, 5))); } catch (e) {}
+      try { localStorage.setItem(SYR_RECENT_KEY, JSON.stringify(cur.slice(0, 3))); } catch (e) {}
       renderRecentSyrPhones();
     }
 

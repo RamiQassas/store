@@ -289,6 +289,35 @@ class SecureSessionStorage(context: Context) {
         }
     }
 
+    private fun getRecentPhones(key: String): List<String> {
+        return try {
+            val raw = plainPrefs.getString(key, "[]") ?: "[]"
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val p = arr.optString(i).trim()
+                    if (p.length == 10 && p !in this) add(p)
+                }
+            }.take(3)
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    private fun addRecentPhone(key: String, phone10: String) {
+        val clean = phone10.trim()
+        if (clean.length != 10) return
+        val updated = (listOf(clean) + getRecentPhones(key)).distinct().take(3)
+        val arr = JSONArray()
+        updated.forEach { arr.put(it) }
+        plainPrefs.edit().putString(key, arr.toString()).apply()
+    }
+
+    fun getRecentMtnPhones(): List<String> = getRecentPhones(KEY_RECENT_MTN_PHONES)
+    fun addRecentMtnPhone(phone10: String) = addRecentPhone(KEY_RECENT_MTN_PHONES, phone10)
+    fun getRecentSyriatelPhones(): List<String> = getRecentPhones(KEY_RECENT_SYRIATEL_PHONES)
+    fun addRecentSyriatelPhone(phone10: String) = addRecentPhone(KEY_RECENT_SYRIATEL_PHONES, phone10)
+
     companion object {
         private const val KEY_ONBOARDING_DONE = "onboarding_completed_v4"
         private const val KEY_AUTH_TOKEN = "app_auth_token_enc"
@@ -301,5 +330,7 @@ class SecureSessionStorage(context: Context) {
         private const val KEY_CACHED_NAME = "cached_user_name"
         private const val KEY_CACHED_EMAIL = "cached_user_email"
         private const val KEY_CACHED_BAL_USD = "cached_bal_usd"
+        private const val KEY_RECENT_MTN_PHONES = "recent_mtn_phones_v1"
+        private const val KEY_RECENT_SYRIATEL_PHONES = "recent_syriatel_phones_v1"
     }
 }

@@ -9348,7 +9348,7 @@ def _get_saved_mtn_phones_for_user(user):
             if len(local10) == 10 and local10.startswith(("094", "095", "096")) and local10 not in seen:
                 seen.add(local10)
                 out.append(local10)
-                if len(out) >= 5:
+                if len(out) >= 3:
                     break
         return out
     except Exception:

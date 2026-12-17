@@ -131,7 +131,9 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             walletState = WalletState(
                 isAuthenticated = storage.getAuthToken().isNotBlank(),
                 balanceUsd = storage.getCachedBalanceUsd(),
-                sypRate = storage.getSypRate()
+                sypRate = storage.getSypRate(),
+                savedMtnPhones = storage.getRecentMtnPhones(),
+                savedSyriatelPhones = storage.getRecentSyriatelPhones()
             )
         )
     )
@@ -203,7 +205,9 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                     it.copy(
                         walletState = it.walletState.copy(
                             gateways = cachedW.gateways,
-                            sypRate = cachedW.sypRate
+                            sypRate = cachedW.sypRate,
+                            savedMtnPhones = (storage.getRecentMtnPhones() + cachedW.savedMtnPhones).distinct().take(3),
+                            savedSyriatelPhones = (storage.getRecentSyriatelPhones() + cachedW.savedSyriatelPhones).distinct().take(3)
                         ),
                         sypRate = cachedW.sypRate
                     )
@@ -570,9 +574,13 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                         w.balanceUsd
                     )
                 }
+                val mergedWallet = w.copy(
+                    savedMtnPhones = (storage.getRecentMtnPhones() + w.savedMtnPhones).distinct().take(3),
+                    savedSyriatelPhones = (storage.getRecentSyriatelPhones() + w.savedSyriatelPhones).distinct().take(3)
+                )
                 _uiState.update {
                     it.copy(
-                        walletState = w,
+                        walletState = mergedWallet,
                         homeFeed = it.homeFeed?.copy(gateways = w.gateways),
                         sypRate = w.sypRate,
                         isAuthenticated = w.isAuthenticated || it.isAuthenticated
@@ -1458,7 +1466,14 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         val cleanPhone = check.cleanPhone
-        _uiState.update { it.copy(pendingMtnState = mtn.copy(phone = cleanPhone, isBusy = true, errorMessage = "")) }
+        storage.addRecentMtnPhone(cleanPhone)
+        _uiState.update {
+            val updatedSaved = (listOf(cleanPhone) + it.walletState.savedMtnPhones).distinct().take(3)
+            it.copy(
+                pendingMtnState = mtn.copy(phone = cleanPhone, isBusy = true, errorMessage = ""),
+                walletState = it.walletState.copy(savedMtnPhones = updatedSaved)
+            )
+        }
         safeLaunch {
             val body = JSONObject()
                 .put("invoice_number", mtn.invoiceNumber)
@@ -1468,7 +1483,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                 val opNo = res.json.optString("operation_number")
                 val remSec = res.json.optInt("remaining_seconds", mtn.remainingSeconds).coerceAtLeast(30)
                 _uiState.update {
-                    val updatedSaved = (listOf(cleanPhone) + it.walletState.savedMtnPhones).distinct().take(5)
+                    val updatedSaved = (listOf(cleanPhone) + it.walletState.savedMtnPhones).distinct().take(3)
                     it.copy(
                         pendingMtnState = mtn.copy(
                             phone = cleanPhone,
@@ -1544,7 +1559,14 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         val cleanPhone = check.cleanPhone
-        _uiState.update { it.copy(pendingSyriatelState = syr.copy(phone = cleanPhone, isBusy = true, errorMessage = "", infoMessage = "")) }
+        storage.addRecentSyriatelPhone(cleanPhone)
+        _uiState.update {
+            val updatedSaved = (listOf(cleanPhone) + it.walletState.savedSyriatelPhones).distinct().take(3)
+            it.copy(
+                pendingSyriatelState = syr.copy(phone = cleanPhone, isBusy = true, errorMessage = "", infoMessage = ""),
+                walletState = it.walletState.copy(savedSyriatelPhones = updatedSaved)
+            )
+        }
         safeLaunch {
             val body = JSONObject()
                 .put("transaction_id", syr.transactionId)
@@ -1554,7 +1576,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                 val updatedTxId = res.json.optString("transaction_id").ifBlank { syr.transactionId }
                 val remSec = res.json.optInt("remaining_seconds", syr.remainingSeconds).coerceAtLeast(30)
                 _uiState.update {
-                    val updatedSaved = (listOf(cleanPhone) + it.walletState.savedSyriatelPhones).distinct().take(5)
+                    val updatedSaved = (listOf(cleanPhone) + it.walletState.savedSyriatelPhones).distinct().take(3)
                     it.copy(
                         pendingSyriatelState = syr.copy(
                             transactionId = updatedTxId,

@@ -159,7 +159,7 @@ def get_saved_syriatel_phones_for_user(user) -> list[str]:
             if len(local10) == 10 and local10.startswith(SYRIATEL_GSM_LOCAL_PREFIXES) and local10 not in seen:
                 seen.add(local10)
                 out.append(local10)
-                if len(out) >= 5:
+                if len(out) >= 3:
                     break
         return out
     except Exception:
