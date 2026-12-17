@@ -474,7 +474,12 @@ private fun MandatoryUpdateBlockerScreen(
                         .border(1.4.dp, RaqGold.copy(alpha = 0.5f), RoundedCornerShape(28.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    RaqamiyatBrandLogo(size = 70.dp, cornerRadius = 20.dp)
+                    Image(
+                        painter = painterResource(id = R.drawable.raqamiyat_icon),
+                        contentDescription = "شعار رقميات",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(66.dp)
+                    )
                 }
 
                 Column(
