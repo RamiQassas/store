@@ -346,7 +346,13 @@ class MainActivity : ComponentActivity() {
                 var conn: HttpURLConnection? = null
                 try {
                     withContext(Dispatchers.Main) {
-                        viewModel.onApkDownloadProgress(2, "جاري الاتصال لتحميل التحديث ($versionName)...")
+                        viewModel.onApkDownloadProgress(
+                            UpdateDownloadState(
+                                isDownloading = true,
+                                progressPercent = 2,
+                                statusText = "جاري الاتصال بخادم التحديث..."
+                            )
+                        )
                     }
                     conn = (URL(candidateUrl).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 15000
