@@ -541,7 +541,7 @@ def api_app_auth_register(request):
     if request.method != "POST":
         return JsonResponse({"status": "error", "message": "Method not allowed"}, status=405)
 
-    from apps.site.forms import RegisterForm
+    from apps.site.forms import RegisterForm, normalize_and_validate_international_phone
     from apps.site.views import _issue_app_auth_token, v3_generate_otp, v3_send_otp_email
     from apps.wallets.services import get_or_create_wallet
 
@@ -549,15 +549,25 @@ def api_app_auth_register(request):
     raw_first = str(data.get("first_name") or "").strip()
     raw_last = str(data.get("last_name") or "").strip()
     raw_email = str(data.get("email") or "").strip().lower()
-    raw_phone = _normalize_digits(data.get("phone")).replace(" ", "").replace("-", "")
+    raw_country = str(data.get("phone_country") or "SY").strip().upper()
+    raw_phone_in = _normalize_digits(data.get("phone")).replace(" ", "").replace("-", "")
     raw_pw = str(data.get("password") or "")
     raw_confirm = str(data.get("confirm_password") or raw_pw)
+
+    try:
+        normalized_phone = normalize_and_validate_international_phone(
+            raw_phone_in,
+            country_code=raw_country,
+            required=True,
+        )
+    except ValueError as phone_err:
+        return JsonResponse({"status": "error", "message": str(phone_err)}, status=400)
 
     UserModel = get_user_model()
     store = getattr(request, "store", None)
     store_filter = {"store": store} if store else {"store__isnull": True}
 
-    # Ensure legacy blank-string phone records never block optional-phone registrations
+    # Ensure legacy blank-string phone records never block registrations
     with bypass_tenant_filter():
         UserModel.all_objects.filter(phone="").update(phone=None)
         existing_unverified = (
@@ -573,21 +583,22 @@ def api_app_auth_register(request):
         existing_wallet = get_or_create_wallet(existing_unverified)
         has_balance = (existing_wallet.available_balance or Decimal("0")) > Decimal("0")
         if not has_orders and not has_balance:
-            if not raw_first:
-                return JsonResponse({"status": "error", "message": "يرجى إدخال الاسم الأول."}, status=400)
+            if len(raw_first) < 2:
+                return JsonResponse({"status": "error", "message": "يرجى إدخال الاسم الأول (حرفان على الأقل)."}, status=400)
+            if len(raw_last) < 2:
+                return JsonResponse({"status": "error", "message": "يرجى إدخال الاسم الأخير / الكنية (حرفان على الأقل)."}, status=400)
             if len(raw_pw) < 8:
                 return JsonResponse({"status": "error", "message": "كلمة المرور قصيرة جداً، يجب ألا تقل عن 8 خانات."}, status=400)
             if raw_pw != raw_confirm:
                 return JsonResponse({"status": "error", "message": "كلمتا المرور غير متطابقتين."}, status=400)
-            if raw_phone:
-                with bypass_tenant_filter():
-                    phone_clash = UserModel.all_objects.filter(phone=raw_phone, **store_filter).exclude(pk=existing_unverified.pk).exists()
-                if phone_clash:
-                    return JsonResponse({"status": "error", "message": "رقم الهاتف هذا مسجل مسبقاً."}, status=400)
+            with bypass_tenant_filter():
+                phone_clash = UserModel.all_objects.filter(phone=normalized_phone, **store_filter).exclude(pk=existing_unverified.pk).exists()
+            if phone_clash:
+                return JsonResponse({"status": "error", "message": "رقم الهاتف هذا مسجل مسبقاً."}, status=400)
 
             existing_unverified.first_name = raw_first[:150]
             existing_unverified.last_name = raw_last[:150]
-            existing_unverified.phone = raw_phone or None
+            existing_unverified.phone = normalized_phone
             existing_unverified.set_password(raw_pw)
             existing_unverified.save()
 
@@ -607,7 +618,8 @@ def api_app_auth_register(request):
         "first_name": raw_first,
         "last_name": raw_last,
         "email": raw_email,
-        "phone": raw_phone,
+        "phone_country": raw_country,
+        "phone": normalized_phone,
         "password": raw_pw,
         "confirm_password": raw_confirm,
     }
@@ -955,25 +967,41 @@ def api_app_profile(request):
 
     req_store = getattr(request, "store", None)
     if request.method == "POST":
+        from apps.site.forms import normalize_and_validate_international_phone
+
         data = _parse_json_body(request)
         first_name = str(data.get("first_name") or "").strip()
         last_name = str(data.get("last_name") or "").strip()
-        phone = _normalize_digits(data.get("phone")).replace(" ", "").replace("-", "")[:32]
+        phone_country = str(data.get("phone_country") or "SY").strip().upper()
+        raw_phone = _normalize_digits(data.get("phone")).replace(" ", "").replace("-", "")[:32]
 
         update_fields = []
         if "first_name" in data:
+            if len(first_name) < 2:
+                return JsonResponse({"status": "error", "message": "الاسم الأول إلزامي (حرفان على الأقل)."}, status=400)
             user.first_name = first_name[:80]
             update_fields.append("first_name")
         if "last_name" in data:
+            if len(last_name) < 2:
+                return JsonResponse({"status": "error", "message": "الاسم الأخير (الكنية) إلزامي (حرفان على الأقل)."}, status=400)
             user.last_name = last_name[:80]
             update_fields.append("last_name")
         if "phone" in data:
-            clean_phone = phone if phone else None
-            if clean_phone:
+            if raw_phone:
+                try:
+                    clean_phone = normalize_and_validate_international_phone(
+                        raw_phone,
+                        country_code=phone_country,
+                        required=True,
+                    )
+                except ValueError as phone_err:
+                    return JsonResponse({"status": "error", "message": str(phone_err)}, status=400)
                 store_filter = {"store": req_store} if req_store else {"store__isnull": True}
                 with bypass_tenant_filter():
                     if get_user_model().all_objects.filter(phone=clean_phone, **store_filter).exclude(pk=user.pk).exists():
                         return JsonResponse({"status": "error", "message": "رقم الهاتف هذا مسجل مسبقاً لحساب آخر."}, status=400)
+            else:
+                clean_phone = None
             user.phone = clean_phone
             update_fields.append("phone")
         if update_fields:

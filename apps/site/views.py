@@ -1030,11 +1030,14 @@ def v3_forgot_password_view(request):
 def v3_reset_password_view(request):
     token = request.GET.get("token") or request.POST.get("token")
     uid = request.GET.get("uid") or request.POST.get("uid")
-    if not token or not uid: return redirect("site_forgot_password")
-    user = get_object_or_404(User.all_objects, id=uid)
+    if not token or not uid:
+        messages.error(request, "رابط استعادة كلمة المرور غير مكتمل أو منتهي الصلاحية.")
+        return render(request, "site/v3/v3_reset_password.html", {"token_invalid": True})
+    user = User.all_objects.filter(id=uid).first()
     from django.contrib.auth.tokens import default_token_generator
-    if not default_token_generator.check_token(user, token):
-        messages.error(request, "الرابط غير صالح أو منتهي الصلاحية."); return redirect("site_forgot_password")
+    if not user or not default_token_generator.check_token(user, token):
+        messages.error(request, "رابط إعادة التعيين غير صالح أو انتهت صلاحيته، يمكنك طلب رابط جديد خلال ثوانٍ.")
+        return render(request, "site/v3/v3_reset_password.html", {"token_invalid": True})
     error_msg = None
     if request.method == "POST":
         p1 = (request.POST.get("password") or "").strip()

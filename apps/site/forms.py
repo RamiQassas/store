@@ -71,18 +71,106 @@ class LoginForm(forms.Form):
     password = forms.CharField(label="كلمة المرور", widget=forms.PasswordInput(attrs={"placeholder": "********"}))
 
 
+INTERNATIONAL_PHONE_RULES = {
+    "SY": {"name": "سوريا", "dial": "+963", "min_len": 9, "max_len": 9, "starts": ("9",), "example": "962685312 أو 0962685312"},
+    "AE": {"name": "الإمارات", "dial": "+971", "min_len": 9, "max_len": 9, "starts": ("5",), "example": "501234567"},
+    "SA": {"name": "السعودية", "dial": "+966", "min_len": 9, "max_len": 9, "starts": ("5",), "example": "501234567"},
+    "LB": {"name": "لبنان", "dial": "+961", "min_len": 7, "max_len": 8, "starts": ("3", "7", "8", "9"), "example": "71123456"},
+    "JO": {"name": "الأردن", "dial": "+962", "min_len": 9, "max_len": 9, "starts": ("7",), "example": "791234567"},
+    "IQ": {"name": "العراق", "dial": "+964", "min_len": 10, "max_len": 10, "starts": ("7",), "example": "7701234567"},
+    "EG": {"name": "مصر", "dial": "+20", "min_len": 10, "max_len": 10, "starts": ("1",), "example": "1012345678"},
+    "TR": {"name": "تركيا", "dial": "+90", "min_len": 10, "max_len": 10, "starts": ("5",), "example": "5301234567"},
+    "KW": {"name": "الكويت", "dial": "+965", "min_len": 8, "max_len": 8, "starts": ("5", "6", "9"), "example": "50123456"},
+    "QA": {"name": "قطر", "dial": "+974", "min_len": 8, "max_len": 8, "starts": ("3", "5", "6", "7"), "example": "55123456"},
+    "OM": {"name": "عُمان", "dial": "+968", "min_len": 8, "max_len": 8, "starts": ("7", "9"), "example": "92123456"},
+    "BH": {"name": "البحرين", "dial": "+973", "min_len": 8, "max_len": 8, "starts": ("3", "6"), "example": "33123456"},
+    "DE": {"name": "ألمانيا", "dial": "+49", "min_len": 10, "max_len": 11, "starts": ("1",), "example": "15123456789"},
+    "SE": {"name": "السويد", "dial": "+46", "min_len": 9, "max_len": 9, "starts": ("7",), "example": "701234567"},
+    "US": {"name": "الولايات المتحدة", "dial": "+1", "min_len": 10, "max_len": 10, "starts": (), "example": "2025550123"},
+    "GB": {"name": "بريطانيا", "dial": "+44", "min_len": 10, "max_len": 10, "starts": ("7",), "example": "7400123456"},
+}
+
+
+def normalize_and_validate_international_phone(raw_phone, country_code="SY", required=False):
+    import re
+    raw = str(raw_phone or "").strip()
+    if not raw:
+        if required:
+            raise ValueError("يرجى إدخال رقم الهاتف بالتنسيق الدولي.")
+        return None
+
+    arabic_digits = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+    cleaned = raw.translate(arabic_digits)
+    for ch in (" ", "-", "(", ")", "\u200e", "\u200f", "\u00a0"):
+        cleaned = cleaned.replace(ch, "")
+
+    if not re.match(r"^\+?\d+$", cleaned):
+        raise ValueError("رقم الهاتف غير صالح، يرجى استخدام الأرقام فقط بدون حروف أو رموز.")
+
+    code = str(country_code or "SY").strip().upper()
+    if code not in INTERNATIONAL_PHONE_RULES:
+        code = "SY"
+
+    # Auto-detect known international prefix if pasted with + or 00
+    if cleaned.startswith("+") or cleaned.startswith("00"):
+        stripped_intl = cleaned[1:] if cleaned.startswith("+") else cleaned[2:]
+        matched_code = None
+        for c_key, c_rule in sorted(INTERNATIONAL_PHONE_RULES.items(), key=lambda x: len(x[1]["dial"]), reverse=True):
+            dial_digits = c_rule["dial"].lstrip("+")
+            if stripped_intl.startswith(dial_digits):
+                matched_code = c_key
+                cleaned = stripped_intl[len(dial_digits):]
+                break
+        if matched_code:
+            code = matched_code
+        else:
+            cleaned = stripped_intl
+
+    rule = INTERNATIONAL_PHONE_RULES[code]
+    dial_digits = rule["dial"].lstrip("+")
+    if cleaned.startswith(dial_digits) and len(cleaned) > rule["max_len"]:
+        cleaned = cleaned[len(dial_digits):]
+
+    # Strip trunk zero (e.g. Syria 0962685312 -> 962685312)
+    while cleaned.startswith("0") and len(cleaned) > 1:
+        cleaned = cleaned[1:]
+
+    if not cleaned:
+        raise ValueError("يرجى إدخال أرقام الهاتف بعد رمز النداء.")
+
+    if len(cleaned) < rule["min_len"]:
+        raise ValueError(
+            f"رقم الهاتف قصير جداً لنداء {rule['name']} ({rule['dial']}): المطلوب {rule['min_len']} أرقام على الأقل (مثال: {rule['example']})."
+        )
+    if len(cleaned) > rule["max_len"]:
+        raise ValueError(
+            f"رقم الهاتف طويل جداً وتجاوز الحد المسموح به لنداء {rule['name']} ({rule['max_len']} أرقام بعد {rule['dial']})."
+        )
+    if rule["starts"] and not cleaned.startswith(rule["starts"]):
+        starts_disp = " أو ".join(rule["starts"])
+        raise ValueError(
+            f"رقم الهاتف غير صالح لنداء {rule['name']}: يجب أن يبدأ بـ {starts_disp} (مثال: {rule['example']})."
+        )
+    if len(set(cleaned)) <= 1:
+        raise ValueError("رقم الهاتف غير صالح، يرجى إدخال رقم حقيقي صحيح.")
+
+    return f"{rule['dial']}{cleaned}"
+
+
 class RegisterForm(forms.Form):
     first_name = forms.CharField(
         label="الاسم الأول",
         max_length=150,
+        required=True,
         widget=forms.TextInput(attrs={"placeholder": "الاسم الأول"}),
         error_messages={"required": "يرجى إدخال الاسم الأول."},
     )
     last_name = forms.CharField(
         label="الاسم الأخير",
         max_length=150,
-        required=False,
-        widget=forms.TextInput(attrs={"placeholder": "الاسم الأخير"}),
+        required=True,
+        widget=forms.TextInput(attrs={"placeholder": "الاسم الأخير (الكنية)"}),
+        error_messages={"required": "يرجى إدخال الاسم الأخير (الكنية)."},
     )
     email = forms.EmailField(
         label="البريد الإلكتروني",
@@ -92,12 +180,13 @@ class RegisterForm(forms.Form):
             "invalid": "يرجى إدخال بريد إلكتروني صحيح.",
         },
     )
+    phone_country = forms.CharField(required=False, initial="SY", max_length=8)
     phone = forms.CharField(
         label="الهاتف",
         max_length=32,
-        required=False,
-        widget=forms.TextInput(attrs={"placeholder": "+9639xxxxxxxx"}),
-        error_messages={"required": "يرجى إدخال رقم الهاتف."},
+        required=True,
+        widget=forms.TextInput(attrs={"placeholder": "962685312 أو 0962685312"}),
+        error_messages={"required": "يرجى إدخال رقم الهاتف بالتنسيق الدولي."},
     )
     password = forms.CharField(
         label="كلمة المرور",
@@ -118,7 +207,21 @@ class RegisterForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["phone"].required = False
+        self.fields["first_name"].required = True
+        self.fields["last_name"].required = True
+        self.fields["phone"].required = True
+
+    def clean_first_name(self):
+        val = (self.cleaned_data.get("first_name") or "").strip()
+        if len(val) < 2:
+            raise forms.ValidationError("يرجى إدخال الاسم الأول (حرفان على الأقل).")
+        return val
+
+    def clean_last_name(self):
+        val = (self.cleaned_data.get("last_name") or "").strip()
+        if len(val) < 2:
+            raise forms.ValidationError("يرجى إدخال الاسم الأخير / الكنية (حرفان على الأقل).")
+        return val
 
     def clean_email(self):
         from apps.common.tenant_utils import get_current_store, bypass_tenant_filter
@@ -135,17 +238,11 @@ class RegisterForm(forms.Form):
 
     def clean_phone(self):
         raw_phone = (self.cleaned_data.get("phone") or "").strip()
-        if not raw_phone:
-            return None
-        arabic_digits = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
-        phone = raw_phone.translate(arabic_digits).replace(" ", "").replace("-", "")
-        if not phone:
-            return None
-        
-        # Prevent non-numeric chars (except leading +)
-        import re
-        if not re.match(r'^\+?\d+$', phone):
-            raise forms.ValidationError("رقم الهاتف يجب أن يحتوي على أرقام فقط.")
+        country = (self.data.get("phone_country") or self.cleaned_data.get("phone_country") or "SY").strip().upper()
+        try:
+            phone = normalize_and_validate_international_phone(raw_phone, country_code=country, required=True)
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc))
 
         # Check for duplicates in tenant context
         from apps.common.tenant_utils import get_current_store, bypass_tenant_filter
@@ -158,16 +255,6 @@ class RegisterForm(forms.Form):
                 if User.all_objects.filter(phone=phone, store__isnull=True).exists():
                     raise forms.ValidationError("رقم الهاتف هذا مسجل مسبقاً.")
 
-        # Country-specific length validation (Syria example)
-        # Syria international format: +963 9xx xxx xxx (13 chars total including +)
-        # Turkey international format: +90 5xx xxx xxxx (13 chars total including +)
-        if phone.startswith('+963'):
-            if len(phone) != 13:
-                raise forms.ValidationError("رقم الهاتف السوري يجب أن يكون 10 أرقام بعد رمز الدولة.")
-        elif phone.startswith('+90'):
-            if len(phone) != 13:
-                raise forms.ValidationError("رقم الهاتف التركي يجب أن يكون 10 أرقام بعد رمز الدولة.")
-        
         return phone
 
     def clean(self):

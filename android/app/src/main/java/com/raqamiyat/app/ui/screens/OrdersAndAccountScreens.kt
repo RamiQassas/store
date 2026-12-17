@@ -1085,7 +1085,9 @@ private fun EditProfileDialog(
 ) {
     var firstName by remember { mutableStateOf(prof.firstName) }
     var lastName by remember { mutableStateOf(prof.lastName) }
-    var phone by remember { mutableStateOf(prof.phone) }
+    val initSplit = remember(prof.phone) { InternationalPhoneHelper.splitInitial(prof.phone) }
+    var phoneCountry by remember { mutableStateOf(initSplit.first) }
+    var phoneDigits by remember { mutableStateOf(initSplit.second) }
 
     AlertDialog(
         onDismissRequest = { viewModel.setEditProfileDialog(false) },
@@ -1093,20 +1095,22 @@ private fun EditProfileDialog(
         title = { Text("تعديل البيانات الشخصية", color = RaqTextPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(value = firstName, onValueChange = { firstName = it }, label = { Text("الاسم الأول") }, singleLine = true)
-                OutlinedTextField(value = lastName, onValueChange = { lastName = it }, label = { Text("الكنية / الاسم الأخير") }, singleLine = true)
-                OutlinedTextField(
-                    value = phone,
-                    onValueChange = { phone = DigitNormalizer.phoneChars(it) },
-                    label = { Text("رقم الهاتف") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    singleLine = true
+                OutlinedTextField(value = firstName, onValueChange = { firstName = it }, label = { Text("الاسم الأول *") }, singleLine = true)
+                OutlinedTextField(value = lastName, onValueChange = { lastName = it }, label = { Text("الاسم الأخير / الكنية *") }, singleLine = true)
+                Text("رقم الهاتف (تنسيق دولي)", color = RaqTextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                RaqInternationalPhoneInput(
+                    localDigits = phoneDigits,
+                    selectedCountry = phoneCountry,
+                    onLocalDigitsChange = { phoneDigits = it },
+                    onCountryChange = { phoneCountry = it },
+                    required = false,
+                    containerColor = RaqCardSurface
                 )
             }
         },
         confirmButton = {
             Button(
-                onClick = { viewModel.updatePersonalProfile(firstName, lastName, phone) },
+                onClick = { viewModel.updatePersonalProfile(firstName, lastName, phoneDigits, phoneCountry.code) },
                 enabled = !isBusy,
                 colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary)
             ) {
@@ -1224,6 +1228,7 @@ fun AuthFullScreen(
     var firstName by remember { mutableStateOf("") }
     var lastName by remember { mutableStateOf("") }
     var regEmail by remember { mutableStateOf("") }
+    var regPhoneCountry by remember { mutableStateOf(InternationalPhoneHelper.defaultSyria) }
     var regPhone by remember { mutableStateOf("") }
     var regPw by remember { mutableStateOf("") }
     var regConfirmPw by remember { mutableStateOf("") }
@@ -1945,7 +1950,7 @@ fun AuthFullScreen(
                                                     lastName = it
                                                     viewModel.clearAuthError()
                                                 },
-                                                placeholder = { Text("الكنية", color = RaqTextMuted, fontSize = 13.sp) },
+                                                placeholder = { Text("الاسم الأخير / الكنية *", color = RaqTextMuted, fontSize = 13.sp) },
                                                 singleLine = true,
                                                 shape = RoundedCornerShape(RaqRadius.md),
                                                 colors = fieldColors,
@@ -1966,19 +1971,19 @@ fun AuthFullScreen(
                                             colors = fieldColors,
                                             modifier = Modifier.fillMaxWidth()
                                         )
-                                        TextField(
-                                            value = regPhone,
-                                            onValueChange = {
-                                                regPhone = DigitNormalizer.phoneChars(it)
+                                        RaqInternationalPhoneInput(
+                                            localDigits = regPhone,
+                                            selectedCountry = regPhoneCountry,
+                                            onLocalDigitsChange = {
+                                                regPhone = it
                                                 viewModel.clearAuthError()
                                             },
-                                            placeholder = { Text("رقم الهاتف (اختياري)", color = RaqTextMuted, fontSize = 13.5.sp) },
-                                            leadingIcon = { Icon(Icons.Filled.PhoneAndroid, contentDescription = null, tint = RaqCyan) },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(RaqRadius.md),
-                                            colors = fieldColors,
-                                            modifier = Modifier.fillMaxWidth()
+                                            onCountryChange = {
+                                                regPhoneCountry = it
+                                                viewModel.clearAuthError()
+                                            },
+                                            required = true,
+                                            showValidationWhenEmpty = uiState.authErrorMessage.isNotBlank()
                                         )
                                         TextField(
                                             value = regPw,
@@ -2057,7 +2062,15 @@ fun AuthFullScreen(
                                         Button(
                                             onClick = {
                                                 focusManager.clearFocus()
-                                                viewModel.registerNative(firstName, lastName, regEmail, regPhone, regPw, regConfirmPw)
+                                                viewModel.registerNative(
+                                                    firstName = firstName,
+                                                    lastName = lastName,
+                                                    email = regEmail,
+                                                    phone = regPhone,
+                                                    password = regPw,
+                                                    confirmPassword = regConfirmPw,
+                                                    phoneCountryCode = regPhoneCountry.code
+                                                )
                                             },
                                             enabled = !uiState.isAuthBusy,
                                             shape = RoundedCornerShape(RaqRadius.pill),

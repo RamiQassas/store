@@ -18,23 +18,23 @@
 
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
       <div class="rq-form-group">
-        <label class="rq-label" for="id_first_name">الاسم الأول</label>
+        <label class="rq-label" for="id_first_name">الاسم الأول <span style="color:#f43f5e;">*</span></label>
         <div class="rq-auth-input-wrap">
           <i class="fas fa-user rq-auth-input-icon"></i>
-          <input type="text" name="first_name" id="id_first_name" value="{{ form_data.first_name|default:'' }}" class="rq-input" placeholder="الاسم الأول" required>
+          <input type="text" name="first_name" id="id_first_name" value="{{ form_data.first_name|default:'' }}" class="rq-input" placeholder="الاسم الأول" minlength="2" required>
         </div>
       </div>
       <div class="rq-form-group">
-        <label class="rq-label" for="id_last_name">الاسم الأخير</label>
+        <label class="rq-label" for="id_last_name">الاسم الأخير / الكنية <span style="color:#f43f5e;">*</span></label>
         <div class="rq-auth-input-wrap">
           <i class="fas fa-user-tag rq-auth-input-icon"></i>
-          <input type="text" name="last_name" id="id_last_name" value="{{ form_data.last_name|default:'' }}" class="rq-input" placeholder="الكنية">
+          <input type="text" name="last_name" id="id_last_name" value="{{ form_data.last_name|default:'' }}" class="rq-input" placeholder="الاسم الأخير (الكنية)" minlength="2" required>
         </div>
       </div>
     </div>
 
     <div class="rq-form-group">
-      <label class="rq-label" for="id_reg_email">البريد الإلكتروني</label>
+      <label class="rq-label" for="id_reg_email">البريد الإلكتروني <span style="color:#f43f5e;">*</span></label>
       <div class="rq-auth-input-wrap">
         <i class="fas fa-envelope rq-auth-input-icon"></i>
         <input type="email" name="email" id="id_reg_email" value="{{ form_data.email|default:'' }}" class="rq-input" placeholder="name@example.com" dir="ltr" style="text-align: right;" required>
@@ -43,11 +43,8 @@
 
     {% if not NAITS_HIDE_SENSITIVE_PAGES %}
     <div class="rq-form-group">
-      <label class="rq-label" for="id_phone">رقم الهاتف (اختياري)</label>
-      <div class="rq-auth-input-wrap">
-        <i class="fas fa-phone rq-auth-input-icon"></i>
-        <input type="tel" name="phone" id="id_phone" value="{{ form_data.phone|default:'' }}" class="rq-input" placeholder="+9639xxxxxxxx" dir="ltr" style="text-align: right;">
-      </div>
+      <label class="rq-label">رقم الهاتف (تنسيق دولي) <span style="color:#f43f5e;">*</span></label>
+      {% include "site/partials/_intl_phone_input.html" with field_name="phone" initial_value=form_data.phone|default:"" is_required="true" %}
     </div>
     {% endif %}
 

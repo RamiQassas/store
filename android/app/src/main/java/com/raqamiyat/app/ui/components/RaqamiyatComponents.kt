@@ -33,6 +33,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -61,6 +62,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -95,12 +97,16 @@ import com.raqamiyat.app.model.ActionFeedbackState
 import com.raqamiyat.app.model.CategoryModel
 import com.raqamiyat.app.model.CurrencyFormatter
 import com.raqamiyat.app.model.DeliveryAddressInput
+import com.raqamiyat.app.model.DigitNormalizer
 import com.raqamiyat.app.model.GatewayModel
 import com.raqamiyat.app.model.GovernorateShippingModel
 import com.raqamiyat.app.model.ProductModel
 import com.raqamiyat.app.ui.theme.*
 import kotlinx.coroutines.delay
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Tactile Apple-style press spring + subtle haptic feedback for all interactive elements.
@@ -2244,6 +2250,438 @@ fun SyrianDeliveryLocationCard(
                         shape = RoundedCornerShape(RaqRadius.md),
                         modifier = Modifier.fillMaxWidth()
                     )
+                }
+            }
+        }
+    }
+}
+
+data class IntlPhoneCountry(
+    val code: String,
+    val nameAr: String,
+    val dialCode: String,
+    val minLen: Int,
+    val maxLen: Int,
+    val startsWith: List<String>,
+    val example: String,
+    val flagEmoji: String = "",
+    val isSyria: Boolean = false
+)
+
+data class PhoneValidationResult(
+    val isValid: Boolean,
+    val isEmpty: Boolean,
+    val e164: String,
+    val normalizedLocal: String,
+    val errorMessage: String
+)
+
+object InternationalPhoneHelper {
+    val countries: List<IntlPhoneCountry> = listOf(
+        IntlPhoneCountry("SY", "سوريا", "+963", 9, 9, listOf("9"), "962685312 أو 0962685312", isSyria = true),
+        IntlPhoneCountry("AE", "الإمارات", "+971", 9, 9, listOf("5"), "501234567", flagEmoji = "🇦🇪"),
+        IntlPhoneCountry("SA", "السعودية", "+966", 9, 9, listOf("5"), "501234567", flagEmoji = "🇸🇦"),
+        IntlPhoneCountry("LB", "لبنان", "+961", 7, 8, listOf("3", "7", "8", "9"), "71123456", flagEmoji = "🇱🇧"),
+        IntlPhoneCountry("JO", "الأردن", "+962", 9, 9, listOf("7"), "791234567", flagEmoji = "🇯🇴"),
+        IntlPhoneCountry("IQ", "العراق", "+964", 10, 10, listOf("7"), "7701234567", flagEmoji = "🇮🇶"),
+        IntlPhoneCountry("EG", "مصر", "+20", 10, 10, listOf("1"), "1012345678", flagEmoji = "🇪🇬"),
+        IntlPhoneCountry("TR", "تركيا", "+90", 10, 10, listOf("5"), "5301234567", flagEmoji = "🇹🇷"),
+        IntlPhoneCountry("KW", "الكويت", "+965", 8, 8, listOf("5", "6", "9"), "50123456", flagEmoji = "🇰🇼"),
+        IntlPhoneCountry("QA", "قطر", "+974", 8, 8, listOf("3", "5", "6", "7"), "55123456", flagEmoji = "🇶🇦"),
+        IntlPhoneCountry("OM", "عُمان", "+968", 8, 8, listOf("7", "9"), "92123456", flagEmoji = "🇴🇲"),
+        IntlPhoneCountry("BH", "البحرين", "+973", 8, 8, listOf("3", "6"), "33123456", flagEmoji = "🇧🇭"),
+        IntlPhoneCountry("DE", "ألمانيا", "+49", 10, 11, listOf("1"), "15123456789", flagEmoji = "🇩🇪"),
+        IntlPhoneCountry("SE", "السويد", "+46", 9, 9, listOf("7"), "701234567", flagEmoji = "🇸🇪"),
+        IntlPhoneCountry("US", "الولايات المتحدة", "+1", 10, 10, emptyList(), "2025550123", flagEmoji = "🇺🇸"),
+        IntlPhoneCountry("GB", "بريطانيا", "+44", 10, 10, listOf("7"), "7400123456", flagEmoji = "🇬🇧")
+    )
+
+    val defaultSyria: IntlPhoneCountry get() = countries.first()
+
+    fun findByCode(code: String): IntlPhoneCountry =
+        countries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: defaultSyria
+
+    fun splitInitial(rawPhone: String): Pair<IntlPhoneCountry, String> {
+        val western = DigitNormalizer.phoneChars(rawPhone.trim())
+            .replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
+        if (western.isBlank()) return defaultSyria to ""
+        val noPlus = when {
+            western.startsWith("+") -> western.drop(1)
+            western.startsWith("00") -> western.drop(2)
+            else -> ""
+        }
+        if (noPlus.isNotBlank()) {
+            val matched = countries.sortedByDescending { it.dialCode.length }
+                .firstOrNull { noPlus.startsWith(it.dialCode.drop(1)) }
+            if (matched != null) {
+                return matched to noPlus.drop(matched.dialCode.drop(1).length)
+            }
+        }
+        return defaultSyria to western.filter { it.isDigit() }
+    }
+
+    fun sanitizeTyping(
+        rawTyped: String,
+        currentCountry: IntlPhoneCountry
+    ): Pair<IntlPhoneCountry, String> {
+        val compact = DigitNormalizer.phoneChars(rawTyped)
+            .replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
+        var activeCountry = currentCountry
+        var work = compact
+
+        if (work.startsWith("+") || work.startsWith("00")) {
+            val noPlus = if (work.startsWith("+")) work.drop(1) else work.drop(2)
+            val matched = countries.sortedByDescending { it.dialCode.length }
+                .firstOrNull { noPlus.startsWith(it.dialCode.drop(1)) }
+            if (matched != null) {
+                activeCountry = matched
+                work = noPlus.drop(matched.dialCode.drop(1).length)
+            }
+        }
+
+        val digitsOnly = work.filter { it.isDigit() }
+        val allowedCap = if (digitsOnly.startsWith("0")) activeCountry.maxLen + 1 else activeCountry.maxLen
+        val capped = if (digitsOnly.length > allowedCap) digitsOnly.take(allowedCap) else digitsOnly
+        return activeCountry to capped
+    }
+
+    fun validateAndFormat(
+        rawInput: String,
+        country: IntlPhoneCountry,
+        required: Boolean = true
+    ): PhoneValidationResult {
+        val compact = DigitNormalizer.phoneChars(rawInput.trim())
+            .replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
+        if (compact.isBlank()) {
+            return if (required) {
+                PhoneValidationResult(
+                    isValid = false,
+                    isEmpty = true,
+                    e164 = "",
+                    normalizedLocal = "",
+                    errorMessage = "يرجى إدخال رقم الهاتف بالتنسيق الدولي (مثال: ${country.example})."
+                )
+            } else {
+                PhoneValidationResult(true, true, "", "", "")
+            }
+        }
+        if (!compact.all { it.isDigit() || it == '+' }) {
+            return PhoneValidationResult(false, false, "", "", "رقم الهاتف غير صالح، استخدم الأرقام فقط.")
+        }
+        var digits = compact.removePrefix("+")
+        if (digits.startsWith("00")) digits = digits.drop(2)
+        val dialDigits = country.dialCode.drop(1)
+        if (digits.startsWith(dialDigits) && digits.length > country.maxLen) {
+            digits = digits.drop(dialDigits.length)
+        }
+        while (digits.startsWith("0") && digits.length > 1) {
+            digits = digits.drop(1)
+        }
+        if (digits.isBlank() || digits == "0") {
+            return PhoneValidationResult(
+                false, false, "", "",
+                "أدخل الأرقام بعد النداء ${country.dialCode} (مثال: ${country.example})."
+            )
+        }
+        if (digits.length < country.minLen) {
+            return PhoneValidationResult(
+                false, false, "", digits,
+                "رقم الهاتف قصير جداً (${digits.length}/${country.minLen} أرقام بعد ${country.dialCode})."
+            )
+        }
+        if (digits.length > country.maxLen) {
+            return PhoneValidationResult(
+                false, false, "", digits,
+                "رقم الهاتف طويل جداً وتجاوز الحد المسموح (${country.maxLen} أرقام بعد ${country.dialCode})."
+            )
+        }
+        if (country.startsWith.isNotEmpty() && country.startsWith.none { digits.startsWith(it) }) {
+            val starts = country.startsWith.joinToString(" أو ")
+            return PhoneValidationResult(
+                false, false, "", digits,
+                "رقم غير صالح لدولة ${country.nameAr}: يجب أن يبدأ بـ $starts (مثال: ${country.example})."
+            )
+        }
+        if (digits.toSet().size <= 1) {
+            return PhoneValidationResult(false, false, "", digits, "رقم غير صالح، يرجى إدخال رقم حقيقي صحيح.")
+        }
+        val formatted = "${country.dialCode}$digits"
+        return PhoneValidationResult(true, false, formatted, digits, "")
+    }
+}
+
+@Composable
+fun SyriaGreenFlagIcon(modifier: Modifier = Modifier) {
+    Canvas(
+        modifier = modifier
+            .size(width = 24.dp, height = 16.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .border(0.6.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(3.dp))
+    ) {
+        val w = size.width
+        val h = size.height
+        val bandH = h / 3f
+        // Top Green Stripe (Syrian Independence / Green Flag)
+        drawRect(color = Color(0xFF007A3D), topLeft = Offset.Zero, size = Size(w, bandH))
+        // Middle White Stripe
+        drawRect(color = Color.White, topLeft = Offset(0f, bandH), size = Size(w, bandH))
+        // Bottom Black Stripe
+        drawRect(color = Color(0xFF111827), topLeft = Offset(0f, bandH * 2f), size = Size(w, bandH + 1f))
+
+        // Three Crimson Five-Pointed Stars centered in the white stripe
+        val starCy = bandH + bandH / 2f
+        val starR = bandH * 0.38f
+        val centers = listOf(w * 0.24f, w * 0.50f, w * 0.76f)
+        centers.forEach { cx ->
+            val path = Path()
+            for (i in 0 until 10) {
+                val angle = -PI / 2.0 + i * (PI / 5.0)
+                val r = if (i % 2 == 0) starR else starR * 0.42f
+                val px = cx + (r * cos(angle)).toFloat()
+                val py = starCy + (r * sin(angle)).toFloat()
+                if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+            }
+            path.close()
+            drawPath(path = path, color = Color(0xFFCE1126))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RaqInternationalPhoneInput(
+    localDigits: String,
+    selectedCountry: IntlPhoneCountry,
+    onLocalDigitsChange: (String) -> Unit,
+    onCountryChange: (IntlPhoneCountry) -> Unit,
+    required: Boolean = true,
+    showValidationWhenEmpty: Boolean = false,
+    containerColor: Color = RaqCardElevated,
+    modifier: Modifier = Modifier
+) {
+    var showPickerSheet by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var touched by remember { mutableStateOf(false) }
+
+    val validation = remember(localDigits, selectedCountry, required) {
+        InternationalPhoneHelper.validateAndFormat(localDigits, selectedCountry, required)
+    }
+
+    val borderCol = when {
+        !validation.isEmpty && validation.isValid -> RaqEmerald.copy(alpha = 0.75f)
+        (!validation.isEmpty || (showValidationWhenEmpty && touched)) && !validation.isValid -> RaqCoralRed.copy(alpha = 0.75f)
+        selectedCountry.isSyria -> RaqEmerald.copy(alpha = 0.5f)
+        else -> RaqBorderSubtle
+    }
+
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Country Selector Capsule (Syria Green Flag Highlighted)
+                Surface(
+                    modifier = Modifier
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(RaqRadius.md))
+                        .bounceClick { showPickerSheet = true },
+                    shape = RoundedCornerShape(RaqRadius.md),
+                    color = if (selectedCountry.isSyria) RaqEmerald.copy(alpha = 0.12f) else containerColor,
+                    border = BorderStroke(
+                        width = if (selectedCountry.isSyria) 1.2.dp else 0.9.dp,
+                        color = if (selectedCountry.isSyria) RaqEmerald.copy(alpha = 0.55f) else RaqBorderSubtle
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (selectedCountry.isSyria) {
+                            SyriaGreenFlagIcon()
+                        } else {
+                            Text(selectedCountry.flagEmoji, fontSize = 16.sp)
+                        }
+                        Text(
+                            text = selectedCountry.dialCode,
+                            color = if (selectedCountry.isSyria) RaqEmerald else RaqTextPrimary,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 13.5.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Icon(
+                            imageVector = Icons.Filled.KeyboardArrowDown,
+                            contentDescription = "تغيير الدولة",
+                            tint = RaqTextMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+
+                // Digits Input Field
+                TextField(
+                    value = localDigits,
+                    onValueChange = { typed ->
+                        touched = true
+                        val (newCountry, cleanDigits) = InternationalPhoneHelper.sanitizeTyping(typed, selectedCountry)
+                        if (newCountry.code != selectedCountry.code) {
+                            onCountryChange(newCountry)
+                        }
+                        onLocalDigitsChange(cleanDigits)
+                    },
+                    placeholder = {
+                        Text(
+                            text = selectedCountry.example,
+                            color = RaqTextMuted,
+                            fontSize = 12.5.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    singleLine = true,
+                    shape = RoundedCornerShape(RaqRadius.md),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = containerColor,
+                        unfocusedContainerColor = containerColor,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        focusedTextColor = RaqTextPrimary,
+                        unfocusedTextColor = RaqTextPrimary,
+                        cursorColor = RaqGold
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .border(1.dp, borderCol, RoundedCornerShape(RaqRadius.md))
+                )
+            }
+        }
+
+        // Dynamic Guidance / Strict Validation Status Line
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            modifier = Modifier.padding(horizontal = 4.dp)
+        ) {
+            when {
+                !validation.isEmpty && validation.isValid -> {
+                    Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(14.dp))
+                    Text(
+                        text = "الصيغة الدولية المعتمدة: ${validation.e164}",
+                        color = RaqEmerald,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                (!validation.isEmpty || (showValidationWhenEmpty && touched)) && !validation.isValid -> {
+                    Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = RaqCoralRed, modifier = Modifier.size(14.dp))
+                    Text(
+                        text = validation.errorMessage,
+                        color = RaqCoralRed,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                else -> {
+                    Icon(Icons.Filled.Info, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(13.dp))
+                    Text(
+                        text = "أدخل الرقم بدون النداء أو مع الصفر (مثال: 0962685312) — يتنسق تلقائياً إلى ${selectedCountry.dialCode}962685312",
+                        color = RaqTextMuted,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
+                    )
+                }
+            }
+        }
+    }
+
+    if (showPickerSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showPickerSheet = false },
+            containerColor = RaqDeepNavy
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("اختر الدولة ورمز النداء", style = MaterialTheme.typography.titleLarge, color = RaqTextPrimary)
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("ابحث باسم الدولة أو النداء (مثل سوريا أو 963)...") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = RaqGold) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(RaqRadius.md),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                val q = DigitNormalizer.phoneChars(searchQuery.trim()).lowercase()
+                val filtered = remember(q) {
+                    if (q.isBlank()) InternationalPhoneHelper.countries
+                    else InternationalPhoneHelper.countries.filter {
+                        it.nameAr.contains(q) || it.dialCode.contains(q) || it.code.lowercase().contains(q)
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier.heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(filtered, key = { it.code }) { country ->
+                        val isChosen = country.code == selectedCountry.code
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(RaqRadius.md))
+                                .bounceClick {
+                                    onCountryChange(country)
+                                    val (_, clean) = InternationalPhoneHelper.sanitizeTyping(localDigits, country)
+                                    onLocalDigitsChange(clean)
+                                    showPickerSheet = false
+                                    searchQuery = ""
+                                },
+                            shape = RoundedCornerShape(RaqRadius.md),
+                            color = when {
+                                country.isSyria -> RaqEmerald.copy(alpha = 0.14f).compositeOver(RaqCardSurface)
+                                isChosen -> RaqGold.copy(alpha = 0.14f).compositeOver(RaqCardSurface)
+                                else -> RaqCardSurface
+                            },
+                            border = BorderStroke(
+                                width = if (country.isSyria || isChosen) 1.3.dp else 0.7.dp,
+                                color = if (country.isSyria) RaqEmerald.copy(alpha = 0.55f) else if (isChosen) RaqGold else RaqBorderSubtle
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    if (country.isSyria) SyriaGreenFlagIcon() else Text(country.flagEmoji, fontSize = 18.sp)
+                                    Column {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Text(country.nameAr, color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                            if (country.isSyria) StatusChipBadge("الافتراضي", RaqEmerald)
+                                        }
+                                        Text("مثال: ${country.example}", color = RaqTextMuted, fontSize = 11.sp)
+                                    }
+                                }
+                                Text(
+                                    text = country.dialCode,
+                                    color = if (country.isSyria) RaqEmerald else RaqCyan,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -1657,11 +1657,32 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         email: String,
         phone: String,
         password: String,
-        confirmPassword: String
+        confirmPassword: String,
+        phoneCountryCode: String = "SY"
     ) {
         if (_uiState.value.isAuthBusy) return
-        if (firstName.isBlank() || email.isBlank() || password.isBlank()) {
-            _uiState.update { it.copy(authErrorMessage = "يرجى تعبئة الاسم الأول والبريد الإلكتروني وكلمة المرور.") }
+        val trimFirst = firstName.trim()
+        val trimLast = lastName.trim()
+        if (trimFirst.length < 2) {
+            _uiState.update { it.copy(authErrorMessage = "الاسم الأول إلزامي (حرفان على الأقل).") }
+            return
+        }
+        if (trimLast.length < 2) {
+            _uiState.update { it.copy(authErrorMessage = "الاسم الأخير / الكنية إلزامي (حرفان على الأقل).") }
+            return
+        }
+        if (email.isBlank() || password.isBlank()) {
+            _uiState.update { it.copy(authErrorMessage = "يرجى إدخال البريد الإلكتروني وكلمة المرور.") }
+            return
+        }
+        val country = com.raqamiyat.app.ui.components.InternationalPhoneHelper.findByCode(phoneCountryCode)
+        val phoneRes = com.raqamiyat.app.ui.components.InternationalPhoneHelper.validateAndFormat(
+            rawInput = phone,
+            country = country,
+            required = true
+        )
+        if (!phoneRes.isValid) {
+            _uiState.update { it.copy(authErrorMessage = phoneRes.errorMessage) }
             return
         }
         if (password.length < 8) {
@@ -1672,14 +1693,15 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             _uiState.update { it.copy(authErrorMessage = "تأكيد كلمة المرور غير متطابق.") }
             return
         }
-        val cleanPhone = DigitNormalizer.phoneChars(phone.trim())
+        val cleanPhone = phoneRes.e164
         _uiState.update { it.copy(isAuthBusy = true, authErrorMessage = "") }
         showLoadingFeedback("جاري تجهيز حسابك الجديد...", "إنشاء محفظتك الآمنة وإرسال رمز التفعيل")
         safeLaunch {
             val body = JSONObject().apply {
-                put("first_name", firstName.trim())
-                put("last_name", lastName.trim())
+                put("first_name", trimFirst)
+                put("last_name", trimLast)
                 put("email", email.trim().lowercase())
+                put("phone_country", country.code)
                 put("phone", cleanPhone)
                 put("password", password)
                 put("confirm_password", confirmPassword)
@@ -1937,13 +1959,35 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         refreshNotifications()
     }
 
-    fun updatePersonalProfile(firstName: String, lastName: String, phone: String) {
+    fun updatePersonalProfile(
+        firstName: String,
+        lastName: String,
+        phone: String,
+        phoneCountryCode: String = "SY"
+    ) {
+        val trimFirst = firstName.trim()
+        val trimLast = lastName.trim()
+        if (trimFirst.length < 2 || trimLast.length < 2) {
+            showToast("الاسم الأول والاسم الأخير (الكنية) إلزاميان.")
+            return
+        }
+        val country = com.raqamiyat.app.ui.components.InternationalPhoneHelper.findByCode(phoneCountryCode)
+        val phoneRes = com.raqamiyat.app.ui.components.InternationalPhoneHelper.validateAndFormat(
+            rawInput = phone,
+            country = country,
+            required = false
+        )
+        if (!phoneRes.isValid) {
+            showToast(phoneRes.errorMessage)
+            return
+        }
         _uiState.update { it.copy(isAuthBusy = true) }
         safeLaunch {
             val body = JSONObject()
-                .put("first_name", firstName.trim())
-                .put("last_name", lastName.trim())
-                .put("phone", DigitNormalizer.phoneChars(phone.trim()))
+                .put("first_name", trimFirst)
+                .put("last_name", trimLast)
+                .put("phone_country", country.code)
+                .put("phone", phoneRes.e164)
             val res = api.requestJson("/api/app/profile/", method = "POST", bodyJson = body)
             _uiState.update { it.copy(isAuthBusy = false, showEditProfileDialog = false) }
             if (res.isOk) {

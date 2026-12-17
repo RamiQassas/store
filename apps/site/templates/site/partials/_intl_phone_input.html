@@ -1,0 +1,311 @@
+{# Reusable International Phone Input with Syria (+963) Green Flag Default, Auto-Format & Strict Validation #}
+<div class="rq-intl-phone-root" id="{{ wrapper_id|default:'rq-intl-phone-wrap' }}" style="position: relative;">
+  <input type="hidden" name="{{ field_name|default:'phone' }}" id="{{ hidden_id|default:'id_phone_e164' }}" value="{{ initial_value|default:'' }}">
+  <input type="hidden" name="phone_country" id="{{ country_input_id|default:'id_phone_country' }}" value="SY">
+
+  <div class="rq-intl-shell" style="display:flex;align-items:stretch;gap:0.45rem;direction:ltr;">
+    <!-- Country Selector Button (Left side in LTR layout so +963 leads digits naturally!) -->
+    <button type="button"
+            class="rq-intl-country-btn"
+            aria-label="اختيار مفتاح الدولة"
+            style="display:inline-flex;align-items:center;gap:0.45rem;padding:0 0.78rem;height:46px;border-radius:12px;background:var(--rq-bg-elevated,rgba(15,23,42,0.7));border:1.5px solid rgba(16,185,129,0.45);color:var(--rq-navy,#f8fafc);font-weight:800;font-size:0.84rem;cursor:pointer;flex-shrink:0;transition:all .18s ease;">
+      <span class="rq-intl-flag-slot" style="display:inline-flex;align-items:center;"></span>
+      <span class="rq-intl-dial font-mono" style="direction:ltr;font-weight:800;">+963</span>
+      <i class="fas fa-chevron-down" style="font-size:0.65rem;opacity:0.7;"></i>
+    </button>
+
+    <!-- Digits Input -->
+    <div style="position:relative;flex:1;min-width:0;">
+      <input type="tel"
+             inputmode="numeric"
+             autocomplete="tel-national"
+             class="rq-input rq-intl-visible-input font-mono"
+             placeholder="962685312 أو 0962685312"
+             dir="ltr"
+             style="height:46px;text-align:left;padding-left:0.9rem;padding-right:2.4rem;width:100%;font-size:0.95rem;letter-spacing:0.3px;"
+             {% if is_required != 'false' %}required{% endif %}>
+      <i class="fas fa-phone-flip" style="position:absolute;right:0.85rem;top:50%;transform:translateY(-50%);color:var(--rq-text-muted);font-size:0.85rem;pointer-events:none;"></i>
+    </div>
+  </div>
+
+  <!-- Inside/Under Box Dynamic Guidance & Validation Status -->
+  <div class="rq-intl-feedback" style="margin-top:0.42rem;font-size:0.75rem;font-weight:700;line-height:1.5;display:flex;align-items:center;gap:0.38rem;direction:rtl;text-align:right;color:var(--rq-text-muted);">
+    <i class="fas fa-circle-info" style="color:#10b981;font-size:0.78rem;flex-shrink:0;"></i>
+    <span class="rq-intl-feedback-text">أدخل الرقم بدون النداء أو مع الصفر (مثال: 0962685312) — يتنسق تلقائياً إلى <span class="font-mono" dir="ltr">+963962685312</span></span>
+  </div>
+
+  <!-- Dropdown Menu -->
+  <div class="rq-intl-dropdown" style="display:none;position:absolute;top:52px;left:0;right:0;z-index:80;background:var(--rq-surface-card,#0f172a);border:1px solid var(--rq-border,rgba(56,189,248,0.3));border-radius:16px;box-shadow:0 22px 50px rgba(0,0,0,0.55);padding:0.55rem;max-height:290px;overflow:hidden;flex-direction:column;gap:0.45rem;direction:rtl;">
+    <input type="text"
+           class="rq-input rq-intl-search"
+           placeholder="ابحث عن الدولة أو النداء (مثل سوريا أو 963)..."
+           style="height:36px;font-size:0.8rem;padding:0 0.75rem;border-radius:10px;">
+    <div class="rq-intl-list" style="overflow-y:auto;max-height:225px;display:flex;flex-direction:column;gap:0.25rem;"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  if (window.__rqIntlPhoneLoaded) return;
+  window.__rqIntlPhoneLoaded = true;
+
+  var SYRIA_GREEN_FLAG_SVG =
+    '<svg width="24" height="16" viewBox="0 0 24 16" style="border-radius:3px;box-shadow:0 0 0 1px rgba(255,255,255,0.2);flex-shrink:0;" aria-label="سوريا">' +
+      '<rect width="24" height="5.33" y="0" fill="#007A3D"/>' +
+      '<rect width="24" height="5.34" y="5.33" fill="#FFFFFF"/>' +
+      '<rect width="24" height="5.33" y="10.67" fill="#111827"/>' +
+      '<polygon points="6,6.4 6.55,7.9 8.1,7.9 6.85,8.85 7.3,10.3 6,9.4 4.7,10.3 5.15,8.85 3.9,7.9 5.45,7.9" fill="#CE1126"/>' +
+      '<polygon points="12,6.4 12.55,7.9 14.1,7.9 12.85,8.85 13.3,10.3 12,9.4 10.7,10.3 11.15,8.85 9.9,7.9 11.45,7.9" fill="#CE1126"/>' +
+      '<polygon points="18,6.4 18.55,7.9 20.1,7.9 18.85,8.85 19.3,10.3 18,9.4 16.7,10.3 17.15,8.85 15.9,7.9 17.45,7.9" fill="#CE1126"/>' +
+    '</svg>';
+
+  var COUNTRIES = [
+    { code: "SY", name: "سوريا", dial: "+963", min: 9, max: 9, starts: ["9"], example: "962685312 أو 0962685312", isSyria: true },
+    { code: "AE", name: "الإمارات", dial: "+971", min: 9, max: 9, starts: ["5"], example: "501234567", flag: "🇦🇪" },
+    { code: "SA", name: "السعودية", dial: "+966", min: 9, max: 9, starts: ["5"], example: "501234567", flag: "🇸🇦" },
+    { code: "LB", name: "لبنان", dial: "+961", min: 7, max: 8, starts: ["3","7","8","9"], example: "71123456", flag: "🇱🇧" },
+    { code: "JO", name: "الأردن", dial: "+962", min: 9, max: 9, starts: ["7"], example: "791234567", flag: "🇯🇴" },
+    { code: "IQ", name: "العراق", dial: "+964", min: 10, max: 10, starts: ["7"], example: "7701234567", flag: "🇮🇶" },
+    { code: "EG", name: "مصر", dial: "+20", min: 10, max: 10, starts: ["1"], example: "1012345678", flag: "🇪🇬" },
+    { code: "TR", name: "تركيا", dial: "+90", min: 10, max: 10, starts: ["5"], example: "5301234567", flag: "🇹🇷" },
+    { code: "KW", name: "الكويت", dial: "+965", min: 8, max: 8, starts: ["5","6","9"], example: "50123456", flag: "🇰🇼" },
+    { code: "QA", name: "قطر", dial: "+974", min: 8, max: 8, starts: ["3","5","6","7"], example: "55123456", flag: "🇶🇦" },
+    { code: "OM", name: "عُمان", dial: "+968", min: 8, max: 8, starts: ["7","9"], example: "92123456", flag: "🇴🇲" },
+    { code: "BH", name: "البحرين", dial: "+973", min: 8, max: 8, starts: ["3","6"], example: "33123456", flag: "🇧🇭" },
+    { code: "DE", name: "ألمانيا", dial: "+49", min: 10, max: 11, starts: ["1"], example: "15123456789", flag: "🇩🇪" },
+    { code: "SE", name: "السويد", dial: "+46", min: 9, max: 9, starts: ["7"], example: "701234567", flag: "🇸🇪" },
+    { code: "US", name: "الولايات المتحدة", dial: "+1", min: 10, max: 10, starts: [], example: "2025550123", flag: "🇺🇸" },
+    { code: "GB", name: "بريطانيا", dial: "+44", min: 10, max: 10, starts: ["7"], example: "7400123456", flag: "🇬🇧" }
+  ];
+
+  function toWesternDigits(str) {
+    return String(str || "")
+      .replace(/[٠-٩]/g, function(d) { return String.fromCharCode(d.charCodeAt(0) - 1632 + 48); })
+      .replace(/[۰-۹]/g, function(d) { return String.fromCharCode(d.charCodeAt(0) - 1776 + 48); });
+  }
+
+  function renderFlagHtml(c) {
+    if (c.isSyria) return SYRIA_GREEN_FLAG_SVG;
+    return '<span style="font-size:1.05rem;line-height:1;">' + (c.flag || "🌐") + '</span>';
+  }
+
+  function validateLocal(raw, c, required) {
+    var western = toWesternDigits(raw).replace(/[\s\-()\u200e\u200f\u00a0]/g, "");
+    if (!western) {
+      return required
+        ? { ok: false, empty: true, e164: "", msg: "يرجى إدخال رقم الهاتف بالتنسيق الدولي (مثال: " + c.example + ")." }
+        : { ok: true, empty: true, e164: "", msg: "" };
+    }
+    if (!/^\+?\d+$/.test(western)) {
+      return { ok: false, empty: false, e164: "", msg: "رقم غير صالح — يُرجى إدخال أرقام فقط." };
+    }
+    var digits = western.replace(/^\+/, "");
+    if (digits.indexOf("00") === 0) digits = digits.slice(2);
+    var dialDigits = c.dial.slice(1);
+    if (digits.indexOf(dialDigits) === 0 && digits.length > c.max) {
+      digits = digits.slice(dialDigits.length);
+    }
+    while (digits.charAt(0) === "0" && digits.length > 1) {
+      digits = digits.slice(1);
+    }
+    if (!digits || digits === "0") {
+      return { ok: false, empty: false, e164: "", msg: "أدخل الأرقام بعد النداء " + c.dial + " (مثال: " + c.example + ")." };
+    }
+    if (digits.length < c.min) {
+      return { ok: false, empty: false, e164: "", msg: "رقم قصير جداً (" + digits.length + "/" + c.min + " أرقام بعد " + c.dial + ")." };
+    }
+    if (digits.length > c.max) {
+      return { ok: false, empty: false, e164: "", msg: "رقم طويل جداً — الحد المسموح " + c.max + " أرقام بعد " + c.dial + "." };
+    }
+    if (c.starts.length > 0 && c.starts.indexOf(digits.charAt(0)) === -1) {
+      return { ok: false, empty: false, e164: "", msg: "رقم غير صالح لدولة " + c.name + ": يجب أن يبدأ بـ " + c.starts.join(" أو ") + "." };
+    }
+    if (/^(\d)\1+$/.test(digits)) {
+      return { ok: false, empty: false, e164: "", msg: "رقم غير صالح، يرجى إدخال رقم حقيقي صحيح." };
+    }
+    return { ok: true, empty: false, e164: c.dial + digits, local: digits, msg: "الصيغة الدولية المعتمدة: " + c.dial + digits };
+  }
+
+  function initWidget(root) {
+    if (root.__rqInit) return;
+    root.__rqInit = true;
+
+    var hiddenInput = root.querySelector('input[type="hidden"][name]');
+    var countryInput = root.querySelector('input[name="phone_country"]');
+    var visInput = root.querySelector(".rq-intl-visible-input");
+    var countryBtn = root.querySelector(".rq-intl-country-btn");
+    var flagSlot = root.querySelector(".rq-intl-flag-slot");
+    var dialSpan = root.querySelector(".rq-intl-dial");
+    var feedbackBox = root.querySelector(".rq-intl-feedback");
+    var feedbackText = root.querySelector(".rq-intl-feedback-text");
+    var dropdown = root.querySelector(".rq-intl-dropdown");
+    var searchInp = root.querySelector(".rq-intl-search");
+    var listWrap = root.querySelector(".rq-intl-list");
+    var required = visInput && visInput.hasAttribute("required");
+    var currentCountry = COUNTRIES[0];
+    var touched = false;
+
+    function detectInitial() {
+      var initVal = toWesternDigits((hiddenInput && hiddenInput.value) || "").trim();
+      if (!initVal) return;
+      if (initVal.charAt(0) === "+") {
+        var sorted = COUNTRIES.slice().sort(function(a, b) { return b.dial.length - a.dial.length; });
+        for (var i = 0; i < sorted.length; i++) {
+          if (initVal.indexOf(sorted[i].dial) === 0) {
+            currentCountry = sorted[i];
+            visInput.value = initVal.slice(sorted[i].dial.length);
+            return;
+          }
+        }
+      }
+      visInput.value = initVal;
+    }
+
+    function applyCountry(c) {
+      currentCountry = c;
+      if (countryInput) countryInput.value = c.code;
+      if (flagSlot) flagSlot.innerHTML = renderFlagHtml(c);
+      if (dialSpan) dialSpan.textContent = c.dial;
+      if (countryBtn) {
+        countryBtn.style.borderColor = c.isSyria ? "rgba(16,185,129,0.6)" : "rgba(56,189,248,0.45)";
+        countryBtn.style.background = c.isSyria ? "rgba(16,185,129,0.10)" : "var(--rq-bg-elevated, rgba(15,23,42,0.7))";
+      }
+      if (visInput) {
+        visInput.placeholder = c.example;
+      }
+      sanitizeAndSync(false);
+    }
+
+    function renderList(filterText) {
+      if (!listWrap) return;
+      listWrap.innerHTML = "";
+      var q = toWesternDigits((filterText || "").toLowerCase().trim());
+      COUNTRIES.forEach(function(c) {
+        if (q && c.name.indexOf(q) === -1 && c.dial.indexOf(q) === -1 && c.code.toLowerCase().indexOf(q) === -1) return;
+        var item = document.createElement("button");
+        item.type = "button";
+        var active = c.code === currentCountry.code;
+        item.style.cssText =
+          "display:flex;align-items:center;justify-content:space-between;width:100%;padding:0.5rem 0.7rem;border-radius:10px;border:1px solid " +
+          (c.isSyria ? "rgba(16,185,129,0.45)" : (active ? "rgba(56,189,248,0.45)" : "transparent")) +
+          ";background:" + (c.isSyria ? "rgba(16,185,129,0.12)" : (active ? "rgba(56,189,248,0.1)" : "transparent")) +
+          ";color:var(--rq-navy,#f8fafc);cursor:pointer;font-size:0.82rem;font-weight:700;text-align:right;";
+        item.innerHTML =
+          '<span style="display:flex;align-items:center;gap:0.55rem;">' +
+            renderFlagHtml(c) +
+            '<span>' + c.name + (c.isSyria ? ' <small style="color:#10b981;font-weight:900;">(الافتراضي)</small>' : '') + '</span>' +
+          '</span>' +
+          '<span class="font-mono" dir="ltr" style="color:' + (c.isSyria ? '#10b981' : '#38bdf8') + ';font-weight:800;">' + c.dial + '</span>';
+        item.onclick = function() {
+          applyCountry(c);
+          if (dropdown) dropdown.style.display = "none";
+          if (visInput) visInput.focus();
+        };
+        listWrap.appendChild(item);
+      });
+    }
+
+    function sanitizeAndSync(markTouched) {
+      if (markTouched) touched = true;
+      if (!visInput) return;
+
+      var raw = toWesternDigits(visInput.value);
+      // If user pasted full international number starting with + or 00, auto-switch country and strip prefix
+      var compact = raw.replace(/[\s\-()\u200e\u200f\u00a0]/g, "");
+      if (compact.indexOf("+") === 0 || compact.indexOf("00") === 0) {
+        var noPlus = compact.indexOf("+") === 0 ? compact.slice(1) : compact.slice(2);
+        var sorted = COUNTRIES.slice().sort(function(a, b) { return b.dial.length - a.dial.length; });
+        for (var i = 0; i < sorted.length; i++) {
+          var dCode = sorted[i].dial.slice(1);
+          if (noPlus.indexOf(dCode) === 0) {
+            currentCountry = sorted[i];
+            if (countryInput) countryInput.value = currentCountry.code;
+            if (flagSlot) flagSlot.innerHTML = renderFlagHtml(currentCountry);
+            if (dialSpan) dialSpan.textContent = currentCountry.dial;
+            compact = noPlus.slice(dCode.length);
+            break;
+          }
+        }
+      }
+
+      // Digits only & strict cap: allow max+1 only when leading 0 is typed (e.g. 0962685312 -> 10 digits)
+      var digitsOnly = compact.replace(/\D/g, "");
+      var allowedCap = (digitsOnly.charAt(0) === "0") ? (currentCountry.max + 1) : currentCountry.max;
+      if (digitsOnly.length > allowedCap) {
+        digitsOnly = digitsOnly.slice(0, allowedCap);
+      }
+      if (visInput.value !== digitsOnly) {
+        visInput.value = digitsOnly;
+      }
+
+      var check = validateLocal(digitsOnly, currentCountry, required);
+      if (hiddenInput) {
+        hiddenInput.value = check.ok ? check.e164 : digitsOnly;
+      }
+
+      if (!feedbackText || !feedbackBox) return;
+      var iconEl = feedbackBox.querySelector("i");
+      if (check.empty && !touched) {
+        feedbackBox.style.color = "var(--rq-text-muted)";
+        if (iconEl) iconEl.className = "fas fa-circle-info";
+        if (iconEl) iconEl.style.color = "#10b981";
+        feedbackText.innerHTML = 'أدخل الرقم بدون النداء أو مع الصفر (مثال: <strong>' + currentCountry.example + '</strong>) — يُحفظ بالصيغة الدولية <span class="font-mono" dir="ltr">' + currentCountry.dial + '...</span>';
+        visInput.style.borderColor = "";
+      } else if (check.ok && !check.empty) {
+        feedbackBox.style.color = "#10b981";
+        if (iconEl) { iconEl.className = "fas fa-circle-check"; iconEl.style.color = "#10b981"; }
+        feedbackText.innerHTML = '<span class="font-mono" dir="ltr">' + check.e164 + '</span> ✓ تنسيق دولي صحيح';
+        visInput.style.borderColor = "rgba(16,185,129,0.65)";
+      } else if (!check.ok) {
+        feedbackBox.style.color = "#f43f5e";
+        if (iconEl) { iconEl.className = "fas fa-circle-exclamation"; iconEl.style.color = "#f43f5e"; }
+        feedbackText.textContent = check.msg;
+        visInput.style.borderColor = "rgba(244,63,94,0.65)";
+      }
+      return check;
+    }
+
+    if (countryBtn) {
+      countryBtn.onclick = function(e) {
+        e.stopPropagation();
+        if (!dropdown) return;
+        var open = dropdown.style.display === "flex";
+        dropdown.style.display = open ? "none" : "flex";
+        if (!open) {
+          renderList("");
+          if (searchInp) { searchInp.value = ""; searchInp.focus(); }
+        }
+      };
+    }
+    if (searchInp) {
+      searchInp.oninput = function() { renderList(this.value); };
+      searchInp.onclick = function(e) { e.stopPropagation(); };
+    }
+    if (visInput) {
+      visInput.addEventListener("input", function() { sanitizeAndSync(true); });
+      visInput.addEventListener("blur", function() { sanitizeAndSync(true); });
+    }
+    document.addEventListener("click", function(e) {
+      if (dropdown && !root.contains(e.target)) dropdown.style.display = "none";
+    });
+
+    var parentForm = root.closest("form");
+    if (parentForm) {
+      parentForm.addEventListener("submit", function(e) {
+        var res = sanitizeAndSync(true);
+        if (res && !res.ok) {
+          e.preventDefault();
+          if (visInput) visInput.focus();
+        }
+      });
+    }
+
+    detectInitial();
+    applyCountry(currentCountry);
+  }
+
+  document.addEventListener("DOMContentLoaded", function() {
+    document.querySelectorAll(".rq-intl-phone-root").forEach(initWidget);
+  });
+})();
+</script>

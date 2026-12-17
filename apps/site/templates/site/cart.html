@@ -135,8 +135,8 @@
               <input type="text" name="shipping_name" class="rq-input" value="{{ user.display_name|default:'' }}" placeholder="الاسم الكامل للمستلم">
             </div>
             <div class="rq-form-group mb-2">
-              <label class="rq-label" style="font-size: 0.75rem;">رقم الهاتف للتواصل (اختياري)</label>
-              <input type="tel" name="shipping_phone" class="rq-input" value="{{ user.phone_number|default:'' }}" placeholder="09xxxxxxxx">
+              <label class="rq-label" style="font-size: 0.75rem;">رقم الهاتف للتواصل (تنسيق دولي)</label>
+              {% include "site/partials/_intl_phone_input.html" with wrapper_id="cart-intl-phone-wrap" hidden_id="cart-shipping-phone-e164" country_input_id="cart-shipping-phone-country" field_name="shipping_phone" initial_value=user.phone_number|default:"" is_required="false" %}
             </div>
             <div class="rq-form-group mb-0">
               <label class="rq-label" style="font-size: 0.75rem;">عنوان التوصيل أو الموقع الجغرافي (اختياري)</label>
