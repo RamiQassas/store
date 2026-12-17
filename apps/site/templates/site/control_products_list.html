@@ -2,7 +2,9 @@
 
 {% load static site_tags %}
 
-{% block title %}إدارة المنتجات | Raqamiyat Admin{% endblock %}
+{% block title %}إدارة المنتجات | Raqamiyat Admin{% include "site/partials/_price_rounding_modal.html" with modal_mode="products" %}
+
+{% endblock %}
 
 {% block extra_head %}
 {{ block.super }}
@@ -93,6 +95,8 @@
 
 </style>
 
+{% include "site/partials/_price_rounding_modal.html" with modal_mode="products" %}
+
 {% endblock %}
 
 {% block control_content %}
@@ -140,8 +144,19 @@
                 <span>استوديو الكاميرا 📸</span>
             </a>
             <button type="button" onclick="openTransferVariantModal()" class="btn btn-outline btn-sm" title="نقل باقة من منتج إلى منتج آخر">
+
                 <i class="fas fa-arrow-right-arrow-left text-indigo-400"></i>
+
                 <span>نقل باقة</span>
+
+            </button>
+
+            <button type="button" onclick="openPriceRoundingModal('all')" class="btn btn-outline btn-sm" style="border-color: rgba(56,189,248,0.45); color: #38bdf8;" title="تقريب أسعار المنتجات بالليرة السورية أو الدولار إلى مضاعفات مخصصة">
+
+                <i class="fas fa-calculator text-sky-400"></i>
+
+                <span>تقريب الأسعار</span>
+
             </button>
         </div>
 
@@ -1446,6 +1461,14 @@ window.toggleCategorySelect = function(val) {
                 <i class="fas fa-image text-emerald-400"></i>
 
                 <span>تعيين صورة موحدة للمنتجات المحددة</span>
+
+            </button>
+
+            <button type="button" onclick="openPriceRoundingModal('selected')" class="btn btn-outline btn-sm border-sky-500/40 text-sky-400 hover:bg-sky-500 hover:text-slate-950 font-bold transition flex items-center gap-1.5 shadow-sm">
+
+                <i class="fas fa-calculator text-sky-400"></i>
+
+                <span>تقريب أسعار المحدد</span>
 
             </button>
 
@@ -3626,6 +3649,8 @@ window.closeProductImportModal = function() {
 })();
 
 </script>
+
+{% include "site/partials/_price_rounding_modal.html" with modal_mode="products" %}
 
 {% endblock %}
 

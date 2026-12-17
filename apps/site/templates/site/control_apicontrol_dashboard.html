@@ -1,7 +1,8 @@
 {% extends "site/control_base.html" %}
 {% load static %}
 
-{% block title %}إدارة الربط ومزودي الخدمات | لوحة التحكم{% endblock %}
+{% block title %}إدارة الربط ومزودي الخدمات | لوحة التحكم{% include "site/partials/_price_rounding_modal.html" with modal_mode="api" %}
+{% endblock %}
 
 {% block control_content %}
 <div class="page-head reveal">
@@ -560,9 +561,14 @@
                 <i class="fas fa-database text-cyan text-xs"></i> معاينة خدمات API المزود
             </h3>
             
-            <div class="relative w-full sm:w-80">
-                <input type="text" id="api-search" placeholder="ابحث باسم الخدمة أو التصنيف..." class="builder-input pl-10 w-full" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.05); color: #fff; padding: 0.65rem 1rem; border-radius: 12px;" onkeyup="filterApiCatalog()">
-                <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+            <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                <div class="relative flex-grow sm:w-80">
+                    <input type="text" id="api-search" placeholder="ابحث باسم الخدمة أو التصنيف..." class="builder-input pl-10 w-full" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.05); color: #fff; padding: 0.65rem 1rem; border-radius: 12px;" onkeyup="filterApiCatalog()">
+                    <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+                </div>
+                <button type="button" onclick="openPriceRoundingModal('all')" class="btn btn-outline btn-sm whitespace-nowrap" style="border-color: rgba(56,189,248,0.45); color: #38bdf8;">
+                    <i class="fas fa-calculator ml-1"></i> تقريب الأسعار
+                </button>
             </div>
         </div>
         
@@ -601,16 +607,21 @@
                     </button>
                 </form>
 
-                <!-- Bulk Delete Selected Form -->
-                <form method="POST" action="." onsubmit="return confirm('هل أنت متأكد من حذف كافة المنتجات المحددة نهائياً من متجرك وإلغاء ربطها؟');">
-                    {% csrf_token %}
-                    <input type="hidden" name="integration_id" value="{{ selected_integration.id }}">
-                    <input type="hidden" name="action" value="delete_selected_products">
-                    <div id="api-delete-ids-container"></div>
-                    <button type="submit" class="btn btn-outline text-xs py-2 px-4 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 font-black transition-all flex items-center gap-1.5">
-                        <i class="fas fa-trash-can"></i> حذف المحدد
+                <!-- Bulk Delete & Rounding Selected Forms -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="openPriceRoundingModal('selected')" class="btn btn-outline text-xs py-2 px-4 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-400 border border-sky-500/30 font-black transition-all flex items-center gap-1.5">
+                        <i class="fas fa-calculator"></i> تقريب المحدد
                     </button>
-                </form>
+                    <form method="POST" action="." onsubmit="return confirm('هل أنت متأكد من حذف كافة المنتجات المحددة نهائياً من متجرك وإلغاء ربطها؟');">
+                        {% csrf_token %}
+                        <input type="hidden" name="integration_id" value="{{ selected_integration.id }}">
+                        <input type="hidden" name="action" value="delete_selected_products">
+                        <div id="api-delete-ids-container"></div>
+                        <button type="submit" class="btn btn-outline text-xs py-2 px-4 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 font-black transition-all flex items-center gap-1.5">
+                            <i class="fas fa-trash-can"></i> حذف المحدد
+                        </button>
+                    </form>
+                </div>
             </div>
         </div>
 
@@ -1346,4 +1357,5 @@
         box-shadow: 0 4px 15px -3px rgba(6, 182, 212, 0.2);
     }
 </style>
+{% include "site/partials/_price_rounding_modal.html" with modal_mode="api" %}
 {% endblock %}

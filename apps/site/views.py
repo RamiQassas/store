@@ -6339,14 +6339,173 @@ def control_category_edit(request, pk=None):
         return redirect("control_categories_list")
     return render(request, "site/control_category_form.html", {"form": form, "category": category})
 
+def _round_decimal_to_step(value, step, mode="nearest"):
+    from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
+
+    val = Decimal(str(value or "0"))
+    stp = Decimal(str(step or "0"))
+    if stp <= Decimal("0"):
+        return val
+    if val <= Decimal("0"):
+        return Decimal("0.00")
+
+    ratio = val / stp
+    nearest_int = ratio.to_integral_value(rounding=ROUND_HALF_UP)
+    # Snap tiny division/conversion jitter (e.g. 42.9999998 -> 43) so repeated ceil/floor stays exact
+    if abs(ratio - nearest_int) < Decimal("0.0001"):
+        mult = nearest_int
+    elif mode == "ceil":
+        mult = ratio.to_integral_value(rounding=ROUND_CEILING)
+    elif mode == "floor":
+        mult = ratio.to_integral_value(rounding=ROUND_FLOOR)
+    else:
+        mult = nearest_int
+
+    rounded = mult * stp
+    if rounded <= Decimal("0") and val > Decimal("0"):
+        # Protect positive prices from dropping to zero on coarse floor rounding
+        return val
+    return rounded
+
+
+def _apply_bulk_price_rounding(variants_qs, round_currency, round_step, round_mode, syp_rate, include_tiers=False, store=None):
+    from decimal import Decimal, ROUND_HALF_UP
+    from django.core.cache import cache
+
+    curr = (round_currency or "SYP").strip().upper()
+    mode = (round_mode or "nearest").strip().lower()
+    if mode not in ("nearest", "ceil", "floor"):
+        mode = "nearest"
+    step = Decimal(str(round_step or "0"))
+    if step <= Decimal("0"):
+        raise ValueError("قيمة التقريب يجب أن تكون أكبر من صفر.")
+    rate = Decimal(str(syp_rate or "0"))
+    if curr == "SYP" and rate <= Decimal("0"):
+        raise ValueError("سعر صرف الليرة السورية غير مضبوط بشكل صحيح.")
+
+    def _convert_price(usd_val):
+        usd_dec = Decimal(str(usd_val or "0"))
+        if usd_dec <= Decimal("0"):
+            return usd_dec
+        if curr == "SYP":
+            syp_val = (usd_dec * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+            rounded_syp = _round_decimal_to_step(syp_val, step, mode)
+            return (rounded_syp / rate).quantize(Decimal("0.00000001"), rounding=ROUND_HALF_UP)
+        rounded_usd = _round_decimal_to_step(usd_dec, step, mode)
+        return rounded_usd.quantize(Decimal("0.00000001"), rounding=ROUND_HALF_UP)
+
+    updated_count = 0
+    for variant in variants_qs:
+        changed_fields = []
+        if variant.price and variant.price > Decimal("0"):
+            new_p = _convert_price(variant.price)
+            if new_p != variant.price:
+                variant.price = new_p
+                changed_fields.append("price")
+        if include_tiers:
+            if variant.wholesale_price and variant.wholesale_price > Decimal("0"):
+                new_wp = _convert_price(variant.wholesale_price)
+                if new_wp != variant.wholesale_price:
+                    variant.wholesale_price = new_wp
+                    changed_fields.append("wholesale_price")
+            if variant.vip_price and variant.vip_price > Decimal("0"):
+                new_vp = _convert_price(variant.vip_price)
+                if new_vp != variant.vip_price:
+                    variant.vip_price = new_vp
+                    changed_fields.append("vip_price")
+        if changed_fields:
+            variant.save(update_fields=changed_fields)
+            updated_count += 1
+
+    try:
+        store_id = getattr(store, "id", "global")
+        store_key = str(store.id) if store else "main"
+        cache.delete(f"home_page_ctx_v5_{store_id}")
+        cache.delete(f"home_page_ctx_v2_{store_id}")
+        cache.delete(f"api_app_home_feed_v7_{store_key}")
+        cache.delete("api_offline_catalog_data")
+        cache.clear()
+    except Exception:
+        pass
+    return updated_count
+
+
 @support_required
 def control_products_list(request):
     from django.contrib import messages
+    from django.urls import reverse
+    from urllib.parse import urlencode
     from decimal import Decimal
     store = getattr(request, "store", None)
+    _, syp_buy_rate, _ = _get_app_syp_currency_and_rates(store)
     if request.method == "POST":
         action = request.POST.get("action")
-        if action == "bulk_adjust_prices":
+        if action == "bulk_round_prices":
+            from apps.catalog.models import ProductVariant
+            round_currency = (request.POST.get("round_currency") or "SYP").strip().upper()
+            round_mode = (request.POST.get("round_mode") or "nearest").strip().lower()
+            step_choice = (request.POST.get("round_step_choice") or "").strip()
+            custom_step = (request.POST.get("custom_round_step") or "").strip()
+            apply_to = (request.POST.get("apply_to") or "all").strip()
+            category_id = (request.POST.get("round_category_id") or "").strip()
+            include_tiers = request.POST.get("include_tiers") in ("1", "true", "on", "yes")
+            include_api = request.POST.get("include_api", "1") in ("1", "true", "on", "yes")
+            product_ids = [x.strip() for x in request.POST.getlist("selected_products") if x.strip()]
+
+            try:
+                raw_step = custom_step if (step_choice == "custom" or not step_choice) else step_choice
+                step_dec = Decimal(raw_step.replace(",", "."))
+                if step_dec <= Decimal("0"):
+                    raise ValueError("يرجى إدخال قيمة تقريب صحيحة أكبر من صفر.")
+
+                variants_qs = ProductVariant.objects.filter(
+                    product__store=store
+                ) if store else ProductVariant.objects.filter(product__store__isnull=True)
+
+                if apply_to == "selected":
+                    if not product_ids:
+                        messages.error(request, "لم تقم بتحديد أي منتجات لتقريب أسعارها.")
+                        return redirect("control_products_list")
+                    variants_qs = variants_qs.filter(product_id__in=product_ids)
+                elif apply_to == "category":
+                    if not category_id:
+                        messages.error(request, "يرجى اختيار القسم المطلوب تقريب أسعاره.")
+                        return redirect("control_products_list")
+                    variants_qs = variants_qs.filter(product__category_id=category_id)
+
+                if not include_api and apply_to != "selected":
+                    variants_qs = variants_qs.filter(product__is_api_product=False)
+
+                updated_count = _apply_bulk_price_rounding(
+                    variants_qs=variants_qs,
+                    round_currency=round_currency,
+                    round_step=step_dec,
+                    round_mode=round_mode,
+                    syp_rate=Decimal(str(syp_buy_rate)),
+                    include_tiers=include_tiers,
+                    store=store,
+                )
+                mode_ar = {"nearest": "إلى أقرب", "ceil": "إلى أعلى", "floor": "إلى أخفض"}.get(round_mode, "إلى أقرب")
+                curr_ar = "ل.س (SYP)" if round_currency == "SYP" else "دولار ($)"
+                step_clean = f"{step_dec.normalize():f}"
+                messages.success(
+                    request,
+                    f"✅ تم تقريب أسعار {updated_count} باقة ({mode_ar} مضاعفات {step_clean} {curr_ar}) وتحديث الكتالوج بنجاح."
+                )
+            except Exception as e:
+                messages.error(request, f"فشل تقريب الأسعار: {str(e)}")
+
+            safe_params = {}
+            for k in ("category", "q", "view", "per_page"):
+                v = (request.POST.get(f"return_{k}") or "").strip()
+                if v:
+                    safe_params[k] = v
+            target_url = reverse("control_products_list")
+            if safe_params:
+                target_url = f"{target_url}?{urlencode(safe_params)}"
+            return redirect(target_url)
+
+        elif action == "bulk_adjust_prices":
             from decimal import Decimal
             from apps.catalog.models import ProductVariant
             from django.contrib import messages
@@ -6617,6 +6776,7 @@ def control_products_list(request):
         "all_categories": all_categories,
         "show_all_cats": show_all_cats,
         "per_page": per_page_param,
+        "syp_rate": syp_buy_rate,
     })
 
 @support_required
@@ -14767,6 +14927,43 @@ def control_apicontrol_dashboard(request):
                 messages.error(request, f"خطأ في تعديل السعر: {str(e)}")
             return redirect(redirect_url)
             
+        elif action == "bulk_round_prices":
+            from decimal import Decimal
+            variant_ids = [x.strip() for x in request.POST.getlist("selected_variants") if x.strip()]
+            round_currency = (request.POST.get("round_currency") or "SYP").strip().upper()
+            round_mode = (request.POST.get("round_mode") or "nearest").strip().lower()
+            step_choice = (request.POST.get("round_step_choice") or "").strip()
+            custom_step = (request.POST.get("custom_round_step") or "").strip()
+            apply_to = (request.POST.get("apply_to") or "all").strip()
+            _, syp_buy_rate, _ = _get_app_syp_currency_and_rates(store)
+            try:
+                raw_step = custom_step if (step_choice == "custom" or not step_choice) else step_choice
+                step_dec = Decimal(raw_step.replace(",", "."))
+                variants_qs = (
+                    ProductVariant.objects.filter(product__store=store, product__is_api_product=True)
+                    if store else ProductVariant.objects.filter(product__is_api_product=True)
+                )
+                if apply_to == "selected":
+                    if not variant_ids:
+                        messages.error(request, "لم تقم بتحديد أي باقات لتقريب أسعارها.")
+                        return redirect(redirect_url)
+                    variants_qs = variants_qs.filter(id__in=variant_ids)
+                updated_count = _apply_bulk_price_rounding(
+                    variants_qs=variants_qs,
+                    round_currency=round_currency,
+                    round_step=step_dec,
+                    round_mode=round_mode,
+                    syp_rate=Decimal(str(syp_buy_rate)),
+                    include_tiers=True,
+                    store=store,
+                )
+                mode_ar = {"nearest": "إلى أقرب", "ceil": "إلى أعلى", "floor": "إلى أخفض"}.get(round_mode, "إلى أقرب")
+                curr_ar = "ل.س (SYP)" if round_currency == "SYP" else "دولار ($)"
+                messages.success(request, f"✅ تم تقريب أسعار {updated_count} باقة مستوردة ({mode_ar} {step_dec.normalize():f} {curr_ar}).")
+            except Exception as e:
+                messages.error(request, f"فشل تقريب الأسعار: {str(e)}")
+            return redirect(redirect_url)
+
         elif action == "bulk_adjust_prices":
             from decimal import Decimal
             variant_ids = request.POST.getlist("selected_variants")
@@ -15272,6 +15469,7 @@ def control_apicontrol_dashboard(request):
         "selected_integration": integration or profile_obj,
         "recent_transactions": recent_transactions,
         "connection_error": connection_error,
+        "syp_rate": _get_app_syp_currency_and_rates(store)[1],
     })
 
 

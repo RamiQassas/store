@@ -1,0 +1,414 @@
+{# Shared Interactive Bulk Price Rounding Modal (SYP & USD + Custom Step + Nearest/Ceil/Floor) #}
+<div id="price-rounding-modal"
+     onclick="if(event.target === this) closePriceRoundingModal()"
+     style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(3,7,18,0.88);backdrop-filter:blur(10px);align-items:center;justify-content:center;padding:1rem;overflow-y:auto;">
+
+    <div style="background:linear-gradient(180deg,#0f172a 0%,#090f1f 100%);border:1.5px solid rgba(56,189,248,0.35);border-radius:1.4rem;padding:1.5rem;max-width:38rem;width:100%;box-shadow:0 30px 70px rgba(0,0,0,0.72);margin:auto;">
+
+        <!-- Header -->
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.15rem;border-bottom:1px solid rgba(255,255,255,0.08);padding-bottom:.85rem;">
+            <div style="display:flex;align-items:center;gap:.75rem;">
+                <div style="width:2.5rem;height:2.5rem;border-radius:.85rem;background:linear-gradient(135deg,rgba(14,165,233,0.22),rgba(37,99,235,0.22));border:1px solid rgba(56,189,248,0.38);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                    <i class="fas fa-calculator" style="color:#38bdf8;font-size:1.05rem;"></i>
+                </div>
+                <div>
+                    <h3 class="text-white font-black text-base" style="margin:0;">تقريب الأسعار الذكي</h3>
+                    <p class="text-slate-400 text-[11px]" style="margin:2px 0 0;">
+                        اختر العملة ووحدة التقريب واتجاهه مع معاينة فورية قبل الحفظ
+                    </p>
+                </div>
+            </div>
+            <button type="button" onclick="closePriceRoundingModal()"
+                    style="width:2rem;height:2rem;border-radius:999px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1);color:#94a3b8;cursor:pointer;display:flex;align-items:center;justify-content:center;">
+                <i class="fas fa-times text-xs"></i>
+            </button>
+        </div>
+
+        <form method="POST" action="." id="price-rounding-form" class="flex flex-col gap-4">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="bulk_round_prices">
+            <input type="hidden" name="round_currency" id="round-currency-input" value="SYP">
+            <input type="hidden" name="round_step_choice" id="round-step-choice-input" value="25">
+            <input type="hidden" name="round_mode" id="round-mode-input" value="nearest">
+            {% if modal_mode == "api" %}
+            <input type="hidden" name="integration_id" value="{{ selected_integration.id }}">
+            {% else %}
+            <input type="hidden" name="return_category" value="{{ request.GET.category|default:'' }}">
+            <input type="hidden" name="return_q" value="{{ request.GET.q|default:'' }}">
+            <input type="hidden" name="return_view" value="{{ request.GET.view|default:'' }}">
+            <input type="hidden" name="return_per_page" value="{{ request.GET.per_page|default:'' }}">
+            {% endif %}
+            <div id="round-selected-ids-container"></div>
+
+            <!-- 1. Currency Selector -->
+            <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-black text-slate-200">1. العملة المطلوب التقريب إليها</label>
+                    <span class="text-[11px] font-mono text-sky-400 bg-sky-500/10 border border-sky-500/25 px-2.5 py-0.5 rounded-full">
+                        سعر الصرف الحالي: 1$ = {{ syp_rate|default:15000|floatformat:2 }} ل.س
+                    </span>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" onclick="setRoundCurrency('SYP')" id="round-curr-btn-SYP"
+                            class="round-curr-btn py-2.5 px-3 rounded-xl border text-xs font-black transition-all flex items-center justify-center gap-2">
+                        <i class="fas fa-coins"></i>
+                        <span>الليرة السورية (SYP ل.س)</span>
+                    </button>
+                    <button type="button" onclick="setRoundCurrency('USD')" id="round-curr-btn-USD"
+                            class="round-curr-btn py-2.5 px-3 rounded-xl border text-xs font-black transition-all flex items-center justify-center gap-2">
+                        <i class="fas fa-dollar-sign"></i>
+                        <span>الدولار الأمريكي (USD $)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. Rounding Step Presets + Custom -->
+            <div class="flex flex-col gap-2">
+                <label class="text-xs font-black text-slate-200">2. تقريب السعر إلى مضاعفات</label>
+                <div id="round-step-presets" class="flex flex-wrap gap-2"></div>
+                <div id="round-custom-step-wrap" style="display:none;" class="mt-1">
+                    <div class="flex items-center gap-2">
+                        <input type="number" name="custom_round_step" id="custom-round-step-input"
+                               step="0.01" min="0.01" placeholder="أدخل مبلغاً مخصصاً (مثلاً 15 أو 0.10)..."
+                               oninput="updateRoundPreview()"
+                               class="builder-input text-xs w-full font-mono"
+                               style="background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.35);color:#fff;padding:.6rem .9rem;border-radius:.75rem;">
+                        <span id="custom-step-unit-badge" class="text-xs font-black text-sky-400 px-3 py-2 rounded-xl bg-sky-500/10 border border-sky-500/25">ل.س</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. Rounding Direction -->
+            <div class="flex flex-col gap-2">
+                <label class="text-xs font-black text-slate-200">3. نوع واتجاه التقريب</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" onclick="setRoundMode('nearest')" id="round-mode-btn-nearest"
+                            class="round-mode-btn py-2.5 px-2 rounded-xl border text-xs font-black transition-all flex flex-col items-center gap-1">
+                        <i class="fas fa-arrows-left-right text-sky-400"></i>
+                        <span>إلى أقرب</span>
+                    </button>
+                    <button type="button" onclick="setRoundMode('ceil')" id="round-mode-btn-ceil"
+                            class="round-mode-btn py-2.5 px-2 rounded-xl border text-xs font-black transition-all flex flex-col items-center gap-1">
+                        <i class="fas fa-arrow-up text-emerald-400"></i>
+                        <span>إلى أعلى</span>
+                    </button>
+                    <button type="button" onclick="setRoundMode('floor')" id="round-mode-btn-floor"
+                            class="round-mode-btn py-2.5 px-2 rounded-xl border text-xs font-black transition-all flex flex-col items-center gap-1">
+                        <i class="fas fa-arrow-down text-amber-400"></i>
+                        <span>إلى أخفض</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4. Scope + Options -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-xs font-black text-slate-200">4. نطاق التطبيق</label>
+                    <select name="apply_to" id="round-apply-to" onchange="onRoundScopeChange()"
+                            class="builder-input text-xs w-full"
+                            style="background:#0b1222;border:1px solid rgba(255,255,255,0.12);color:#fff;padding:.6rem .8rem;border-radius:.75rem;">
+                        <option value="all">{% if modal_mode == "api" %}جميع الباقات المستوردة{% else %}جميع المنتجات في المتجر{% endif %}</option>
+                        {% if modal_mode != "api" %}
+                        <option value="category">قسم محدد فقط</option>
+                        {% endif %}
+                        <option value="selected">المحدد فقط (<span id="round-modal-selected-count">0</span>)</option>
+                    </select>
+                </div>
+
+                {% if modal_mode != "api" %}
+                <div id="round-category-wrap" class="flex flex-col gap-1.5" style="display:none;">
+                    <label class="text-xs font-black text-slate-200">اختر القسم</label>
+                    <select name="round_category_id" id="round-category-id"
+                            class="builder-input text-xs w-full"
+                            style="background:#0b1222;border:1px solid rgba(255,255,255,0.12);color:#fff;padding:.6rem .8rem;border-radius:.75rem;">
+                        <option value="">-- اختر قسماً --</option>
+                        {% for cat in all_categories %}
+                        <option value="{{ cat.id }}" {% if active_category and active_category.id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+            </div>
+
+            {% if modal_mode != "api" %}
+            <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-300 bg-white/[0.03] px-3.5 py-2.5 rounded-xl border border-white/5">
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" name="include_api" value="1" checked class="rounded border-white/20 bg-slate-900 text-sky-400">
+                    <span>تضمين المنتجات المستوردة من API أيضاً</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" name="include_tiers" value="1" class="rounded border-white/20 bg-slate-900 text-sky-400">
+                    <span>تقريب أسعار الجملة و VIP أيضاً</span>
+                </label>
+            </div>
+            {% endif %}
+
+            <!-- 5. Live Interactive Preview -->
+            <div style="background:rgba(14,165,233,0.08);border:1px solid rgba(56,189,248,0.22);border-radius:1rem;padding:.85rem 1rem;">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-black text-sky-300">
+                        <i class="fas fa-eye ml-1"></i> معاينة مباشرة لطريقة التقريب:
+                    </span>
+                    <span class="text-[10px] text-slate-400" id="round-preview-summary">SYP • أقرب 25 ل.س</span>
+                </div>
+                <div id="round-preview-samples" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]"></div>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-white/10">
+                <button type="button" onclick="closePriceRoundingModal()"
+                        class="btn btn-outline btn-sm px-4 rounded-xl text-slate-300">
+                    إلغاء
+                </button>
+                <button type="submit" id="round-submit-btn"
+                        class="btn btn-sm px-5 rounded-xl font-black text-white shadow-lg"
+                        style="background:linear-gradient(135deg,#0284c7,#2563eb);border:none;">
+                    <i class="fas fa-check ml-1.5"></i>
+                    تنفيذ وتحديث الأسعار
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+(function() {
+    var SYP_RATE = parseFloat("{{ syp_rate|default:15000 }}") || 15000;
+    var MODAL_MODE = "{{ modal_mode|default:'products' }}";
+    var PRESETS = {
+        SYP: ["1", "5", "10", "25", "50", "100"],
+        USD: ["0.25", "0.50", "0.75", "1", "2", "5", "10"]
+    };
+    var currentCurr = "SYP";
+    var currentStepChoice = "25";
+    var currentMode = "nearest";
+
+    function roundToStepClient(val, step, mode) {
+        if (!step || step <= 0 || val <= 0) return val;
+        var ratio = val / step;
+        var nearest = Math.round(ratio);
+        var mult;
+        if (Math.abs(ratio - nearest) < 0.0001) {
+            mult = nearest;
+        } else if (mode === "ceil") {
+            mult = Math.ceil(ratio);
+        } else if (mode === "floor") {
+            mult = Math.floor(ratio);
+        } else {
+            mult = nearest;
+        }
+        var res = mult * step;
+        return res <= 0 ? val : res;
+    }
+
+    function syncSelectedIdsIntoRoundingForm() {
+        var selector = MODAL_MODE === "api" ? ".api-checkbox:checked" : ".product-checkbox:checked";
+        var fieldName = MODAL_MODE === "api" ? "selected_variants" : "selected_products";
+        var checked = Array.from(document.querySelectorAll(selector));
+        var cntEl = document.getElementById("round-modal-selected-count");
+        var container = document.getElementById("round-selected-ids-container");
+        if (cntEl) cntEl.textContent = checked.length;
+        if (container) {
+            container.innerHTML = "";
+            checked.forEach(function(cb) {
+                var inp = document.createElement("input");
+                inp.type = "hidden";
+                inp.name = fieldName;
+                inp.value = cb.value;
+                container.appendChild(inp);
+            });
+        }
+        var selOpt = document.querySelector('#round-apply-to option[value="selected"]');
+        if (selOpt) selOpt.textContent = "المحدد فقط (" + checked.length + ")";
+        return checked.length;
+    }
+
+    window.openPriceRoundingModal = function(preferredScope) {
+        var selectedCount = syncSelectedIdsIntoRoundingForm();
+        var scopeSel = document.getElementById("round-apply-to");
+        var hasActiveCat = "{{ active_category.id|default:'' }}";
+        if (scopeSel) {
+            if (preferredScope === "selected" && selectedCount > 0) {
+                scopeSel.value = "selected";
+            } else if (hasActiveCat && MODAL_MODE !== "api" && !preferredScope) {
+                scopeSel.value = "category";
+            } else if (preferredScope) {
+                scopeSel.value = preferredScope;
+            }
+            onRoundScopeChange();
+        }
+        setRoundCurrency(currentCurr);
+        setRoundMode(currentMode);
+        var modal = document.getElementById("price-rounding-modal");
+        if (modal) modal.style.display = "flex";
+    };
+
+    window.closePriceRoundingModal = function() {
+        var modal = document.getElementById("price-rounding-modal");
+        if (modal) modal.style.display = "none";
+    };
+
+    window.onRoundScopeChange = function() {
+        var scopeSel = document.getElementById("round-apply-to");
+        var catWrap = document.getElementById("round-category-wrap");
+        if (catWrap && scopeSel) {
+            catWrap.style.display = scopeSel.value === "category" ? "flex" : "none";
+        }
+    };
+
+    window.setRoundCurrency = function(curr) {
+        currentCurr = curr === "USD" ? "USD" : "SYP";
+        document.getElementById("round-currency-input").value = currentCurr;
+        ["SYP", "USD"].forEach(function(c) {
+            var btn = document.getElementById("round-curr-btn-" + c);
+            if (!btn) return;
+            var active = c === currentCurr;
+            btn.style.background = active ? "rgba(14,165,233,0.22)" : "rgba(255,255,255,0.03)";
+            btn.style.borderColor = active ? "rgba(56,189,248,0.75)" : "rgba(255,255,255,0.1)";
+            btn.style.color = active ? "#7dd3fc" : "#94a3b8";
+        });
+        var unitBadge = document.getElementById("custom-step-unit-badge");
+        if (unitBadge) unitBadge.textContent = currentCurr === "SYP" ? "ل.س" : "$ USD";
+
+        if (currentStepChoice !== "custom" && PRESETS[currentCurr].indexOf(currentStepChoice) === -1) {
+            currentStepChoice = currentCurr === "SYP" ? "25" : "0.50";
+        }
+        renderStepPresets();
+        updateRoundPreview();
+    };
+
+    function renderStepPresets() {
+        var wrap = document.getElementById("round-step-presets");
+        if (!wrap) return;
+        wrap.innerHTML = "";
+        var items = PRESETS[currentCurr].slice();
+        items.forEach(function(val) {
+            var active = currentStepChoice === val;
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = currentCurr === "SYP" ? (val + " ل.س") : ("$" + val);
+            btn.style.cssText = "padding:.48rem .85rem;border-radius:.7rem;font-size:12px;font-weight:800;cursor:pointer;transition:all .15s;border:1px solid " +
+                (active ? "rgba(56,189,248,0.85)" : "rgba(255,255,255,0.12)") + ";background:" +
+                (active ? "rgba(14,165,233,0.26)" : "rgba(255,255,255,0.04)") + ";color:" +
+                (active ? "#ffffff" : "#cbd5e1") + ";";
+            btn.onclick = function() {
+                currentStepChoice = val;
+                document.getElementById("round-step-choice-input").value = val;
+                document.getElementById("round-custom-step-wrap").style.display = "none";
+                renderStepPresets();
+                updateRoundPreview();
+            };
+            wrap.appendChild(btn);
+        });
+        var customActive = currentStepChoice === "custom";
+        var cBtn = document.createElement("button");
+        cBtn.type = "button";
+        cBtn.innerHTML = '<i class="fas fa-pen text-[10px] ml-1"></i> مبلغ مخصص';
+        cBtn.style.cssText = "padding:.48rem .85rem;border-radius:.7rem;font-size:12px;font-weight:800;cursor:pointer;transition:all .15s;border:1px solid " +
+            (customActive ? "rgba(251,191,36,0.8)" : "rgba(255,255,255,0.12)") + ";background:" +
+            (customActive ? "rgba(245,158,11,0.22)" : "rgba(255,255,255,0.04)") + ";color:" +
+            (customActive ? "#fde68a" : "#fbbf24") + ";";
+        cBtn.onclick = function() {
+            currentStepChoice = "custom";
+            document.getElementById("round-step-choice-input").value = "custom";
+            var cw = document.getElementById("round-custom-step-wrap");
+            cw.style.display = "block";
+            var inp = document.getElementById("custom-round-step-input");
+            if (inp) {
+                inp.step = currentCurr === "SYP" ? "0.5" : "0.01";
+                if (!inp.value) inp.value = currentCurr === "SYP" ? "25" : "0.50";
+                inp.focus();
+            }
+            renderStepPresets();
+            updateRoundPreview();
+        };
+        wrap.appendChild(cBtn);
+        document.getElementById("round-step-choice-input").value = currentStepChoice;
+        document.getElementById("round-custom-step-wrap").style.display = customActive ? "block" : "none";
+    }
+
+    window.setRoundMode = function(mode) {
+        currentMode = ["nearest", "ceil", "floor"].indexOf(mode) !== -1 ? mode : "nearest";
+        document.getElementById("round-mode-input").value = currentMode;
+        ["nearest", "ceil", "floor"].forEach(function(m) {
+            var btn = document.getElementById("round-mode-btn-" + m);
+            if (!btn) return;
+            var active = m === currentMode;
+            btn.style.background = active ? "rgba(14,165,233,0.2)" : "rgba(255,255,255,0.03)";
+            btn.style.borderColor = active ? "rgba(56,189,248,0.75)" : "rgba(255,255,255,0.1)";
+            btn.style.color = active ? "#ffffff" : "#94a3b8";
+        });
+        updateRoundPreview();
+    };
+
+    window.updateRoundPreview = function() {
+        var stepVal = currentStepChoice === "custom"
+            ? parseFloat((document.getElementById("custom-round-step-input").value || "").replace(",", "."))
+            : parseFloat(currentStepChoice);
+        var modeAr = currentMode === "ceil" ? "إلى أعلى" : (currentMode === "floor" ? "إلى أخفض" : "إلى أقرب");
+        var unitTxt = currentCurr === "SYP" ? "ل.س" : "$";
+        var summaryEl = document.getElementById("round-preview-summary");
+        if (summaryEl) {
+            summaryEl.textContent = currentCurr + " • " + modeAr + " (" + (isNaN(stepVal) ? "؟" : stepVal) + " " + unitTxt + ")";
+        }
+
+        var container = document.getElementById("round-preview-samples");
+        if (!container) return;
+        container.innerHTML = "";
+        var samplesUsd = [1.40, 3.12, 11.65];
+        samplesUsd.forEach(function(usdBefore) {
+            var sypBefore = Math.round(usdBefore * SYP_RATE);
+            var usdAfter = usdBefore;
+            var sypAfter = sypBefore;
+            if (stepVal && stepVal > 0) {
+                if (currentCurr === "SYP") {
+                    sypAfter = Math.round(roundToStepClient(usdBefore * SYP_RATE, stepVal, currentMode));
+                    usdAfter = sypAfter / SYP_RATE;
+                } else {
+                    usdAfter = roundToStepClient(usdBefore, stepVal, currentMode);
+                    sypAfter = Math.round(usdAfter * SYP_RATE);
+                }
+            }
+            var card = document.createElement("div");
+            card.style.cssText = "background:rgba(15,23,42,0.72);border:1px solid rgba(255,255,255,0.08);border-radius:.7rem;padding:.55rem .7rem;";
+            card.innerHTML =
+                '<div class="text-slate-400 text-[10px]">قبل: $' + usdBefore.toFixed(2) + ' (' + sypBefore.toLocaleString() + ' ل.س)</div>' +
+                '<div class="text-emerald-400 font-black text-xs mt-0.5">بعد: $' + usdAfter.toFixed(2) + ' (' + sypAfter.toLocaleString() + ' ل.س)</div>';
+            container.appendChild(card);
+        });
+    };
+
+    document.addEventListener("keydown", function(e) {
+        if (e.key === "Escape") closePriceRoundingModal();
+    });
+
+    document.addEventListener("DOMContentLoaded", function() {
+        var form = document.getElementById("price-rounding-form");
+        if (form) {
+            form.addEventListener("submit", function(e) {
+                syncSelectedIdsIntoRoundingForm();
+                var stepVal = currentStepChoice === "custom"
+                    ? parseFloat((document.getElementById("custom-round-step-input").value || "").replace(",", "."))
+                    : parseFloat(currentStepChoice);
+                if (!stepVal || stepVal <= 0) {
+                    e.preventDefault();
+                    alert("يرجى إدخال قيمة تقريب صحيحة أكبر من صفر.");
+                    return;
+                }
+                var scope = (document.getElementById("round-apply-to") || {}).value;
+                if (scope === "category") {
+                    var cid = (document.getElementById("round-category-id") || {}).value;
+                    if (!cid) {
+                        e.preventDefault();
+                        alert("يرجى اختيار القسم المطلوب تقريب أسعاره.");
+                        return;
+                    }
+                }
+            });
+        }
+        if (new URLSearchParams(window.location.search).get("open_round") === "1") {
+            openPriceRoundingModal();
+        }
+    });
+})();
+</script>
