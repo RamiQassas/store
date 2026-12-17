@@ -1,47 +1,77 @@
 {% extends "site/v3/auth_base.html" %}
 {% load static %}
 
-{% block title %}شاركنا رأيك | {% if is_tenant %}{{ STORE_NAME }}{% else %}رقميات{% endif %}{% endblock %}
+{% block title %}قيّم منصة رقميات | {% if is_tenant %}{{ STORE_NAME }}{% else %}رقميات{% endif %}{% endblock %}
 
-{% block auth_content %}
-<div class="glass-panel p-8 md:p-12 reveal">
-    <div class="text-center mb-8">
-        <div class="w-16 h-16 bg-indigo-500/10 rounded-2xl flex items-center justify-center text-indigo-400 mx-auto mb-4">
-            <i class="fas fa-comment-dots text-2xl"></i>
+{% block content %}
+<div>
+  <div style="text-align: center; margin-bottom: 1.5rem;">
+    <div style="width: 60px; height: 60px; border-radius: 18px; background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.32); display: inline-flex; align-items: center; justify-content: center; color: #f59e0b; font-size: 1.6rem; margin-bottom: 0.85rem;">
+      <i class="fas fa-star"></i>
+    </div>
+    <h1 style="font-size: 1.35rem; font-weight: 900; color: var(--rq-navy); margin: 0 0 0.35rem;">قيّم تجربتك مع منصة رقميات</h1>
+    <p style="font-size: 0.84rem; color: var(--rq-text-secondary); margin: 0; line-height: 1.6;">
+      رأيك الصادق يساعدنا في الارتقاء بجودة الخدمات ويظهر للعملاء في الصفحة الرئيسية بعد مراجعة الإدارة.
+    </p>
+  </div>
+
+  <form method="post" style="display: flex; flex-direction: column; gap: 1rem;">
+    {% csrf_token %}
+
+    <div>
+      <label style="display: block; font-size: 0.8rem; font-weight: 800; color: var(--rq-navy); margin-bottom: 0.45rem;">التقييم العام للمنصة</label>
+      <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; border-radius: 14px; background: var(--rq-bg-body); border: 1px solid var(--rq-border);">
+        <div id="rq-platform-stars" style="display: inline-flex; gap: 0.4rem; direction: ltr;">
+          {% for i in "12345" %}
+          <button type="button" onclick="selectPlatformStar({{ forloop.counter }})" style="background: none; border: none; cursor: pointer; font-size: 1.5rem; color: #f59e0b; padding: 0;">
+            <i class="fas fa-star rq-plat-star" data-val="{{ forloop.counter }}"></i>
+          </button>
+          {% endfor %}
         </div>
-        <h2 class="text-2xl font-black text-white">رأيك يهمنا</h2>
-        <p class="text-slate-400 text-sm mt-2">نسعد دائماً بسماع تجربة عملائنا لتطوير خدماتنا بشكل أفضل.</p>
+        <span id="rq-platform-star-label" style="font-size: 0.82rem; font-weight: 800; color: #f59e0b;">5 / 5 ممتاز</span>
+        <input type="hidden" name="rating" id="id_rating" value="{{ form.rating.value|default:5 }}">
+      </div>
     </div>
 
-    <form method="post" class="space-y-6">
-        {% csrf_token %}
-        
-        <div class="space-y-2">
-            <label class="text-[10px] font-black text-slate-500 mr-4 uppercase tracking-widest">التقييم العام</label>
-            {{ form.rating }}
-        </div>
+    <div>
+      <label for="id_text" style="display: block; font-size: 0.8rem; font-weight: 800; color: var(--rq-navy); margin-bottom: 0.45rem;">وصف تجربتك مع رقميات</label>
+      <textarea name="text" id="id_text" rows="4" required minlength="5" placeholder="شاركنا رأيك في سرعة الشحن، جودة الأجهزة، وتجربة الدعم الفني..." style="width: 100%; border-radius: 14px; border: 1px solid var(--rq-border); background: var(--rq-bg-body); color: var(--rq-text-primary); padding: 0.85rem 1rem; font-size: 0.88rem; line-height: 1.6; resize: vertical;">{{ form.text.value|default_if_none:"" }}</textarea>
+    </div>
 
-        <div class="space-y-2">
-            <label class="text-[10px] font-black text-slate-500 mr-4 uppercase tracking-widest">تعليقك (سيظهر في الرئيسية)</label>
-            {{ form.text }}
-        </div>
+    <label style="display: flex; align-items: flex-start; gap: 0.65rem; padding: 0.85rem 1rem; border-radius: 14px; background: var(--rq-bg-body); border: 1px solid var(--rq-border); cursor: pointer;">
+      <input type="checkbox" name="display_name_publicly" id="{{ form.display_name_publicly.id_for_label }}" {% if form.display_name_publicly.value or form.display_name_publicly.value is None %}checked{% endif %} style="margin-top: 3px; width: 17px; height: 17px; accent-color: var(--rq-primary);">
+      <div>
+        <div style="font-size: 0.85rem; font-weight: 800; color: var(--rq-navy);">عرض اسمي مع التقييم في الصفحة الرئيسية</div>
+        <div style="font-size: 0.74rem; color: var(--rq-text-muted);">في حال عدم التحديد، سيظهر تقييمك باسم «عميل رقميات موثق».</div>
+      </div>
+    </label>
 
-        <div class="flex items-center space-x-2 space-x-reverse bg-slate-800/50 p-4 rounded-xl border border-slate-700/50">
-            {{ form.display_name_publicly }}
-            <div class="flex flex-col">
-                <label for="{{ form.display_name_publicly.id_for_label }}" class="text-sm font-bold text-white cursor-pointer select-none">عرض اسمي للعامة</label>
-                <span class="text-xs text-slate-400">إذا قمت بإلغاء التحديد، سيظهر تعليقك باسم "عميل سري".</span>
-            </div>
-        </div>
+    <button type="submit" style="width: 100%; padding: 0.9rem 1.25rem; border-radius: 14px; border: none; background: var(--rq-primary); color: #fff; font-weight: 900; font-size: 0.92rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;">
+      <i class="fas fa-check-circle"></i>
+      <span>إرسال التقييم للمراجعة</span>
+    </button>
 
-        <button type="submit" class="btn-premium w-full">
-            إرسال التعليق
-            <i class="fas fa-check-circle ml-2 text-xs"></i>
-        </button>
-
-        <a href="{% url 'dashboard' %}" class="btn-secondary w-full">
-            إلغاء والعودة
-        </a>
-    </form>
+    <a href="{% url 'home' %}" style="width: 100%; padding: 0.78rem 1.25rem; border-radius: 14px; border: 1px solid var(--rq-border); background: transparent; color: var(--rq-text-secondary); font-weight: 800; font-size: 0.85rem; text-decoration: none; text-align: center;">
+      العودة إلى الرئيسية
+    </a>
+  </form>
 </div>
+
+<script>
+  var STAR_LABELS = {1: '1 / 5 ضعيف', 2: '2 / 5 مقبول', 3: '3 / 5 جيد', 4: '4 / 5 جيد جداً', 5: '5 / 5 ممتاز'};
+  function selectPlatformStar(v) {
+    var inp = document.getElementById('id_rating');
+    if (inp) inp.value = v;
+    document.querySelectorAll('#rq-platform-stars .rq-plat-star').forEach(function(el) {
+      var n = parseInt(el.getAttribute('data-val'), 10);
+      el.style.opacity = n <= v ? '1' : '0.22';
+    });
+    var lbl = document.getElementById('rq-platform-star-label');
+    if (lbl) lbl.textContent = STAR_LABELS[v] || (v + ' / 5');
+  }
+  document.addEventListener('DOMContentLoaded', function() {
+    var inp = document.getElementById('id_rating');
+    selectPlatformStar(parseInt((inp && inp.value) || '5', 10));
+  });
+</script>
 {% endblock %}

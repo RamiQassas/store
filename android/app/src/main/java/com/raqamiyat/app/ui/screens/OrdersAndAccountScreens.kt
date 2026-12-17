@@ -472,10 +472,27 @@ fun OrderDetailScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(item.productName, color = RaqTextPrimary, fontWeight = FontWeight.Bold)
                             if (item.variantName.isNotBlank()) {
                                 Text("${item.variantName} × ${item.quantity}", color = RaqCyan, fontSize = 12.sp)
+                            }
+                            if (item.productId.isNotBlank() && (detail.isPaid || detail.status in listOf("completed", "delivered", "shipped", "processing"))) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(RaqGold.copy(alpha = 0.14f))
+                                        .clickable {
+                                            viewModel.closeOrderDetail()
+                                            viewModel.openProductById(item.productId)
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Filled.Star, contentDescription = null, tint = RaqGold, modifier = Modifier.size(13.dp))
+                                    Text("قيّم هذا المنتج (5 نجوم)", color = RaqGold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                }
                             }
                         }
                         Text(
@@ -966,7 +983,11 @@ fun AccountHubScreen(
                             viewModel.openSupportChat()
                         }
                         HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
-                        AccountMenuTile(Icons.Filled.SupportAgent, "تواصل معنا", uiState.legalPages.supportEmail, RaqGold) {
+                        AccountMenuTile(Icons.Filled.Star, "قيّم منصة رقميات", "أضف تقييمك لتجربة التسوق في الصفحة الرئيسية", RaqGold) {
+                            viewModel.openPlatformReviewDialog(true)
+                        }
+                        HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                        AccountMenuTile(Icons.Filled.SupportAgent, "تواصل معنا وموقع المركز", uiState.legalPages.centerAddress, RaqCyan) {
                             viewModel.setLegalDoc("contact")
                         }
                     }
@@ -974,19 +995,84 @@ fun AccountHubScreen(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                Text("السياسات والضمان", color = RaqTextMuted, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                Text("السياسات والقانون والهوية التجارية", color = RaqTextMuted, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
                 Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface, border = BorderStroke(0.8.dp, RaqCardStroke)) {
                     Column {
+                        AccountMenuTile(Icons.Filled.Business, "من نحن والهوية الرسمية", "${uiState.legalPages.legalEntity} • سجل ${uiState.legalPages.crNumber}", RaqCyan) {
+                            viewModel.setLegalDoc("about")
+                        }
+                        HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
                         AccountMenuTile(Icons.Filled.PrivacyTip, "سياسة الخصوصية", "ضوابط حماية بياناتك", RaqEmerald) {
                             viewModel.setLegalDoc("privacy")
                         }
                         HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
-                        AccountMenuTile(Icons.Filled.Gavel, "الشروط والأحكام", "قواعد استخدام متجر رقميات", RaqCyan) {
+                        AccountMenuTile(Icons.Filled.Gavel, "الشروط والأحكام", "العقد الإلكتروني والاختصاص القضائي", RaqCyan) {
                             viewModel.setLegalDoc("terms")
                         }
                         HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
-                        AccountMenuTile(Icons.Filled.Assignment, "سياسة الاستبدال والاسترداد", "ضمان الطلبات واسترجاع الرصيد", RaqGold) {
+                        AccountMenuTile(Icons.Filled.LocalShipping, "سياسة الشحن والتوصيل", "التوصيل داخل حلب والمحافظات السورية", RaqEmerald) {
+                            viewModel.setLegalDoc("delivery")
+                        }
+                        HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                        AccountMenuTile(Icons.Filled.Assignment, "سياسة الاستبدال والاسترداد والضمان", "فحص العيوب وضمان الأجهزة", RaqGold) {
                             viewModel.setLegalDoc("refund")
+                        }
+                    }
+                }
+
+                // Official Center Address, Registry & Social Channels in Account Footer
+                val acctCtx = LocalContext.current
+                val acctSocial = uiState.legalPages.socialLinks.ifEmpty { uiState.homeFeed?.socialLinks.orEmpty() }
+                Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface, border = BorderStroke(0.8.dp, RaqCardStroke)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(uiState.legalPages.legalEntity, color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                        Text("سجل تجاري مسجل في حلب رقم ${uiState.legalPages.crNumber}", color = RaqGold, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(RaqObsidian.copy(alpha = 0.55f))
+                                .clickable {
+                                    runCatching {
+                                        acctCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uiState.legalPages.mapUrl)))
+                                    }
+                                }
+                                .padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Filled.LocationOn, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(18.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("مركز رقميات (فتح الخريطة ↗)", color = RaqEmerald, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                Text(uiState.legalPages.centerAddress, color = RaqTextPrimary, fontSize = 11.5.sp)
+                            }
+                        }
+                        Text("عنوان المراسلة: ${uiState.legalPages.mailingAddress}", color = RaqTextSecondary, fontSize = 11.sp)
+                        if (acctSocial.isNotEmpty()) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(acctSocial, key = { "acct_soc_${it.id}" }) { link ->
+                                    Surface(
+                                        shape = RoundedCornerShape(RaqRadius.pill),
+                                        color = RaqObsidian,
+                                        border = BorderStroke(0.8.dp, RaqCardStroke),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(RaqRadius.pill))
+                                            .clickable {
+                                                runCatching {
+                                                    acctCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)))
+                                                }
+                                            }
+                                    ) {
+                                        Text(
+                                            text = link.name,
+                                            color = RaqCyan,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 11.sp,
+                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -2240,20 +2326,107 @@ fun NotificationsCenterScreen(
 }
 
 @Composable
+fun PlatformReviewDialog(
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onSubmit: (Int, String, Boolean) -> Unit
+) {
+    var rating by remember { mutableIntStateOf(5) }
+    var text by remember { mutableStateOf("") }
+    var showPublicName by remember { mutableStateOf(true) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = RaqDeepNavy,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Filled.Star, contentDescription = null, tint = RaqGold)
+                Text("قيّم منصة رقميات", color = RaqTextPrimary, fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("رأيك الصادق يظهر في الصفحة الرئيسية بعد مراجعة الإدارة.", color = RaqTextSecondary, fontSize = 12.5.sp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    for (s in 1..5) {
+                        IconButton(onClick = { rating = s }) {
+                            Icon(
+                                Icons.Filled.Star,
+                                contentDescription = null,
+                                tint = if (s <= rating) RaqGold else RaqTextMuted.copy(alpha = 0.28f),
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("اكتب رأيك وتجربتك مع المنصة") },
+                    placeholder = { Text("سرعة التوصيل، التعامل، جودة الأجهزة...") },
+                    minLines = 3,
+                    maxLines = 5,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showPublicName = !showPublicName },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = showPublicName, onCheckedChange = { showPublicName = it })
+                    Text("إظهار اسمي مع التقييم", color = RaqTextPrimary, fontSize = 13.sp)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSubmit(rating, text, showPublicName) },
+                enabled = !isBusy && text.trim().length >= 5,
+                colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary)
+            ) {
+                Text(if (isBusy) "جاري الإرسال..." else "إرسال التقييم", fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("إلغاء", color = RaqTextSecondary)
+            }
+        }
+    )
+}
+
+@Composable
 fun LegalDocumentScreen(
     docType: String,
     legal: LegalPagesModel,
     onClose: () -> Unit
 ) {
+    val ctx = LocalContext.current
     val (title, content) = when (docType) {
+        "about" -> "من نحن والهوية التجارية الرسمية" to (
+            legal.aboutUs.ifBlank {
+                "${legal.legalEntity}\nمنصة رقميات (RAQAMIYAT)\nسجل تجاري مسجل في حلب رقم: ${legal.crNumber}\n\n" +
+                "عنوان المركز: ${legal.centerAddress}\nعنوان المراسلة: ${legal.mailingAddress}"
+            }
+        )
         "privacy" -> "سياسة الخصوصية وحماية البيانات" to legal.privacyPolicy
-        "terms" -> "الشروط والأحكام" to legal.termsOfService
-        "refund" -> "سياسة الاسترجاع واسترداد الأموال" to legal.refundPolicy
-        else -> "تواصل معنا والدعم الرسمي" to (
-            "متجر رقميات الرسمي (Raqamiyat)\n\n" +
+        "terms" -> "الشروط والأحكام القانونية" to legal.termsOfService
+        "delivery" -> "سياسة الشحن والتوصيل" to legal.deliveryPolicy
+        "refund" -> "سياسة الاستبدال والاسترجاع والضمان" to legal.refundPolicy
+        else -> "تواصل معنا وموقع المركز" to (
+            "${legal.legalEntity} — منصة رقميات (${legal.storeName})\n" +
+            "السجل التجاري (حلب): ${legal.crNumber}\n\n" +
+            "عنوان المركز الفعلي:\n${legal.centerAddress}\n\n" +
+            "عنوان المراسلة:\n${legal.mailingAddress}\n\n" +
             "الموقع الإلكتروني الرسمي: ${legal.officialUrl}\n" +
-            "البريد الإلكتروني للدعم الفني: ${legal.supportEmail}\n\n" +
-            "يعمل فريق دعم رقميات على مدار الساعة لمساعدتك في كافة الاستفسارات المتعلقة بالأجهزة التقنية والطلبات وبوابات الدفع."
+            "البريد الإلكتروني الرسمي للدعم: ${legal.supportEmail}\n\n" +
+            "فريق رقميات في خدمتك للإجابة عن كل استفساراتك ومرافقة طلباتك."
         )
     }
 
@@ -2273,8 +2446,25 @@ fun LegalDocumentScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (docType == "contact" || docType == "about") {
+                Button(
+                    onClick = {
+                        runCatching {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(legal.mapUrl)))
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = RaqEmerald, contentColor = RaqOnPrimary),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.LocationOn, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("فتح موقع مركز رقميات على خرائط Google", fontWeight = FontWeight.Bold)
+                }
+            }
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = RaqCardSurface,

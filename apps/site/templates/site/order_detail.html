@@ -165,6 +165,12 @@
                 <div style="font-size: 0.76rem; color: var(--rq-text-muted);">
                   {{ item.variant.name }} • <span style="color: var(--rq-primary); font-weight: 800;">×{{ item.quantity }}</span>
                 </div>
+                {% if order.status == 'completed' or order.status == 'delivered' or order.status == 'shipped' or order.status == 'processing' %}
+                <a href="{% url 'product_detail' item.variant.product.id %}#product-reviews" style="display: inline-flex; align-items: center; gap: 0.3rem; margin-top: 0.35rem; font-size: 0.72rem; font-weight: 800; color: #f59e0b; text-decoration: none;">
+                  <i class="fas fa-star"></i>
+                  <span>قيّم هذا المنتج (5 نجوم)</span>
+                </a>
+                {% endif %}
               </div>
             </div>
 

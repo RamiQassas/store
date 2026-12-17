@@ -608,3 +608,36 @@ class APITransaction(TimeStampedModel):
 
     def __str__(self):
         return f"{self.provider} - {self.action} ({self.created_at})"
+
+
+class ProductReview(TimeStampedModel):
+    class Status(models.TextChoices):
+        PENDING = "pending", "بانتظار الموافقة"
+        APPROVED = "approved", "مقبول"
+        REJECTED = "rejected", "مرفوض"
+
+    product = models.ForeignKey(Product, related_name="reviews", on_delete=models.CASCADE, verbose_name="المنتج")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="product_reviews", on_delete=models.CASCADE, verbose_name="العميل")
+    order = models.ForeignKey("orders.Order", null=True, blank=True, on_delete=models.SET_NULL, related_name="product_reviews", verbose_name="الطلب المرتبط")
+    rating = models.PositiveSmallIntegerField(default=5, verbose_name="التقييم من 5")
+    comment = models.TextField(verbose_name="وصف التقييم")
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING, db_index=True, verbose_name="حالة المراجعة")
+    admin_note = models.TextField(blank=True, verbose_name="رد أو ملاحظة الإدارة")
+    reviewed_at = models.DateTimeField(null=True, blank=True, verbose_name="تاريخ المراجعة")
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="moderated_product_reviews",
+        verbose_name="تمت المراجعة بواسطة"
+    )
+
+    class Meta:
+        verbose_name = "تقييم منتج"
+        verbose_name_plural = "تقييمات المنتجات"
+        ordering = ("-created_at",)
+        unique_together = (("product", "user"),)
+
+    def __str__(self):
+        return f"{self.product.name} - {self.rating}★ ({self.get_status_display()})"

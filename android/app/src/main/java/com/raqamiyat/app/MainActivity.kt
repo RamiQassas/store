@@ -335,6 +335,7 @@ private fun RaqamiyatMainShell(
             uiState.pendingPasswordResetState != null ||
             uiState.showEditProfileDialog ||
             uiState.showChangePasswordDialog ||
+            uiState.showPlatformReviewDialog ||
             uiState.showNotificationsScreen ||
             uiState.showSupportChat ||
             uiState.activeLegalDoc != null ||
@@ -525,6 +526,14 @@ private fun RaqamiyatMainShell(
             syrState = syriatel,
             savedPhones = uiState.walletState.savedSyriatelPhones,
             viewModel = viewModel
+        )
+    }
+
+    if (uiState.showPlatformReviewDialog) {
+        PlatformReviewDialog(
+            isBusy = uiState.isReviewSubmitBusy,
+            onDismiss = { viewModel.openPlatformReviewDialog(false) },
+            onSubmit = { stars, body, isPublic -> viewModel.submitPlatformReview(stars, body, isPublic) }
         )
     }
 }

@@ -558,9 +558,24 @@
             </div>
           </div>
 
-          <p style="font-size: 0.84rem; color: var(--rq-text-secondary); margin: 0 0 1rem; max-width: 340px; line-height: 1.7;">
-            وجهتك الموثوقة لعالم الإلكترونيات والأجهزة الذكية والخدمات الرقمية — جودة أصلية مضمونة، أسعار منافسة، وتجربة شراء سريعة ومريحة.
+          <p style="font-size: 0.84rem; color: var(--rq-text-secondary); margin: 0 0 0.85rem; max-width: 360px; line-height: 1.7;">
+            منصة تقنية سورية موثوقة تابعة لـ <strong style="color: var(--rq-navy);">مؤسسة رامي قصاص بن ماهر</strong> (سجل تجاري حلب رقم 98580) لبيع الهواتف واللابتوبات والإكسسوارات الأصلية بضمان حقيقي.
           </p>
+
+          <div style="display: flex; flex-direction: column; gap: 0.42rem; margin-bottom: 1rem; padding: 0.75rem 0.9rem; border-radius: 14px; background: var(--rq-bg-elevated); border: 1px solid var(--rq-border); font-size: 0.78rem; line-height: 1.6;">
+            <a href="https://maps.app.goo.gl/DhoKs6niQfkYPmKb9" target="_blank" rel="noopener noreferrer" style="display: flex; align-items: flex-start; gap: 0.45rem; color: var(--rq-navy); font-weight: 800; text-decoration: none;">
+              <i class="fas fa-map-marker-alt" style="color: #10b981; margin-top: 4px; flex-shrink: 0;"></i>
+              <span>مركز رقميات: حلب — الأنصاري الشرقي — جانب حلويات الأفراح <span style="color: var(--rq-primary-light); font-size: 0.72rem;">(عرض على الخريطة ↗)</span></span>
+            </a>
+            <div style="display: flex; align-items: flex-start; gap: 0.45rem; color: var(--rq-text-secondary); font-weight: 600;">
+              <i class="fas fa-mail-bulk" style="color: var(--rq-primary-light); margin-top: 4px; flex-shrink: 0;"></i>
+              <span>عنوان المراسلة: حلب — الفرقان — مكتب المرن رقم 20 ضمن منطقة A</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.45rem; color: var(--rq-text-muted); font-weight: 700;">
+              <i class="fas fa-certificate" style="color: #f59e0b;"></i>
+              <span>السجل التجاري (حلب): <span dir="ltr" style="font-family: monospace; color: var(--rq-navy);">98580</span></span>
+            </div>
+          </div>
 
           <!-- Social Media Links (Dynamic from Database + Fallback Channels) -->
           <div style="font-size: 0.76rem; font-weight: 800; color: var(--rq-text-muted); margin-bottom: 0.45rem;">تابعنا وتواصل معنا:</div>
@@ -602,19 +617,21 @@
         <div>
           <h4 class="rq-footer-title">السياسات والشروط القانونية</h4>
           <ul class="rq-footer-links">
+            <li><a href="{% url 'about_us' %}"><i class="fas fa-building" style="font-size: 0.75rem; color: var(--rq-primary-light);"></i> من نحن والهوية التجارية الرسمية</a></li>
             <li><a href="{% url 'privacy_policy' %}"><i class="fas fa-shield-alt" style="font-size: 0.75rem; color: var(--rq-primary-light);"></i> سياسة الخصوصية وحماية البيانات</a></li>
-            <li><a href="{% url 'terms_of_service' %}"><i class="fas fa-file-contract" style="font-size: 0.75rem; color: var(--rq-primary-light);"></i> شروط الخدمة والاستخدام</a></li>
+            <li><a href="{% url 'terms_of_service' %}"><i class="fas fa-file-contract" style="font-size: 0.75rem; color: var(--rq-primary-light);"></i> الشروط والأحكام القانونية</a></li>
+            <li><a href="{% url 'delivery_policy' %}"><i class="fas fa-truck" style="font-size: 0.75rem; color: var(--rq-primary-light);"></i> سياسة الشحن والتوصيل</a></li>
             <li><a href="{% url 'refund_policy' %}"><i class="fas fa-undo-alt" style="font-size: 0.75rem; color: var(--rq-primary-light);"></i> سياسة الاستبدال والاسترجاع والضمان</a></li>
-            <li><a href="{% url 'payment_security_policy' %}"><i class="fas fa-check-circle" style="font-size: 0.75rem; color: var(--rq-primary-light);"></i> معايير الأمان المالي والدفع الآمن</a></li>
-            <li><a href="{% url 'delivery_policy' %}"><i class="fas fa-truck" style="font-size: 0.75rem; color: var(--rq-primary-light);"></i> سياسة الشحن والتوصيل الفوري</a></li>
+            <li><a href="{% url 'payment_security_policy' %}"><i class="fas fa-check-circle" style="font-size: 0.75rem; color: var(--rq-primary-light);"></i> معايير الأمان المالي والدفع</a></li>
           </ul>
         </div>
 
         <!-- Column 3: Customer Care & Support -->
         <div>
-          <h4 class="rq-footer-title">خدمة العملاء والمساعدة</h4>
+          <h4 class="rq-footer-title">خدمة العملاء والتقييمات</h4>
           <ul class="rq-footer-links">
-            <li><a href="{% url 'contact' %}"><i class="fas fa-headset" style="font-size: 0.75rem; color: var(--rq-primary-light);"></i> مركز المساعدة والدعم الفني المباشر</a></li>
+            <li><a href="{% url 'contact' %}"><i class="fas fa-headset" style="font-size: 0.75rem; color: var(--rq-primary-light);"></i> مركز المساعدة والدعم المباشر</a></li>
+            <li><a href="{% url 'site_submit_testimonial' %}"><i class="fas fa-star" style="font-size: 0.75rem; color: #f59e0b;"></i> قيّم منصة رقميات</a></li>
             <li><a href="{% url 'dashboard_orders' %}"><i class="fas fa-receipt" style="font-size: 0.75rem; color: var(--rq-primary-light);"></i> متابعة وتتبع الطلبات السابقة</a></li>
             <li><a href="{% url 'dashboard_wallet' %}"><i class="fas fa-wallet" style="font-size: 0.75rem; color: var(--rq-primary-light);"></i> شحن الرصيد والدفع المعتمد</a></li>
             <li><a href="{% url 'dashboard' %}"><i class="fas fa-user-shield" style="font-size: 0.75rem; color: var(--rq-primary-light);"></i> إدارة الحساب وتأمين العمليات</a></li>
@@ -627,10 +644,10 @@
       <div class="rq-footer-bottom">
         <div style="display: flex; flex-direction: column; gap: 0.35rem;">
           <div style="font-size: 0.88rem; font-weight: 800; color: var(--rq-text-primary);">
-            جميع الحقوق محفوظة &copy; {% now "Y" %} — <span style="color: var(--rq-primary-light);">مؤسسة رامي قصاص بن ماهر</span>
+            جميع الحقوق محفوظة &copy; {% now "Y" %} — <span style="color: var(--rq-primary-light);">مؤسسة رامي قصاص بن ماهر</span> (سجل تجاري حلب: 98580)
           </div>
           <div style="font-size: 0.76rem; color: var(--rq-text-muted);">
-            منصة رقميات (Raqamiyat) للتجارة الإلكترونية والخدمات التقنية المتكاملة • ترخيص رسمي وسجل تجاري معتمد
+            منصة رقميات (Raqamiyat) • المركز: حلب — الأنصاري الشرقي — جانب حلويات الأفراح • المراسلة: حلب — الفرقان — مكتب المرن رقم 20 ضمن منطقة A
           </div>
         </div>
 

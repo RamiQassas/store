@@ -15,8 +15,8 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from apps.accounts.models import KYCRequest, OTPToken
-from apps.catalog.models import Category, Product, ProductVariant
-from apps.common.models import Currency, SiteAnnouncement
+from apps.catalog.models import Category, Product, ProductReview, ProductVariant
+from apps.common.models import Currency, SiteAnnouncement, SocialMediaLink, Testimonial
 from apps.common.tenant_utils import bypass_tenant_filter
 from apps.notifications.models import AppBroadcastNotification, Notification
 from apps.orders.models import Coupon, Order, OrderItem, OrderLog
@@ -58,6 +58,7 @@ def _serialize_product_card(request, p, syp_buy_rate):
                     "options": f.get("options") if isinstance(f.get("options"), list) else [],
                 })
 
+    rating_stats = getattr(p, "_rating_stats", None) or {}
     return {
         "id": str(p.id),
         "name": p.name,
@@ -74,6 +75,8 @@ def _serialize_product_card(request, p, syp_buy_rate):
         "is_sale": bool(getattr(p, "is_sale", False)),
         "is_out_of_stock": bool(getattr(p, "is_out_of_stock", False)),
         "delivery_time_display": getattr(p, "delivery_time_display", "") or "شحن وتوصيل سريع",
+        "avg_rating": float(rating_stats.get("avg_rating", 0.0)),
+        "reviews_count": int(rating_stats.get("reviews_count", 0)),
         "form_fields": schema_fields,
         "variants": variants_list,
     }
@@ -325,6 +328,11 @@ def api_app_home_feed(request):
     active_gw_names = [g["name"] for g in live_gateways if g.get("type") in ("gateway", "api_gateway") and not g.get("is_unavailable")]
     dynamic_gw_banner_title = " • ".join(active_gw_names[:4]) if active_gw_names else "محفظة رقميات الفورية"
 
+    from django.db.models import Avg
+    live_social_links = _build_social_links_payload()
+    live_platform_reviews = _build_platform_reviews_payload()
+    live_legal_meta = _build_legal_meta_dict(social_links=live_social_links)
+
     cache_key = f"api_app_home_feed_v7_{store_key}"
     cached = cache.get(cache_key)
     if cached and request.GET.get("nocache") != "1":
@@ -334,6 +342,9 @@ def api_app_home_feed(request):
         fresh_payload["quick_amounts"] = live_quick_amounts
         fresh_payload["quick_amounts_usd"] = quick_usd
         fresh_payload["quick_amounts_syp"] = quick_syp
+        fresh_payload["social_links"] = live_social_links
+        fresh_payload["platform_reviews"] = live_platform_reviews
+        fresh_payload["legal_meta"] = live_legal_meta
         fresh_payload["banners"] = _build_dynamic_home_banners(
             store=store,
             live_gateways=live_gateways,
@@ -356,11 +367,26 @@ def api_app_home_feed(request):
         .order_by("sort_order", "-created_at")
     )
 
+    ratings_map = {}
+    try:
+        for row in (
+            ProductReview.objects.filter(status=ProductReview.Status.APPROVED)
+            .values("product_id")
+            .annotate(avg_r=Avg("rating"), cnt=Count("id"))
+        ):
+            ratings_map[str(row["product_id"])] = {
+                "avg_rating": round(float(row["avg_r"] or 0.0), 1),
+                "reviews_count": int(row["cnt"] or 0),
+            }
+    except Exception:
+        pass
+
     # Filter products that have valid price or variants
     serialized_all = []
     prod_by_id = {}
     cat_counts = {}
     for p in base_prods:
+        setattr(p, "_rating_stats", ratings_map.get(str(p.id), {}))
         item = _serialize_product_card(request, p, syp_buy_rate)
         if item["price"] <= 0 and not item["variants"]:
             continue
@@ -475,6 +501,9 @@ def api_app_home_feed(request):
         "quick_amounts": live_quick_amounts,
         "quick_amounts_usd": quick_usd,
         "quick_amounts_syp": quick_syp,
+        "social_links": live_social_links,
+        "platform_reviews": live_platform_reviews,
+        "legal_meta": live_legal_meta,
     }
     cache.set(cache_key, payload, 120)
     return JsonResponse(payload)
@@ -1371,22 +1400,76 @@ def _extract_legal_text_from_template(template_rel_path: str) -> str:
     return "\n".join(out).strip()
 
 
+def _build_social_links_payload():
+    links = []
+    try:
+        for s in SocialMediaLink.objects.filter(is_active=True).order_by("display_order", "name"):
+            links.append({
+                "id": str(s.id),
+                "name": s.name,
+                "url": s.url,
+                "icon_class": s.icon_class or "",
+            })
+    except Exception:
+        pass
+    return links
+
+
+def _build_platform_reviews_payload(limit=12):
+    out = []
+    try:
+        qs = Testimonial.objects.filter(is_approved=True).select_related("user").order_by("-created_at")[:limit]
+        for t in qs:
+            author = "عميل رقميات"
+            if getattr(t, "display_name_publicly", True) and getattr(t, "user", None):
+                author = (t.user.display_name or t.user.get_full_name() or "عميل رقميات").strip()
+            out.append({
+                "id": str(t.id),
+                "author_name": author,
+                "rating": int(getattr(t, "rating", 5) or 5),
+                "text": t.text or "",
+                "admin_reply": t.admin_reply or "",
+                "created_at": timezone.localtime(t.created_at).strftime("%Y-%m-%d") if t.created_at else "",
+            })
+    except Exception:
+        pass
+    return out
+
+
+def _build_legal_meta_dict(social_links=None):
+    return {
+        "store_name": "منصة رقميات | RAQAMIYAT",
+        "legal_entity": "مؤسسة رامي قصاص بن ماهر",
+        "cr_number": "98580",
+        "cr_city": "حلب — الجمهورية العربية السورية",
+        "center_address": "حلب — الأنصاري الشرقي — جانب حلويات الأفراح",
+        "mailing_address": "حلب — الفرقان — مكتب المرن رقم 20 ضمن منطقة A",
+        "map_url": "https://maps.app.goo.gl/DhoKs6niQfkYPmKb9",
+        "official_url": "https://raqamiyatapp.com",
+        "support_email": "raqamiyatapp@gmail.com",
+        "social_links": social_links if social_links is not None else _build_social_links_payload(),
+    }
+
+
 def api_app_legal_pages(request):
     """
-    Returns official Arabic legal policies & contact channels of Raqamiyat
+    Returns official Arabic legal policies & corporate registry details of Raqamiyat
     synced character-for-character from the website's legal HTML templates.
     """
+    about = _extract_legal_text_from_template("site/about.html")
     privacy = _extract_legal_text_from_template("site/privacy_policy.html")
     terms = _extract_legal_text_from_template("site/terms_of_service.html")
+    delivery = _extract_legal_text_from_template("site/delivery_policy.html")
     refund = _extract_legal_text_from_template("site/refund_policy.html")
+    meta = _build_legal_meta_dict()
 
     return JsonResponse({
         "status": "success",
-        "store_name": "متجر رقميات | Raqamiyat",
-        "official_url": "https://raqamiyatapp.com",
-        "support_email": "raqamiyatapp@gmail.com",
+        **meta,
+        "about_us": about,
         "privacy_policy": privacy,
         "terms_of_service": terms,
+        "delivery_policy": delivery,
         "refund_policy": refund,
     })
 
@@ -1558,3 +1641,142 @@ def api_site_search_suggest(request):
         })
 
     return JsonResponse({"results": results})
+
+
+@csrf_exempt
+def api_app_product_reviews(request, pk):
+    """
+    GET: Approved 5-star reviews for a product + current buyer's eligibility (`can_review`) & existing review.
+    POST: Verified buyers submit/update a 1-5 star rating & written review (enters pending admin queue).
+    """
+    from django.shortcuts import get_object_or_404
+    from apps.site.views import _clear_reviews_showcase_caches, _get_app_user, _user_eligible_product_order
+
+    product = get_object_or_404(Product.all_objects, pk=pk, is_active=True)
+    user = _get_app_user(request)
+    is_auth = bool(user and user.is_authenticated)
+
+    if request.method == "POST":
+        if not is_auth:
+            return JsonResponse({"status": "error", "message": "يرجى تسجيل الدخول أولاً لإضافة تقييم."}, status=401)
+        qualifying_order = _user_eligible_product_order(user, product)
+        if not qualifying_order:
+            return JsonResponse(
+                {"status": "error", "message": "يمكن فقط لمن اشترى هذا المنتج وتأكد طلبه إضافة تقييم."},
+                status=403,
+            )
+        data = _parse_json_body(request)
+        try:
+            rating_val = int(data.get("rating", 0))
+        except (TypeError, ValueError):
+            rating_val = 0
+        comment_val = (data.get("comment") or "").strip()
+        if rating_val < 1 or rating_val > 5:
+            return JsonResponse({"status": "error", "message": "اختر تقييماً بين 1 و5 نجوم."}, status=400)
+        if len(comment_val) < 5:
+            return JsonResponse({"status": "error", "message": "يرجى كتابة وصف مختصر لتجربتك (5 أحرف على الأقل)."}, status=400)
+
+        rev, _ = ProductReview.objects.update_or_create(
+            product=product,
+            user=user,
+            defaults={
+                "order": qualifying_order,
+                "rating": rating_val,
+                "comment": comment_val[:1200],
+                "status": ProductReview.Status.PENDING,
+                "reviewed_at": None,
+                "reviewed_by": None,
+            },
+        )
+        _clear_reviews_showcase_caches()
+        return JsonResponse({
+            "status": "success",
+            "message": "شكراً لتقييمك! تم استلام تقييمك وسينشر بعد موافقة الإدارة.",
+            "review": {
+                "id": str(rev.id),
+                "rating": rev.rating,
+                "comment": rev.comment,
+                "moderation_status": rev.status,
+            },
+        })
+
+    approved_qs = list(
+        ProductReview.objects.filter(product=product, status=ProductReview.Status.APPROVED)
+        .select_related("user")
+        .order_by("-created_at")[:30]
+    )
+    reviews_out = []
+    for r in approved_qs:
+        author = (r.user.display_name or r.user.get_full_name() or "عميل رقميات").strip() if r.user else "عميل رقميات"
+        reviews_out.append({
+            "id": str(r.id),
+            "author_name": author,
+            "rating": int(r.rating),
+            "comment": r.comment or "",
+            "admin_note": r.admin_note or "",
+            "created_at": timezone.localtime(r.created_at).strftime("%Y-%m-%d") if r.created_at else "",
+        })
+
+    reviews_count = len(reviews_out)
+    avg_rating = round(sum(x["rating"] for x in reviews_out) / reviews_count, 1) if reviews_count else 0.0
+    can_review = bool(_user_eligible_product_order(user, product)) if is_auth else False
+    user_rev_obj = ProductReview.objects.filter(product=product, user=user).first() if is_auth else None
+
+    return JsonResponse({
+        "status": "success",
+        "avg_rating": avg_rating,
+        "reviews_count": reviews_count,
+        "can_review": can_review,
+        "user_review": {
+            "id": str(user_rev_obj.id),
+            "rating": int(user_rev_obj.rating),
+            "comment": user_rev_obj.comment,
+            "moderation_status": user_rev_obj.status,
+        } if user_rev_obj else None,
+        "reviews": reviews_out,
+    })
+
+
+@csrf_exempt
+def api_app_testimonials(request):
+    """
+    GET: Approved RAQAMIYAT platform reviews displayed on Homepage.
+    POST: Authenticated users submit a 1-5 star review of platform RAQAMIYAT (enters pending moderation).
+    """
+    from apps.site.views import _clear_reviews_showcase_caches, _get_app_user
+
+    if request.method == "POST":
+        user = _get_app_user(request)
+        if not user or not user.is_authenticated:
+            return JsonResponse({"status": "error", "message": "يرجى تسجيل الدخول لإرسال تقييمك للمنصة."}, status=401)
+        data = _parse_json_body(request)
+        try:
+            rating_val = int(data.get("rating", 5))
+        except (TypeError, ValueError):
+            rating_val = 5
+        text_val = (data.get("text") or data.get("comment") or "").strip()
+        public_name = bool(data.get("display_name_publicly", True))
+        if rating_val < 1 or rating_val > 5:
+            return JsonResponse({"status": "error", "message": "يرجى اختيار تقييم من 1 إلى 5 نجوم."}, status=400)
+        if len(text_val) < 5:
+            return JsonResponse({"status": "error", "message": "يرجى كتابة رأيك وتجربتك مع المنصة (5 أحرف على الأقل)."}, status=400)
+
+        t = Testimonial.objects.create(
+            user=user,
+            text=text_val[:1200],
+            rating=rating_val,
+            display_name_publicly=public_name,
+            is_approved=False,
+            moderation_status=Testimonial.ModerationStatus.PENDING,
+        )
+        _clear_reviews_showcase_caches()
+        return JsonResponse({
+            "status": "success",
+            "message": "شكراً لتقييمك منصة رقميات! سيتم نشر تقييمك بعد مراجعة الإدارة.",
+            "id": str(t.id),
+        })
+
+    return JsonResponse({
+        "status": "success",
+        "reviews": _build_platform_reviews_payload(limit=24),
+    })

@@ -217,12 +217,33 @@ class PlatformStatistic(TimeStampedModel):
         return self.label
 
 class Testimonial(TimeStampedModel):
+    class ModerationStatus(models.TextChoices):
+        PENDING = "pending", "بانتظار الموافقة"
+        APPROVED = "approved", "مقبول"
+        REJECTED = "rejected", "مرفوض"
+
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="testimonials", verbose_name="المستخدم")
     text = models.TextField(verbose_name="التعليق/الشهادة")
     rating = models.PositiveSmallIntegerField(default=5, verbose_name="التقييم (1-5)")
     admin_reply = models.TextField(blank=True, null=True, verbose_name="رد الإدارة")
     is_approved = models.BooleanField(default=False, verbose_name="تمت الموافقة")
+    moderation_status = models.CharField(
+        max_length=16,
+        choices=ModerationStatus.choices,
+        default=ModerationStatus.PENDING,
+        db_index=True,
+        verbose_name="حالة المراجعة"
+    )
     display_name_publicly = models.BooleanField(default=True, verbose_name="عرض الاسم للعامة")
+
+    def save(self, *args, **kwargs):
+        if self.is_approved and self.moderation_status == self.ModerationStatus.PENDING:
+            self.moderation_status = self.ModerationStatus.APPROVED
+        elif self.moderation_status == self.ModerationStatus.APPROVED:
+            self.is_approved = True
+        elif self.moderation_status in (self.ModerationStatus.PENDING, self.ModerationStatus.REJECTED):
+            self.is_approved = False
+        super().save(*args, **kwargs)
 
     class Meta:
         verbose_name = "شهادة عميل"

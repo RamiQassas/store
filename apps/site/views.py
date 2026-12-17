@@ -2490,6 +2490,17 @@ def home(request):
 
         cache.set(cache_key, ctx, 120)
 
+    # Always hydrate live approved testimonials so newly approved reviews show immediately
+    try:
+        from apps.common.models import Testimonial
+        ctx["testimonials"] = list(
+            Testimonial.objects.filter(is_approved=True)
+            .select_related("user")
+            .order_by("-created_at")[:8]
+        )
+    except Exception:
+        ctx.setdefault("testimonials", [])
+
     try:
         from apps.site.views_app_api import _build_dynamic_home_banners
         featured_payload = [
@@ -2788,55 +2799,212 @@ def catalog(request):
     }
     return render(request, "site/catalog.html", ctx)
 
+def _user_eligible_product_order(user, product):
+    """Return the latest qualifying paid/confirmed Order containing `product` for verified-buyer reviews."""
+    if not user or not user.is_authenticated or not product:
+        return None
+    eligible_statuses = [
+        Order.Status.PROCESSING,
+        Order.Status.SHIPPED,
+        Order.Status.DELIVERED,
+        Order.Status.COMPLETED,
+    ]
+    return (
+        Order.all_objects.filter(
+            customer=user,
+            status__in=eligible_statuses,
+            items__variant__product=product,
+        )
+        .order_by("-created_at")
+        .first()
+    )
+
+
+def _clear_reviews_showcase_caches():
+    try:
+        from django.core.cache import cache
+        cache.delete("site_home_ctx_main")
+        cache.delete("api_app_home_feed_v7_main")
+    except Exception:
+        pass
+
+
 @login_required
 def site_submit_testimonial(request):
     form = TestimonialForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         t = form.save(commit=False)
         t.user = request.user
+        t.is_approved = False
+        t.moderation_status = "pending"
         t.save()
-        messages.success(request, "شكراً لرأيك! سيظهر تعليقك في الموقع بعد مراجعته من الإدارة.")
-        return redirect("dashboard")
+        _clear_reviews_showcase_caches()
+        messages.success(request, "شكراً لتقييمك! تم استلام تقييمك لمنصة رقميات وسيظهر بعد مراجعة الإدارة.")
+        return redirect("home")
     return render(request, "site/v3/v3_submit_testimonial.html", {"form": form})
+
+
+@login_required
+@require_POST
+def site_submit_product_review(request, pk):
+    from apps.catalog.models import ProductReview
+    product = get_object_or_404(Product.all_objects, pk=pk, is_active=True)
+    qualifying_order = _user_eligible_product_order(request.user, product)
+    if not qualifying_order:
+        messages.error(request, "يمكن فقط للعملاء الذين اشتروا هذا المنتج تقييمه بعد تأكيد الطلب.")
+        return redirect("product_detail", pk=product.id)
+
+    try:
+        rating_val = int(request.POST.get("rating", 0))
+    except (TypeError, ValueError):
+        rating_val = 0
+    comment_val = (request.POST.get("comment") or "").strip()
+
+    if rating_val < 1 or rating_val > 5:
+        messages.error(request, "يرجى اختيار تقييم صحيح من 1 إلى 5 نجوم.")
+        return redirect("product_detail", pk=product.id)
+    if len(comment_val) < 5:
+        messages.error(request, "يرجى كتابة وصف مختصر لتجربتك مع المنتج (5 أحرف على الأقل).")
+        return redirect("product_detail", pk=product.id)
+
+    ProductReview.objects.update_or_create(
+        product=product,
+        user=request.user,
+        defaults={
+            "order": qualifying_order,
+            "rating": rating_val,
+            "comment": comment_val[:1200],
+            "status": ProductReview.Status.PENDING,
+            "reviewed_at": None,
+            "reviewed_by": None,
+        },
+    )
+    _clear_reviews_showcase_caches()
+    messages.success(request, "شكراً لتقييمك! تم إرسال تقييمك للمنتج وسينشر فور موافقة الإدارة.")
+    return redirect("product_detail", pk=product.id)
+
 
 @support_required
 def control_testimonials_list(request):
+    from apps.catalog.models import ProductReview
     from apps.common.models import Testimonial
-    status_filter = request.GET.get('approved')
-    items = Testimonial.objects.all().select_related('user').order_by('-created_at')
+
+    active_tab = (request.GET.get("tab") or "products").strip().lower()
+    if active_tab not in ("products", "platform"):
+        active_tab = "products"
+    status_filter = (request.GET.get("status") or "pending").strip().lower()
+    if status_filter not in ("pending", "approved", "rejected", "all"):
+        status_filter = "pending"
+
+    prod_qs = ProductReview.objects.all().select_related("product", "user", "order").order_by("-created_at")
+    plat_qs = Testimonial.objects.all().select_related("user").order_by("-created_at")
     if request.store:
-        items = items.filter(user__store=request.store)
-    if status_filter:
-        items = items.filter(is_approved=(status_filter == '1'))
-    return render(request, "site/control_testimonials_list.html", {"testimonials": items, "status_filter": status_filter})
+        prod_qs = prod_qs.filter(product__store=request.store)
+        plat_qs = plat_qs.filter(user__store=request.store)
+
+    prod_pending_count = prod_qs.filter(status="pending").count()
+    plat_pending_count = plat_qs.filter(moderation_status="pending").count()
+
+    if status_filter != "all":
+        prod_qs = prod_qs.filter(status=status_filter)
+        plat_qs = plat_qs.filter(moderation_status=status_filter)
+
+    return render(
+        request,
+        "site/control_testimonials_list.html",
+        {
+            "active_tab": active_tab,
+            "status_filter": status_filter,
+            "product_reviews": prod_qs[:150],
+            "testimonials": plat_qs[:150],
+            "prod_pending_count": prod_pending_count,
+            "plat_pending_count": plat_pending_count,
+            "prod_total_count": ProductReview.objects.count(),
+            "plat_total_count": Testimonial.objects.count(),
+        },
+    )
+
 
 @support_required
+@require_POST
 def control_testimonial_moderate(request, pk):
     from apps.common.models import Testimonial
+
     if request.store:
         t = get_object_or_404(Testimonial, pk=pk, user__store=request.store)
     else:
         t = get_object_or_404(Testimonial, pk=pk)
-    action = request.POST.get("action")
-    
+    action = (request.POST.get("action") or "").strip().lower()
+    back_status = (request.POST.get("back_status") or "pending").strip()
+
     if action == "approve":
+        t.moderation_status = Testimonial.ModerationStatus.APPROVED
         t.is_approved = True
-        t.admin_reply = request.POST.get("admin_reply", t.admin_reply)
+        if "admin_reply" in request.POST:
+            t.admin_reply = (request.POST.get("admin_reply") or "").strip()
         t.save()
-        messages.success(request, "تمت الموافقة على التعليق وحفظ الرد.")
-    elif action == "unapprove":
+        _clear_reviews_showcase_caches()
+        messages.success(request, "تمت الموافقة على تقييم المنصة ونشره للعملاء.")
+    elif action in ("reject", "unapprove"):
+        t.moderation_status = Testimonial.ModerationStatus.REJECTED
         t.is_approved = False
+        if "admin_reply" in request.POST:
+            t.admin_reply = (request.POST.get("admin_reply") or "").strip()
         t.save()
-        messages.info(request, "تم إخفاء التعليق.")
+        _clear_reviews_showcase_caches()
+        messages.info(request, "تم رفض التقييم وإخفاؤه من العرض العام.")
     elif action == "delete":
         t.delete()
-        messages.warning(request, "تم حذف التعليق.")
+        _clear_reviews_showcase_caches()
+        messages.warning(request, "تم حذف التقييم نهائياً.")
     elif action == "update_reply":
-        t.admin_reply = request.POST.get("admin_reply")
+        t.admin_reply = (request.POST.get("admin_reply") or "").strip()
         t.save()
-        messages.success(request, "تم تحديث رد الإدارة.")
-        
-    return redirect("control_testimonials_list")
+        _clear_reviews_showcase_caches()
+        messages.success(request, "تم تحديث رد الإدارة بنجاح.")
+
+    return redirect(f"{reverse('control_testimonials_list')}?tab=platform&status={back_status}")
+
+
+@support_required
+@require_POST
+def control_product_review_moderate(request, pk):
+    from apps.catalog.models import ProductReview
+
+    if request.store:
+        rev = get_object_or_404(ProductReview, pk=pk, product__store=request.store)
+    else:
+        rev = get_object_or_404(ProductReview, pk=pk)
+    action = (request.POST.get("action") or "").strip().lower()
+    back_status = (request.POST.get("back_status") or "pending").strip()
+
+    if action == "approve":
+        rev.status = ProductReview.Status.APPROVED
+        rev.admin_note = (request.POST.get("admin_note") or rev.admin_note or "").strip()
+        rev.reviewed_at = timezone.now()
+        rev.reviewed_by = request.user
+        rev.save()
+        _clear_reviews_showcase_caches()
+        messages.success(request, f"تمت الموافقة على تقييم المنتج «{rev.product.name}» ونشره.")
+    elif action == "reject":
+        rev.status = ProductReview.Status.REJECTED
+        rev.admin_note = (request.POST.get("admin_note") or rev.admin_note or "").strip()
+        rev.reviewed_at = timezone.now()
+        rev.reviewed_by = request.user
+        rev.save()
+        _clear_reviews_showcase_caches()
+        messages.info(request, f"تم رفض تقييم المنتج «{rev.product.name}».")
+    elif action == "delete":
+        rev.delete()
+        _clear_reviews_showcase_caches()
+        messages.warning(request, "تم حذف تقييم المنتج نهائياً.")
+    elif action == "update_note":
+        rev.admin_note = (request.POST.get("admin_note") or "").strip()
+        rev.save(update_fields=["admin_note", "updated_at"])
+        _clear_reviews_showcase_caches()
+        messages.success(request, "تم حفظ ملاحظة ورد الإدارة على التقييم.")
+
+    return redirect(f"{reverse('control_testimonials_list')}?tab=products&status={back_status}")
 
 @admin_required
 def control_stats_list(request):
@@ -3599,6 +3767,22 @@ def product_detail(request, pk):
             "is_temporarily_disabled": v.is_temporarily_disabled or not v.is_active,
         })
 
+    from apps.catalog.models import ProductReview
+    from django.db.models import Avg
+    approved_reviews = list(
+        ProductReview.objects.filter(product=product, status=ProductReview.Status.APPROVED)
+        .select_related("user")
+        .order_by("-created_at")[:30]
+    )
+    reviews_count = len(approved_reviews)
+    avg_rating = round(sum(r.rating for r in approved_reviews) / reviews_count, 1) if reviews_count else 0.0
+    user_review = (
+        ProductReview.objects.filter(product=product, user=request.user).first()
+        if request.user.is_authenticated
+        else None
+    )
+    can_review = bool(_user_eligible_product_order(request.user, product)) if request.user.is_authenticated else False
+
     return render(request, "site/product_detail.html", {
         "product": product, 
         "variants": variants,
@@ -3616,6 +3800,11 @@ def product_detail(request, pk):
         "total_category_products": total_category_products,
         "is_instant_product": is_instant_product,
         "is_inactive_product": is_inactive_product or not product.is_active or product.is_out_of_stock,
+        "approved_reviews": approved_reviews,
+        "reviews_count": reviews_count,
+        "avg_rating": avg_rating,
+        "user_review": user_review,
+        "can_review": can_review,
     })
 
 
@@ -13540,6 +13729,7 @@ def control_reorder_product(request, pk):
 @support_required
 def control_variant_edit(request, pk): v = get_object_or_404(ProductVariant, pk=pk); return redirect("control_product_edit", pk=v.product.id)
 
+def about_us(request): return render(request, "site/about.html")
 def terms_of_service(request): return render(request, "site/terms_of_service.html")
 def refund_policy(request): return render(request, "site/refund_policy.html")
 def contact_page(request): return render(request, "site/contact.html")

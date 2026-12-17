@@ -217,6 +217,8 @@ urlpatterns = [
     path("api/app/coupons/validate/", views_app_api.api_app_validate_coupon, name="api_app_validate_coupon"),
     path("api/app/legal/", views_app_api.api_app_legal_pages, name="api_app_legal_pages"),
     path("api/app/support/chat/", views_app_api.api_app_support_chat, name="api_app_support_chat"),
+    path("api/app/products/<uuid:pk>/reviews/", views_app_api.api_app_product_reviews, name="api_app_product_reviews"),
+    path("api/app/testimonials/", views_app_api.api_app_testimonials, name="api_app_testimonials"),
     path("api/site/search-suggest/", views_app_api.api_site_search_suggest, name="api_site_search_suggest"),
     path("api/app/version/", views.api_app_version_info, name="api_app_version_info"),
     path("api/app/notifications/", views.api_app_notifications, name="api_app_notifications"),
@@ -294,10 +296,12 @@ urlpatterns = [
     path("control/api-integrations/<uuid:pk>/edit/", views.control_api_integration_edit, name="control_api_integration_edit"),
     path("control/api-integrations/<uuid:pk>/delete/", views.control_api_integration_delete, name="control_api_integration_delete"),
 
-    # Testimonials & Stats
+    # Testimonials & Reviews
     path("testimonials/submit/", views.site_submit_testimonial, name="site_submit_testimonial"),
+    path("catalog/<uuid:pk>/review/", views.site_submit_product_review, name="site_submit_product_review"),
     path("control/testimonials/", views.control_testimonials_list, name="control_testimonials_list"),
     path("control/testimonials/<uuid:pk>/moderate/", views.control_testimonial_moderate, name="control_testimonial_moderate"),
+    path("control/reviews/product/<uuid:pk>/moderate/", views.control_product_review_moderate, name="control_product_review_moderate"),
     path("control/stats/", views.control_stats_list, name="control_stats_list"),
     path("control/stats/create/", views.control_stat_create, name="control_stat_create"),
     path("control/stats/<uuid:pk>/edit/", views.control_stat_edit, name="control_stat_edit"),
@@ -309,6 +313,7 @@ urlpatterns = [
     path("control/suggestions/<uuid:pk>/", views.control_product_suggestion_detail, name="control_product_suggestion_detail"),
 
     # Legal & Support Pages
+    path("about/", views.about_us, name="about_us"),
     path("privacy-policy/", views.privacy_policy, name="privacy_policy"),
     path("terms-of-service/", views.terms_of_service, name="terms_of_service"),
     path("payment-security/", views.payment_security_policy, name="payment_security_policy"),

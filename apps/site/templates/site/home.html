@@ -453,5 +453,61 @@
     </div>
   </section>
 
+  <!-- ====================================================================
+       7. PLATFORM REVIEWS & TESTIMONIALS SHOWCASE
+       ==================================================================== -->
+  <section class="rq-section" style="margin-bottom: 1.5rem;">
+    <div class="rq-section-header">
+      <div>
+        <h2 class="rq-section-title">آراء عملاء منصة رقميات</h2>
+        <p class="rq-section-subtitle">تجارب حقيقية وتقييمات معتمدة من عملائنا بعد استلام طلباتهم</p>
+      </div>
+      <a href="{% url 'site_submit_testimonial' %}" class="rq-section-link" style="background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.35); color: #f59e0b; padding: 0.5rem 0.95rem; border-radius: 999px;">
+        <i class="fas fa-star"></i>
+        <span>قيّم منصة رقميات</span>
+      </a>
+    </div>
+
+    {% if testimonials %}
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem;">
+      {% for t in testimonials %}
+      <article style="background: var(--rq-surface-card); border: 1px solid var(--rq-border); border-radius: 18px; padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.85rem;">
+        <div>
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.65rem;">
+            <div style="display: inline-flex; align-items: center; gap: 0.2rem; color: #f59e0b; font-size: 0.85rem;">
+              {% for i in "12345" %}
+              <i class="fas fa-star" style="{% if forloop.counter > t.rating %}opacity: 0.22;{% endif %}"></i>
+              {% endfor %}
+            </div>
+            <span style="font-size: 0.72rem; color: var(--rq-text-muted);">{{ t.created_at|date:"Y-m-d" }}</span>
+          </div>
+          <p style="font-size: 0.88rem; color: var(--rq-text-primary); line-height: 1.7; margin: 0;">«{{ t.text }}»</p>
+          {% if t.admin_reply %}
+          <div style="margin-top: 0.75rem; padding: 0.6rem 0.8rem; border-radius: 10px; background: var(--rq-bg-elevated); border-right: 3px solid var(--rq-primary); font-size: 0.76rem; color: var(--rq-text-secondary);">
+            <strong style="color: var(--rq-primary-light);">رد رقميات:</strong> {{ t.admin_reply }}
+          </div>
+          {% endif %}
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between; padding-top: 0.65rem; border-top: 1px solid var(--rq-border); font-size: 0.78rem;">
+          <span style="font-weight: 800; color: var(--rq-navy);">
+            <i class="fas fa-user-check" style="color: #10b981; margin-left: 4px;"></i>
+            {% if t.display_name_publicly %}{{ t.user.display_name|default:t.user.get_full_name|default:"عميل رقميات" }}{% else %}عميل رقميات موثق{% endif %}
+          </span>
+          <span style="color: #10b981; font-weight: 700; font-size: 0.72rem;">تقييم معتمد</span>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div style="background: var(--rq-surface-card); border: 1px dashed var(--rq-border); border-radius: 18px; padding: 1.5rem; text-align: center;">
+      <p style="font-size: 0.88rem; color: var(--rq-text-secondary); margin: 0 0 0.85rem;">كن أول من يشارك تجربته مع منصة رقميات ويساعد الآخرين في التعرف على جودة خدماتنا.</p>
+      <a href="{% url 'site_submit_testimonial' %}" style="display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.6rem 1.2rem; border-radius: 12px; background: var(--rq-primary); color: #fff; font-weight: 800; font-size: 0.84rem; text-decoration: none;">
+        <i class="fas fa-star"></i>
+        <span>أضف تقييمك الآن</span>
+      </a>
+    </div>
+    {% endif %}
+  </section>
+
 </div>
 {% endblock %}

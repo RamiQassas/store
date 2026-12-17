@@ -1,84 +1,195 @@
 {% extends "site/control_base.html" %}
-{% block title %}إدارة تعليقات العملاء | لوحة التحكم{% endblock %}
+{% block title %}إدارة التقييمات والمراجعات | لوحة التحكم{% endblock %}
 
 {% block control_content %}
 <div class="pb-12">
-    <div class="page-head">
-        <div>
-            <span class="eyebrow">Customer Reviews</span>
-            <h1>إدارة مراجعات العملاء</h1>
-            <p class="text-slate-400 text-xs sm:text-sm mt-1">راجع واقبل التعليقات لتظهر في الواجهة الرئيسية.</p>
-        </div>
-        <div class="control-actions-bar flex flex-wrap gap-2">
-            <a href="?approved=0" class="btn {% if status_filter == '0' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">بانتظار الموافقة</a>
-            <a href="?approved=1" class="btn {% if status_filter == '1' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">المقبولة</a>
-            <a href="?" class="btn {% if not status_filter %}btn-primary{% else %}btn-outline{% endif %} btn-sm">الكل</a>
-        </div>
+  <div class="page-head">
+    <div>
+      <span class="eyebrow">Reviews Moderation Hub</span>
+      <h1>إدارة تقييمات المنتجات والمنصة</h1>
+      <p style="font-size: 0.85rem; opacity: 0.78; margin-top: 0.35rem;">
+        وافق على التقييمات الحقيقية لتظهر للعملاء، أو ارفض التقييمات غير المناسبة، مع إمكانية إضافة رد رسمي من إدارة رقميات.
+      </p>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {% for t in testimonials %}
-        <div class="glass-panel p-8 flex flex-col justify-between">
-            <div class="space-y-4">
-                <div class="flex justify-between items-start">
-                    <div class="flex gap-1 text-amber-400 text-[10px]">
-                        {% for i in "12345" %}
-                            <i class="fas fa-star {% if forloop.counter > t.rating %}opacity-20{% endif %}"></i>
-                        {% endfor %}
-                    </div>
-                    {% if t.is_approved %}
-                    <span class="badge success">مقبول</span>
-                    {% else %}
-                    <span class="badge warning">بانتظار المراجعة</span>
-                    {% endif %}
-                </div>
-                <p class="text-white font-medium leading-relaxed">"{{ t.text }}"</p>
-                <div class="text-[10px] text-slate-500">
-                    بواسطة: <span class="text-slate-300">{{ t.user.email }}</span>
-                    <br/>
-                    بتاريخ: {{ t.created_at|date:"Y-m-d H:i" }}
-                </div>
-            </div>
-
-            <div class="flex gap-2 mt-8 pt-6 border-t border-white/5">
-                <div class="w-full space-y-4">
-                    <form action="{% url 'control_testimonial_moderate' t.id %}" method="post" class="space-y-2">
-                        {% csrf_token %}
-                        <input type="hidden" name="action" value="update_reply">
-                        <textarea name="admin_reply" class="auth-input !h-20 text-xs" placeholder="اكتب رد الإدارة هنا...">{{ t.admin_reply|default_if_none:"" }}</textarea>
-                        <button type="submit" class="btn btn-outline btn-sm w-full">تحديث الرد فقط</button>
-                    </form>
-
-                    <div class="flex gap-2">
-                        {% if not t.is_approved %}
-                        <form action="{% url 'control_testimonial_moderate' t.id %}" method="post" class="flex-grow">
-                            {% csrf_token %}
-                            <input type="hidden" name="action" value="approve">
-                            <input type="hidden" name="admin_reply" id="reply_val_{{ t.id }}">
-                            <button type="submit" class="btn btn-primary btn-sm w-full" onclick="document.getElementById('reply_val_{{ t.id }}').value = this.form.parentElement.previousElementSibling.querySelector('textarea').value">موافقة ونشر</button>
-                        </form>
-                        {% else %}
-                        <form action="{% url 'control_testimonial_moderate' t.id %}" method="post" class="flex-grow">
-                            {% csrf_token %}
-                            <input type="hidden" name="action" value="unapprove">
-                            <button type="submit" class="btn btn-outline btn-sm w-full">إخفاء</button>
-                        </form>
-                        {% endif %}
-                        
-                        <form action="{% url 'control_testimonial_moderate' t.id %}" method="post" onsubmit="return confirm('حذف نهائي؟')">
-                            {% csrf_token %}
-                            <input type="hidden" name="action" value="delete">
-                            <button type="submit" class="btn btn-danger btn-sm">حذف</button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
-        {% empty %}
-        <div class="col-span-full py-20 text-center glass-panel text-slate-500">
-            لا توجد تعليقات للمراجعة حالياً.
-        </div>
-        {% endfor %}
+    <div class="control-actions-bar flex flex-wrap gap-2">
+      <a href="?tab=products&status={{ status_filter }}" class="btn {% if active_tab == 'products' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">
+        <i class="fas fa-box-open ml-1"></i>
+        تقييمات المنتجات ({{ prod_total_count }})
+        {% if prod_pending_count %}<span style="margin-right: 6px; background: #f59e0b; color: #000; font-weight: 900; padding: 1px 7px; border-radius: 999px; font-size: 11px;">{{ prod_pending_count }}</span>{% endif %}
+      </a>
+      <a href="?tab=platform&status={{ status_filter }}" class="btn {% if active_tab == 'platform' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">
+        <i class="fas fa-store ml-1"></i>
+        تقييمات منصة رقميات ({{ plat_total_count }})
+        {% if plat_pending_count %}<span style="margin-right: 6px; background: #f59e0b; color: #000; font-weight: 900; padding: 1px 7px; border-radius: 999px; font-size: 11px;">{{ plat_pending_count }}</span>{% endif %}
+      </a>
     </div>
+  </div>
+
+  <!-- Status Filters -->
+  <div class="flex flex-wrap gap-2 mb-6">
+    <a href="?tab={{ active_tab }}&status=pending" class="btn {% if status_filter == 'pending' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">بانتظار الموافقة</a>
+    <a href="?tab={{ active_tab }}&status=approved" class="btn {% if status_filter == 'approved' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">المقبولة والمنشورة</a>
+    <a href="?tab={{ active_tab }}&status=rejected" class="btn {% if status_filter == 'rejected' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">المرفوضة</a>
+    <a href="?tab={{ active_tab }}&status=all" class="btn {% if status_filter == 'all' %}btn-primary{% else %}btn-outline{% endif %} btn-sm">الكل</a>
+  </div>
+
+  {% if active_tab == 'products' %}
+  <!-- Product Reviews Grid -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for rev in product_reviews %}
+    <div class="glass-panel p-6 flex flex-col justify-between gap-4">
+      <div class="space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div style="color: #f59e0b; font-size: 0.9rem;">
+            {% for i in "12345" %}
+            <i class="fas fa-star {% if forloop.counter > rev.rating %}opacity-25{% endif %}"></i>
+            {% endfor %}
+          </div>
+          {% if rev.status == 'approved' %}
+          <span class="badge success">مقبول ومنشور</span>
+          {% elif rev.status == 'rejected' %}
+          <span class="badge danger" style="background: rgba(239,68,68,0.16); color: #f87171;">مرفوض</span>
+          {% else %}
+          <span class="badge warning">بانتظار الموافقة</span>
+          {% endif %}
+        </div>
+
+        <div style="padding: 0.6rem 0.85rem; border-radius: 10px; background: rgba(59, 130, 246, 0.08); border: 1px solid rgba(59, 130, 246, 0.2);">
+          <div style="font-size: 0.85rem; font-weight: 800;">{{ rev.product.name }}</div>
+          {% if rev.order %}
+          <div style="font-size: 0.72rem; opacity: 0.78;">طلب موثق رقم #{{ rev.order.id|stringformat:"s"|slice:":8" }}</div>
+          {% endif %}
+        </div>
+
+        <p style="font-size: 0.92rem; line-height: 1.65;">«{{ rev.comment }}»</p>
+
+        <div style="font-size: 0.75rem; opacity: 0.75;">
+          <div>المشتري: <strong>{{ rev.user.display_name|default:rev.user.email }}</strong> ({{ rev.user.email }})</div>
+          <div>التاريخ: {{ rev.created_at|date:"Y-m-d H:i" }}</div>
+        </div>
+      </div>
+
+      <div style="border-top: 1px solid rgba(148, 163, 184, 0.16); padding-top: 0.9rem; display: flex; flex-direction: column; gap: 0.65rem;">
+        <form action="{% url 'control_product_review_moderate' rev.id %}" method="post" class="space-y-2">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="update_note">
+          <input type="hidden" name="back_status" value="{{ status_filter }}">
+          <textarea name="admin_note" id="pnote_{{ rev.id }}" class="auth-input !h-16 text-xs" placeholder="رد رسمي أو ملاحظة على تقييم المنتج...">{{ rev.admin_note|default_if_none:"" }}</textarea>
+          <button type="submit" class="btn btn-outline btn-sm w-full">حفظ الرد فقط</button>
+        </form>
+
+        <div class="flex flex-wrap gap-2">
+          {% if rev.status != 'approved' %}
+          <form action="{% url 'control_product_review_moderate' rev.id %}" method="post" class="flex-grow">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="approve">
+            <input type="hidden" name="back_status" value="{{ status_filter }}">
+            <input type="hidden" name="admin_note" id="pnote_app_{{ rev.id }}">
+            <button type="submit" class="btn btn-primary btn-sm w-full" onclick="document.getElementById('pnote_app_{{ rev.id }}').value = document.getElementById('pnote_{{ rev.id }}').value">موافقة ونشر</button>
+          </form>
+          {% endif %}
+
+          {% if rev.status != 'rejected' %}
+          <form action="{% url 'control_product_review_moderate' rev.id %}" method="post" class="flex-grow">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reject">
+            <input type="hidden" name="back_status" value="{{ status_filter }}">
+            <input type="hidden" name="admin_note" id="pnote_rej_{{ rev.id }}">
+            <button type="submit" class="btn btn-outline btn-sm w-full" onclick="document.getElementById('pnote_rej_{{ rev.id }}').value = document.getElementById('pnote_{{ rev.id }}').value">رفض وإخفاء</button>
+          </form>
+          {% endif %}
+
+          <form action="{% url 'control_product_review_moderate' rev.id %}" method="post" onsubmit="return confirm('حذف تقييم المنتج نهائياً؟')">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="back_status" value="{{ status_filter }}">
+            <button type="submit" class="btn btn-danger btn-sm">حذف</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="col-span-full py-16 text-center glass-panel" style="opacity: 0.72;">
+      لا توجد تقييمات منتجات ضمن هذا التصنيف حالياً.
+    </div>
+    {% endfor %}
+  </div>
+
+  {% else %}
+  <!-- Platform Testimonials Grid -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    {% for t in testimonials %}
+    <div class="glass-panel p-6 flex flex-col justify-between gap-4">
+      <div class="space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div style="color: #f59e0b; font-size: 0.9rem;">
+            {% for i in "12345" %}
+            <i class="fas fa-star {% if forloop.counter > t.rating %}opacity-25{% endif %}"></i>
+            {% endfor %}
+          </div>
+          {% if t.moderation_status == 'approved' or t.is_approved %}
+          <span class="badge success">مقبول ومنشور</span>
+          {% elif t.moderation_status == 'rejected' %}
+          <span class="badge danger" style="background: rgba(239,68,68,0.16); color: #f87171;">مرفوض</span>
+          {% else %}
+          <span class="badge warning">بانتظار الموافقة</span>
+          {% endif %}
+        </div>
+
+        <p style="font-size: 0.95rem; font-weight: 600; line-height: 1.65;">«{{ t.text }}»</p>
+
+        <div style="font-size: 0.75rem; opacity: 0.75;">
+          <div>العميل: <strong>{{ t.user.display_name|default:t.user.email }}</strong> ({{ t.user.email }})</div>
+          <div>الاسم الظاهر: {% if t.display_name_publicly %}عام{% else %}عميل سري{% endif %} • {{ t.created_at|date:"Y-m-d H:i" }}</div>
+        </div>
+      </div>
+
+      <div style="border-top: 1px solid rgba(148, 163, 184, 0.16); padding-top: 0.9rem; display: flex; flex-direction: column; gap: 0.65rem;">
+        <form action="{% url 'control_testimonial_moderate' t.id %}" method="post" class="space-y-2">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="update_reply">
+          <input type="hidden" name="back_status" value="{{ status_filter }}">
+          <textarea name="admin_reply" id="treply_{{ t.id }}" class="auth-input !h-16 text-xs" placeholder="اكتب رد الإدارة على تقييم المنصة...">{{ t.admin_reply|default_if_none:"" }}</textarea>
+          <button type="submit" class="btn btn-outline btn-sm w-full">تحديث الرد فقط</button>
+        </form>
+
+        <div class="flex flex-wrap gap-2">
+          {% if not t.is_approved %}
+          <form action="{% url 'control_testimonial_moderate' t.id %}" method="post" class="flex-grow">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="approve">
+            <input type="hidden" name="back_status" value="{{ status_filter }}">
+            <input type="hidden" name="admin_reply" id="treply_app_{{ t.id }}">
+            <button type="submit" class="btn btn-primary btn-sm w-full" onclick="document.getElementById('treply_app_{{ t.id }}').value = document.getElementById('treply_{{ t.id }}').value">موافقة ونشر</button>
+          </form>
+          {% endif %}
+
+          {% if t.moderation_status != 'rejected' %}
+          <form action="{% url 'control_testimonial_moderate' t.id %}" method="post" class="flex-grow">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="reject">
+            <input type="hidden" name="back_status" value="{{ status_filter }}">
+            <input type="hidden" name="admin_reply" id="treply_rej_{{ t.id }}">
+            <button type="submit" class="btn btn-outline btn-sm w-full" onclick="document.getElementById('treply_rej_{{ t.id }}').value = document.getElementById('treply_{{ t.id }}').value">رفض وإخفاء</button>
+          </form>
+          {% endif %}
+
+          <form action="{% url 'control_testimonial_moderate' t.id %}" method="post" onsubmit="return confirm('حذف التقييم نهائياً؟')">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="back_status" value="{{ status_filter }}">
+            <button type="submit" class="btn btn-danger btn-sm">حذف</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    {% empty %}
+    <div class="col-span-full py-16 text-center glass-panel" style="opacity: 0.72;">
+      لا توجد تقييمات منصة ضمن هذا التصنيف حالياً.
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

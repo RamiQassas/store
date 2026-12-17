@@ -697,6 +697,101 @@
 
   </div>
 
+  <!-- Verified Buyer Reviews Section (5-Star Rating & Written Experience) -->
+  <section id="product-reviews" class="rq-section" style="margin-top: 2.25rem;">
+    <div style="background: var(--rq-surface-card); border: 1px solid var(--rq-border); border-radius: 22px; padding: 1.5rem;">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--rq-border); margin-bottom: 1.25rem;">
+        <div>
+          <h2 style="font-size: 1.2rem; font-weight: 900; color: var(--rq-navy); margin: 0 0 0.25rem;">تقييمات المشترين للمنتج</h2>
+          <p style="font-size: 0.8rem; color: var(--rq-text-muted); margin: 0;">تقييمات حقيقية من عملاء اشتروا هذا المنتج وتتم مراجعتها قبل النشر</p>
+        </div>
+        <div style="display: inline-flex; align-items: center; gap: 0.75rem; padding: 0.55rem 1rem; border-radius: 14px; background: var(--rq-bg-elevated); border: 1px solid var(--rq-border);">
+          <div style="font-size: 1.35rem; font-weight: 900; color: #f59e0b; font-family: monospace;">{{ avg_rating|default:"0.0" }} ★</div>
+          <div style="font-size: 0.78rem; color: var(--rq-text-secondary); font-weight: 700;">({{ reviews_count|default:0 }} تقييم معتمد)</div>
+        </div>
+      </div>
+
+      {% if can_review %}
+      <form action="{% url 'site_submit_product_review' product.id %}" method="post" style="background: var(--rq-bg-body); border: 1px solid var(--rq-border); border-radius: 16px; padding: 1.15rem; margin-bottom: 1.4rem;">
+        {% csrf_token %}
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem; margin-bottom: 0.8rem;">
+          <strong style="font-size: 0.92rem; color: var(--rq-navy);">
+            {% if user_review %}تعديل تقييمك السابق لهذا المنتج{% else %}أضف تقييمك لهذا المنتج (مشتري موثق){% endif %}
+          </strong>
+          {% if user_review %}
+          <span style="font-size: 0.74rem; padding: 0.25rem 0.65rem; border-radius: 999px; background: var(--rq-primary-soft); color: var(--rq-primary-light); font-weight: 800;">
+            حالة تقييمك الحالي: {% if user_review.status == 'approved' %}منشور{% elif user_review.status == 'rejected' %}مرفوض{% else %}بانتظار مراجعة الإدارة{% endif %}
+          </span>
+          {% endif %}
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.85rem; flex-wrap: wrap;">
+          <span style="font-size: 0.8rem; font-weight: 700; color: var(--rq-text-secondary);">التقييم من 5 نجوم:</span>
+          <div id="rq-star-picker" style="display: inline-flex; gap: 0.35rem; direction: ltr;">
+            {% for star_n in "12345" %}
+            <label style="cursor: pointer; font-size: 1.35rem; color: #f59e0b;">
+              <input type="radio" name="rating" value="{{ forloop.counter }}" {% if user_review and user_review.rating == forloop.counter %}checked{% elif not user_review and forloop.counter == 5 %}checked{% endif %} style="display: none;" onchange="updateStarPicker(this.value)">
+              <i class="fas fa-star rq-star-icon" data-val="{{ forloop.counter }}"></i>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <textarea name="comment" required minlength="5" rows="3" placeholder="اكتب وصفاً صادقاً لتجربتك مع الجهاز وجودته وسرعة التوصيل..." style="width: 100%; border-radius: 12px; border: 1px solid var(--rq-border); background: var(--rq-surface-card); color: var(--rq-text-primary); padding: 0.75rem 0.9rem; font-size: 0.86rem; resize: vertical; margin-bottom: 0.75rem;">{{ user_review.comment|default_if_none:"" }}</textarea>
+
+        <button type="submit" style="display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.65rem 1.35rem; border-radius: 12px; background: var(--rq-primary); color: #fff; border: none; font-weight: 800; font-size: 0.85rem; cursor: pointer;">
+          <i class="fas fa-paper-plane"></i>
+          <span>إرسال التقييم للمراجعة</span>
+        </button>
+      </form>
+      <script>
+        function updateStarPicker(val) {
+          var v = parseInt(val || '5', 10);
+          document.querySelectorAll('#rq-star-picker .rq-star-icon').forEach(function(el) {
+            var n = parseInt(el.getAttribute('data-val'), 10);
+            el.style.opacity = n <= v ? '1' : '0.25';
+          });
+        }
+        document.addEventListener('DOMContentLoaded', function() {
+          var chk = document.querySelector('#rq-star-picker input[type="radio"]:checked');
+          updateStarPicker(chk ? chk.value : 5);
+        });
+      </script>
+      {% endif %}
+
+      {% if approved_reviews %}
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0.9rem;">
+        {% for rev in approved_reviews %}
+        <div style="background: var(--rq-bg-body); border: 1px solid var(--rq-border); border-radius: 14px; padding: 1rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem;">
+            <strong style="font-size: 0.84rem; color: var(--rq-navy);">
+              <i class="fas fa-badge-check" style="color: #10b981; margin-left: 4px;"></i>
+              {{ rev.user.display_name|default:rev.user.get_full_name|default:"عميل رقميات" }}
+            </strong>
+            <span style="color: #f59e0b; font-size: 0.8rem;">
+              {% for s in "12345" %}
+              <i class="fas fa-star" style="{% if forloop.counter > rev.rating %}opacity: 0.22;{% endif %}"></i>
+              {% endfor %}
+            </span>
+          </div>
+          <p style="font-size: 0.84rem; color: var(--rq-text-primary); line-height: 1.65; margin: 0 0 0.5rem;">{{ rev.comment }}</p>
+          {% if rev.admin_note %}
+          <div style="font-size: 0.75rem; color: var(--rq-text-secondary); background: var(--rq-surface-card); padding: 0.45rem 0.65rem; border-radius: 8px; border-right: 3px solid var(--rq-primary); margin-bottom: 0.4rem;">
+            <strong style="color: var(--rq-primary-light);">رد رقميات:</strong> {{ rev.admin_note }}
+          </div>
+          {% endif %}
+          <div style="font-size: 0.72rem; color: var(--rq-text-muted);">{{ rev.created_at|date:"Y-m-d" }} • مشتري موثق</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div style="text-align: center; padding: 1.25rem; color: var(--rq-text-muted); font-size: 0.85rem;">
+        لا توجد تقييمات معتمدة لهذا المنتج حتى الآن.{% if not can_review %} يمكنك تقييم المنتج فور شرائه وتأكيد طلبك.{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
   <!-- Related Products Section -->
   {% if related_products %}
   <section class="rq-section" style="margin-top: 2.5rem;">

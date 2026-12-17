@@ -259,6 +259,11 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
             }
         }
 
+        val legalMetaObj = root.optJSONObject("legal_meta")
+        val socialLinks = parseSocialLinksArray(root.optJSONArray("social_links") ?: legalMetaObj?.optJSONArray("social_links"))
+        val platformReviews = parsePlatformReviewsArray(root.optJSONArray("platform_reviews"))
+        val parsedLegalMeta = parseLegalPagesJson(legalMetaObj ?: JSONObject(), socialLinks)
+
         return HomeFeedData(
             sypRate = sypRate,
             banners = banners,
@@ -272,7 +277,71 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
             gateways = gateways,
             shippingGovernorates = shippingGovernorates,
             quickAmountsUsd = quickUsd,
-            quickAmountsSyp = quickSyp
+            quickAmountsSyp = quickSyp,
+            socialLinks = socialLinks,
+            platformReviews = platformReviews,
+            legalMeta = parsedLegalMeta
+        )
+    }
+
+    fun parseSocialLinksArray(arr: JSONArray?): List<SocialLinkModel> {
+        if (arr == null) return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val url = obj.optString("url").trim()
+                val name = obj.optString("name").trim()
+                if (url.isNotEmpty() && name.isNotEmpty()) {
+                    add(
+                        SocialLinkModel(
+                            id = obj.optString("id", "s_$i"),
+                            name = name,
+                            url = url,
+                            iconClass = obj.optString("icon_class")
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun parsePlatformReviewsArray(arr: JSONArray?): List<PlatformReviewModel> {
+        if (arr == null) return emptyList()
+        return buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                add(
+                    PlatformReviewModel(
+                        id = obj.optString("id", "pr_$i"),
+                        authorName = obj.optString("author_name", "عميل رقميات"),
+                        rating = obj.optInt("rating", 5).coerceIn(1, 5),
+                        text = obj.optString("text"),
+                        adminReply = obj.optString("admin_reply"),
+                        createdAt = obj.optString("created_at")
+                    )
+                )
+            }
+        }
+    }
+
+    fun parseLegalPagesJson(j: JSONObject, fallbackSocial: List<SocialLinkModel> = emptyList()): LegalPagesModel {
+        val social = parseSocialLinksArray(j.optJSONArray("social_links")).ifEmpty { fallbackSocial }
+        return LegalPagesModel(
+            storeName = j.optString("store_name", "منصة رقميات | RAQAMIYAT"),
+            legalEntity = j.optString("legal_entity", "مؤسسة رامي قصاص بن ماهر"),
+            crNumber = j.optString("cr_number", "98580"),
+            crCity = j.optString("cr_city", "حلب — الجمهورية العربية السورية"),
+            centerAddress = j.optString("center_address", "حلب — الأنصاري الشرقي — جانب حلويات الأفراح"),
+            mailingAddress = j.optString("mailing_address", "حلب — الفرقان — مكتب المرن رقم 20 ضمن منطقة A"),
+            mapUrl = j.optString("map_url", "https://maps.app.goo.gl/DhoKs6niQfkYPmKb9"),
+            officialUrl = j.optString("official_url", "https://raqamiyatapp.com"),
+            supportEmail = j.optString("support_email", "raqamiyatapp@gmail.com"),
+            aboutUs = j.optString("about_us"),
+            privacyPolicy = j.optString("privacy_policy"),
+            termsOfService = j.optString("terms_of_service"),
+            deliveryPolicy = j.optString("delivery_policy"),
+            refundPolicy = j.optString("refund_policy"),
+            socialLinks = social
         )
     }
 
@@ -396,6 +465,8 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
             isSale = p.optBoolean("is_sale", false),
             isOutOfStock = p.optBoolean("is_out_of_stock", false),
             deliveryTimeDisplay = p.optString("delivery_time_display", "شحن وتوصيل سريع"),
+            avgRating = p.optDouble("avg_rating", 0.0),
+            reviewsCount = p.optInt("reviews_count", 0),
             formFields = fields,
             variants = variants
         )

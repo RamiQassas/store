@@ -1,5 +1,7 @@
 package com.raqamiyat.app.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
@@ -659,6 +661,216 @@ fun HomeScreen(
                                 }
                             }
                             Icon(Icons.Filled.ChevronLeft, contentDescription = null, tint = RaqTextMuted, modifier = Modifier.size(20.dp))
+                        }
+                    }
+
+                    // 9. Platform Reviews & Testimonials Showcase (Always Synced with Admin Approvals)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("آراء عملاء رقميات", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text("تقييمات حقيقية ومعتمدة لخدمات المنصة", color = RaqTextMuted, fontSize = 11.5.sp)
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(RaqRadius.pill),
+                                color = RaqGold.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.4f)),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(RaqRadius.pill))
+                                    .bounceClick { viewModel.openPlatformReviewDialog(true) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Filled.Star, contentDescription = null, tint = RaqGold, modifier = Modifier.size(14.dp))
+                                    Text("قيّم المنصة", color = RaqGold, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                                }
+                            }
+                        }
+
+                        if (feed.platformReviews.isNotEmpty()) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(feed.platformReviews, key = { "plat_${it.id}" }) { rev ->
+                                    Surface(
+                                        shape = RoundedCornerShape(RaqRadius.lg),
+                                        color = RaqCardSurface,
+                                        border = BorderStroke(0.8.dp, RaqCardStroke),
+                                        modifier = Modifier.width(265.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    repeat(5) { idx ->
+                                                        Icon(
+                                                            Icons.Filled.Star,
+                                                            contentDescription = null,
+                                                            tint = if (idx < rev.rating) RaqGold else RaqTextMuted.copy(alpha = 0.25f),
+                                                            modifier = Modifier.size(14.dp)
+                                                        )
+                                                    }
+                                                }
+                                                Text(rev.createdAt, color = RaqTextMuted, fontSize = 10.5.sp)
+                                            }
+                                            Text(
+                                                text = "«${rev.text}»",
+                                                color = RaqTextPrimary,
+                                                fontSize = 12.5.sp,
+                                                lineHeight = 19.sp,
+                                                maxLines = 4,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (rev.adminReply.isNotBlank()) {
+                                                Text(
+                                                    text = "رد رقميات: ${rev.adminReply}",
+                                                    color = RaqCyan,
+                                                    fontSize = 11.sp,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            Text(rev.authorName, color = RaqEmerald, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(RaqRadius.lg),
+                                color = RaqCardSurface,
+                                border = BorderStroke(0.8.dp, RaqCardStroke),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(RaqRadius.lg))
+                                    .bounceClick { viewModel.openPlatformReviewDialog(true) }
+                            ) {
+                                Text(
+                                    text = "شاركنا تقييمك وتجربتك مع منصة رقميات الآن ⭐",
+                                    color = RaqTextSecondary,
+                                    fontSize = 12.5.sp,
+                                    modifier = Modifier.padding(14.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    // 10. Official Corporate Identity, Center Address, Maps & Social Media Footer
+                    val meta = if (feed.legalMeta.centerAddress.isNotBlank()) feed.legalMeta else uiState.legalPages
+                    val socialItems = feed.socialLinks.ifEmpty { uiState.legalPages.socialLinks }
+                    Surface(
+                        shape = RoundedCornerShape(RaqRadius.xl),
+                        color = RaqCardSurface,
+                        border = BorderStroke(0.8.dp, RaqCardStroke)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(meta.legalEntity, color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
+                            Text(
+                                text = "منصة رقميات (RAQAMIYAT) • سجل تجاري مسجل في حلب رقم ${meta.crNumber}",
+                                color = RaqGold,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp
+                            )
+
+                            Surface(
+                                shape = RoundedCornerShape(RaqRadius.md),
+                                color = RaqObsidian.copy(alpha = 0.55f),
+                                border = BorderStroke(0.8.dp, RaqEmerald.copy(alpha = 0.35f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(RaqRadius.md))
+                                    .clickable {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(meta.mapUrl)))
+                                        }
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(Icons.Filled.LocationOn, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(20.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("مركز رقميات (اضغط للموقع على الخريطة ↗)", color = RaqEmerald, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                                        Text(meta.centerAddress, color = RaqTextPrimary, fontSize = 12.sp)
+                                        Text("عنوان المراسلة: ${meta.mailingAddress}", color = RaqTextSecondary, fontSize = 11.sp)
+                                    }
+                                }
+                            }
+
+                            if (socialItems.isNotEmpty()) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("تواصل معنا عبر القنوات الرسمية:", color = RaqTextMuted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        items(socialItems, key = { "home_soc_${it.id}" }) { link ->
+                                            Surface(
+                                                shape = RoundedCornerShape(RaqRadius.pill),
+                                                color = RaqObsidian,
+                                                border = BorderStroke(0.8.dp, RaqCardStroke),
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(RaqRadius.pill))
+                                                    .clickable {
+                                                        runCatching {
+                                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)))
+                                                        }
+                                                    }
+                                            ) {
+                                                Text(
+                                                    text = link.name,
+                                                    color = RaqCyan,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.5.sp,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Synced Legal Quick Pills
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val docs = listOf(
+                                    "about" to "من نحن",
+                                    "privacy" to "الخصوصية",
+                                    "terms" to "الشروط والأحكام",
+                                    "delivery" to "الشحن والتوصيل",
+                                    "refund" to "الاستبدال والضمان"
+                                )
+                                items(docs, key = { "leg_${it.first}" }) { (docKey, docTitle) ->
+                                    Surface(
+                                        shape = RoundedCornerShape(RaqRadius.pill),
+                                        color = RaqObsidian.copy(alpha = 0.7f),
+                                        border = BorderStroke(0.7.dp, RaqBorderSubtle),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(RaqRadius.pill))
+                                            .clickable { viewModel.setLegalDoc(docKey) }
+                                    ) {
+                                        Text(
+                                            text = docTitle,
+                                            color = RaqTextSecondary,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -2053,6 +2265,175 @@ fun ProductDetailScreen(
                         ) {
                             Text("التوصيل والضمان", color = RaqGold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Text(product.instructions, color = RaqTextSecondary, fontSize = 13.5.sp, lineHeight = 20.sp)
+                        }
+                    }
+                }
+
+                // Verified Buyer 5-Star Product Reviews Section
+                val revBundle = uiState.selectedProductReviews
+                val displayAvg = revBundle?.avgRating ?: product.avgRating
+                val displayCnt = revBundle?.reviewsCount ?: product.reviewsCount
+                var ratingInput by remember(product.id, revBundle?.userReview?.rating) {
+                    mutableIntStateOf(revBundle?.userReview?.rating ?: 5)
+                }
+                var reviewCommentInput by remember(product.id, revBundle?.userReview?.comment) {
+                    mutableStateOf(revBundle?.userReview?.comment.orEmpty())
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(RaqRadius.lg),
+                    color = RaqCardSurface,
+                    border = BorderStroke(0.8.dp, RaqCardStroke)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text("تقييمات المشترين للمنتج", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 15.5.sp)
+                                Text("تخضع لمراجعة الإدارة قبل النشر", color = RaqTextMuted, fontSize = 11.sp)
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(RaqRadius.pill),
+                                color = RaqGold.copy(alpha = 0.14f)
+                            ) {
+                                Text(
+                                    text = String.format(java.util.Locale.US, "%.1f ★ (%d)", displayAvg, displayCnt),
+                                    color = RaqGold,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+
+                        if (revBundle?.canReview == true) {
+                            Surface(
+                                shape = RoundedCornerShape(RaqRadius.md),
+                                color = RaqObsidian.copy(alpha = 0.65f),
+                                border = BorderStroke(0.8.dp, RaqBorderSubtle)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = if (revBundle.userReview != null) "تعديل تقييمك للمنتج" else "قيّم هذا المنتج (مشتري موثق)",
+                                            color = RaqTextPrimary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.5.sp
+                                        )
+                                        revBundle.userReview?.let { ur ->
+                                            val stText = when (ur.moderationStatus) {
+                                                "approved" -> "منشور"
+                                                "rejected" -> "مرفوض"
+                                                else -> "بانتظار المراجعة"
+                                            }
+                                            Text(stText, color = RaqCyan, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                                        }
+                                    }
+
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        for (s in 1..5) {
+                                            IconButton(
+                                                onClick = { ratingInput = s },
+                                                modifier = Modifier.size(34.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Filled.Star,
+                                                    contentDescription = null,
+                                                    tint = if (s <= ratingInput) RaqGold else RaqTextMuted.copy(alpha = 0.3f),
+                                                    modifier = Modifier.size(26.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    OutlinedTextField(
+                                        value = reviewCommentInput,
+                                        onValueChange = { reviewCommentInput = it },
+                                        label = { Text("اكتب تجربتك مع المنتج") },
+                                        placeholder = { Text("اذكر رأيك في الجودة، الأداء، وسرعة التوصيل...") },
+                                        minLines = 2,
+                                        maxLines = 4,
+                                        shape = RoundedCornerShape(RaqRadius.md),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+
+                                    Button(
+                                        onClick = { viewModel.submitProductReview(product.id, ratingInput, reviewCommentInput) },
+                                        enabled = !uiState.isReviewSubmitBusy,
+                                        shape = RoundedCornerShape(RaqRadius.pill),
+                                        colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = if (uiState.isReviewSubmitBusy) "جاري الإرسال..." else "إرسال التقييم للمراجعة",
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (uiState.isProductReviewsLoading && revBundle == null) {
+                            Text("جاري تحميل التقييمات...", color = RaqTextMuted, fontSize = 12.sp)
+                        } else if (revBundle != null && revBundle.reviews.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                revBundle.reviews.forEach { rev ->
+                                    Surface(
+                                        shape = RoundedCornerShape(RaqRadius.md),
+                                        color = RaqObsidian.copy(alpha = 0.45f)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(rev.authorName, color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                    repeat(5) { idx ->
+                                                        Icon(
+                                                            Icons.Filled.Star,
+                                                            contentDescription = null,
+                                                            tint = if (idx < rev.rating) RaqGold else RaqTextMuted.copy(alpha = 0.25f),
+                                                            modifier = Modifier.size(13.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Text(rev.comment, color = RaqTextSecondary, fontSize = 12.5.sp, lineHeight = 19.sp)
+                                            if (rev.adminNote.isNotBlank()) {
+                                                Text("رد رقميات: ${rev.adminNote}", color = RaqCyan, fontSize = 11.5.sp)
+                                            }
+                                            Text("${rev.createdAt} • مشتري موثق", color = RaqTextMuted, fontSize = 10.5.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Text(
+                                text = "لا توجد تقييمات معتمدة لهذا المنتج حتى الآن.",
+                                color = RaqTextMuted,
+                                fontSize = 12.sp
+                            )
                         }
                     }
                 }

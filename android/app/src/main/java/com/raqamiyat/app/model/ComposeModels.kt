@@ -71,8 +71,44 @@ data class ProductModel(
     val isSale: Boolean,
     val isOutOfStock: Boolean,
     val deliveryTimeDisplay: String,
+    val avgRating: Double = 0.0,
+    val reviewsCount: Int = 0,
     val formFields: List<FormFieldModel> = emptyList(),
     val variants: List<VariantModel> = emptyList()
+)
+
+data class SocialLinkModel(
+    val id: String,
+    val name: String,
+    val url: String,
+    val iconClass: String = ""
+)
+
+data class PlatformReviewModel(
+    val id: String,
+    val authorName: String,
+    val rating: Int,
+    val text: String,
+    val adminReply: String = "",
+    val createdAt: String = ""
+)
+
+data class ProductReviewModel(
+    val id: String,
+    val authorName: String,
+    val rating: Int,
+    val comment: String,
+    val adminNote: String = "",
+    val createdAt: String = "",
+    val moderationStatus: String = "approved"
+)
+
+data class ProductReviewsBundle(
+    val avgRating: Double = 0.0,
+    val reviewsCount: Int = 0,
+    val canReview: Boolean = false,
+    val userReview: ProductReviewModel? = null,
+    val reviews: List<ProductReviewModel> = emptyList()
 )
 
 data class AreaShippingModel(
@@ -194,7 +230,10 @@ data class HomeFeedData(
     val gateways: List<GatewayModel>,
     val shippingGovernorates: List<GovernorateShippingModel> = emptyList(),
     val quickAmountsUsd: List<String> = emptyList(),
-    val quickAmountsSyp: List<String> = emptyList()
+    val quickAmountsSyp: List<String> = emptyList(),
+    val socialLinks: List<SocialLinkModel> = emptyList(),
+    val platformReviews: List<PlatformReviewModel> = emptyList(),
+    val legalMeta: LegalPagesModel = LegalPagesModel()
 )
 
 data class CartEntry(
@@ -347,12 +386,21 @@ data class AppNotificationModel(
 )
 
 data class LegalPagesModel(
-    val storeName: String = "متجر رقميات | Raqamiyat",
+    val storeName: String = "منصة رقميات | RAQAMIYAT",
+    val legalEntity: String = "مؤسسة رامي قصاص بن ماهر",
+    val crNumber: String = "98580",
+    val crCity: String = "حلب — الجمهورية العربية السورية",
+    val centerAddress: String = "حلب — الأنصاري الشرقي — جانب حلويات الأفراح",
+    val mailingAddress: String = "حلب — الفرقان — مكتب المرن رقم 20 ضمن منطقة A",
+    val mapUrl: String = "https://maps.app.goo.gl/DhoKs6niQfkYPmKb9",
     val officialUrl: String = "https://raqamiyatapp.com",
     val supportEmail: String = "raqamiyatapp@gmail.com",
+    val aboutUs: String = "",
     val privacyPolicy: String = "",
     val termsOfService: String = "",
-    val refundPolicy: String = ""
+    val deliveryPolicy: String = "",
+    val refundPolicy: String = "",
+    val socialLinks: List<SocialLinkModel> = emptyList()
 )
 
 data class SupportChatMessageModel(

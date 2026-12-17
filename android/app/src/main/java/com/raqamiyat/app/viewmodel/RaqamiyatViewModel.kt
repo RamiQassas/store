@@ -73,7 +73,11 @@ data class RaqamiyatUiState(
     val supportMessages: List<SupportChatMessageModel> = emptyList(),
     val isSupportChatBusy: Boolean = false,
     val legalPages: LegalPagesModel = LegalPagesModel(),
-    val activeLegalDoc: String? = null, // privacy, terms, refund, contact
+    val activeLegalDoc: String? = null, // about, privacy, terms, delivery, refund, contact
+    val selectedProductReviews: ProductReviewsBundle? = null,
+    val isProductReviewsLoading: Boolean = false,
+    val isReviewSubmitBusy: Boolean = false,
+    val showPlatformReviewDialog: Boolean = false,
     val fallbackWebUrl: String? = null,
     val fallbackWebTitle: String = "",
     val availableUpdate: AppVersionInfo? = null,
@@ -380,6 +384,10 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
                 _uiState.update { it.copy(pendingOtpState = null) }
                 true
             }
+            s.showPlatformReviewDialog -> {
+                _uiState.update { it.copy(showPlatformReviewDialog = false) }
+                true
+            }
             s.showAuthScreen -> {
                 _uiState.update { it.copy(showAuthScreen = false) }
                 true
@@ -601,19 +609,8 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         safeLaunch {
             val res = api.requestJson("/api/app/legal/")
             if (res.isOk) {
-                val j = res.json
-                _uiState.update {
-                    it.copy(
-                        legalPages = LegalPagesModel(
-                            storeName = j.optString("store_name", "متجر رقميات | Raqamiyat"),
-                            officialUrl = j.optString("official_url", "https://raqamiyatapp.com"),
-                            supportEmail = j.optString("support_email", "raqamiyatapp@gmail.com"),
-                            privacyPolicy = j.optString("privacy_policy"),
-                            termsOfService = j.optString("terms_of_service"),
-                            refundPolicy = j.optString("refund_policy")
-                        )
-                    )
-                }
+                val parsed = api.parseLegalPagesJson(res.json, _uiState.value.homeFeed?.socialLinks.orEmpty())
+                _uiState.update { it.copy(legalPages = parsed) }
             }
         }
     }
@@ -655,27 +652,131 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
 
     // ─── Products, Categories, Search, Filter, Sort & Favorites ─────────
     fun openProduct(product: ProductModel) {
-        _uiState.update { it.copy(selectedProduct = product) }
+        _uiState.update { it.copy(selectedProduct = product, selectedProductReviews = null) }
+        fetchProductReviews(product.id)
     }
 
     fun openProductById(productId: String) {
         val found = _uiState.value.homeFeed?.allProducts?.firstOrNull { it.id == productId }
         if (found != null) {
-            _uiState.update { it.copy(selectedProduct = found) }
+            openProduct(found)
         } else {
             safeLaunch {
                 val res = api.requestJson("/api/app/home/")
                 if (res.isOk) {
                     val parsed = api.parseHomeFeedJson(res.json)
                     val p = parsed.allProducts.firstOrNull { it.id == productId }
-                    _uiState.update { it.copy(homeFeed = parsed, selectedProduct = p) }
+                    _uiState.update { it.copy(homeFeed = parsed, selectedProduct = p, selectedProductReviews = null) }
+                    if (p != null) fetchProductReviews(p.id)
                 }
             }
         }
     }
 
     fun closeProductDetail() {
-        _uiState.update { it.copy(selectedProduct = null) }
+        _uiState.update { it.copy(selectedProduct = null, selectedProductReviews = null) }
+    }
+
+    fun fetchProductReviews(productId: String) {
+        _uiState.update { it.copy(isProductReviewsLoading = true) }
+        safeLaunch {
+            val res = api.requestJson("/api/app/products/$productId/reviews/")
+            if (res.isOk) {
+                val j = res.json
+                val listArr = j.optJSONArray("reviews") ?: JSONArray()
+                val reviews = buildList {
+                    for (i in 0 until listArr.length()) {
+                        val r = listArr.optJSONObject(i) ?: continue
+                        add(
+                            ProductReviewModel(
+                                id = r.optString("id", "rv_$i"),
+                                authorName = r.optString("author_name", "عميل رقميات"),
+                                rating = r.optInt("rating", 5).coerceIn(1, 5),
+                                comment = r.optString("comment"),
+                                adminNote = r.optString("admin_note"),
+                                createdAt = r.optString("created_at")
+                            )
+                        )
+                    }
+                }
+                val uObj = j.optJSONObject("user_review")
+                val userRev = if (uObj != null) {
+                    ProductReviewModel(
+                        id = uObj.optString("id"),
+                        authorName = "تقييمك",
+                        rating = uObj.optInt("rating", 5).coerceIn(1, 5),
+                        comment = uObj.optString("comment"),
+                        moderationStatus = uObj.optString("moderation_status", "pending")
+                    )
+                } else null
+                _uiState.update {
+                    it.copy(
+                        isProductReviewsLoading = false,
+                        selectedProductReviews = ProductReviewsBundle(
+                            avgRating = j.optDouble("avg_rating", 0.0),
+                            reviewsCount = j.optInt("reviews_count", reviews.size),
+                            canReview = j.optBoolean("can_review", false),
+                            userReview = userRev,
+                            reviews = reviews
+                        )
+                    )
+                }
+            } else {
+                _uiState.update { it.copy(isProductReviewsLoading = false) }
+            }
+        }
+    }
+
+    fun submitProductReview(productId: String, rating: Int, comment: String) {
+        val clean = comment.trim()
+        if (clean.length < 5) {
+            showToast("يرجى كتابة وصف لتجربتك مع المنتج (5 أحرف على الأقل).")
+            return
+        }
+        _uiState.update { it.copy(isReviewSubmitBusy = true) }
+        safeLaunch {
+            val payload = JSONObject().put("rating", rating.coerceIn(1, 5)).put("comment", clean)
+            val res = api.requestJson("/api/app/products/$productId/reviews/", method = "POST", bodyJson = payload)
+            _uiState.update { it.copy(isReviewSubmitBusy = false) }
+            if (res.isOk) {
+                showToast(res.json.optString("message", "تم إرسال تقييمك للمراجعة بنجاح."))
+                fetchProductReviews(productId)
+            } else {
+                showToast(res.json.optString("message", "تعذر إرسال التقييم حالياً."))
+            }
+        }
+    }
+
+    fun openPlatformReviewDialog(show: Boolean) {
+        if (show && !_uiState.value.isAuthenticated) {
+            showToast("يرجى تسجيل الدخول لإضافة تقييمك للمنصة.")
+            openAuthScreen("login")
+            return
+        }
+        _uiState.update { it.copy(showPlatformReviewDialog = show) }
+    }
+
+    fun submitPlatformReview(rating: Int, text: String, displayNamePublicly: Boolean) {
+        val clean = text.trim()
+        if (clean.length < 5) {
+            showToast("يرجى كتابة رأيك حول المنصة (5 أحرف على الأقل).")
+            return
+        }
+        _uiState.update { it.copy(isReviewSubmitBusy = true) }
+        safeLaunch {
+            val payload = JSONObject()
+                .put("rating", rating.coerceIn(1, 5))
+                .put("text", clean)
+                .put("display_name_publicly", displayNamePublicly)
+            val res = api.requestJson("/api/app/testimonials/", method = "POST", bodyJson = payload)
+            _uiState.update { it.copy(isReviewSubmitBusy = false) }
+            if (res.isOk) {
+                _uiState.update { it.copy(showPlatformReviewDialog = false) }
+                showToast(res.json.optString("message", "شكراً لتقييمك منصة رقميات!"))
+            } else {
+                showToast(res.json.optString("message", "تعذر إرسال التقييم حالياً."))
+            }
+        }
     }
 
     fun selectCategoryInTab(categoryId: String) {
