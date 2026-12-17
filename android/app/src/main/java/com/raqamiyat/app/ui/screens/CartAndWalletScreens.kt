@@ -47,6 +47,7 @@ fun CartScreen(
     var deliveryInput by remember {
         mutableStateOf(DeliveryAddressInput(governorateCode = "aleppo", governorateName = "حلب", area = "الفرقان"))
     }
+    var highlightMissingGps by remember { mutableStateOf(false) }
     val govList = remember(uiState.shippingGovernorates, uiState.sypRate) {
         uiState.shippingGovernorates.filter { it.enabled }.ifEmpty { builtinSyrianGovernorates(uiState.sypRate) }
     }
@@ -369,15 +370,19 @@ fun CartScreen(
                 }
             }
 
-            // Syrian Delivery Location + Google Maps GPS Picker
+            // Syrian Delivery Location + Mandatory Google Maps GPS Picker
             item {
                 SyrianDeliveryLocationCard(
                     governorates = uiState.shippingGovernorates,
                     value = deliveryInput,
-                    onChange = { deliveryInput = it },
+                    onChange = {
+                        deliveryInput = it
+                        if (it.googleMapsUrl.isNotBlank()) highlightMissingGps = false
+                    },
                     preferredCurrency = uiState.preferredCurrency,
                     sypRate = uiState.sypRate,
-                    onNotify = { viewModel.showToast(it) }
+                    onNotify = { viewModel.showToast(it) },
+                    highlightLocationRequired = highlightMissingGps
                 )
             }
 
@@ -430,7 +435,18 @@ fun CartScreen(
             Column {
                 HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.55f), thickness = 0.6.dp)
                 Button(
-                    onClick = { viewModel.executeCartCheckout(selectedPayment, gatewayCurrency, delivery = deliveryInput) },
+                    onClick = {
+                        if (deliveryInput.area.isBlank()) {
+                            viewModel.showToast("يرجى اختيار أو كتابة المنطقة السكنية أولاً 📍")
+                            return@Button
+                        }
+                        if (deliveryInput.googleMapsUrl.isBlank()) {
+                            highlightMissingGps = true
+                            viewModel.showToast("مشاركة موقعك عبر خرائط Google إجبارية لتأكيد طلب السلة 📍")
+                            return@Button
+                        }
+                        viewModel.executeCartCheckout(selectedPayment, gatewayCurrency, delivery = deliveryInput)
+                    },
                     enabled = !uiState.isCheckoutBusy,
                     shape = RoundedCornerShape(RaqRadius.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = RaqOnPrimary),

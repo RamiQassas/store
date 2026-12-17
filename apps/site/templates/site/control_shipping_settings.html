@@ -7,15 +7,15 @@
 <div class="page-head flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
     <div>
         <span class="eyebrow">Syria Logistics & Delivery</span>
-        <h1 class="text-xl font-bold">إدارة رسوم التوصيل والمحافظات السورية</h1>
-        <p class="text-muted text-xs mt-1">حدد أجور الشحن (بالدولار وتُحسب تلقائياً بالليرة السورية بسعر {{ syp_rate|floatformat:"0" }} ل.س)، أو فعّل التوصيل المجاني لأي محافظة مثل حلب (توصيل مجاني بنفس اليوم).</p>
+        <h1 class="text-xl font-bold">إدارة رسوم التوصيل والمناطق السورية</h1>
+        <p class="text-muted text-xs mt-1">حدد أجور الشحن بالدولار (وتُحسب تلقائياً بالليرة السورية بسعر {{ syp_rate|floatformat:"0" }} ل.س)، وأضف أو احذف المناطق والأحياء لكل محافظة لمزامنتها مباشرة مع تطبيق الأندرويد.</p>
     </div>
     <div class="flex items-center gap-2">
-        <form method="post" onsubmit="return confirm('هل تريد استعادة الأسعار الافتراضية لجميع المحافظات السورية؟');" style="margin:0;">
+        <form method="post" onsubmit="return confirm('هل تريد استعادة الأسعار والمناطق الافتراضية لجميع المحافظات السورية؟');" style="margin:0;">
             {% csrf_token %}
             <input type="hidden" name="action" value="reset">
             <button type="submit" class="btn btn-outline btn-sm text-xs">
-                <i class="fas fa-undo ml-1"></i> استعادة الافتراضي
+                <i class="fas fa-undo ml-1"></i> استعادة الكل للافتراضي
             </button>
         </form>
         <a href="{% url 'control_orders_list' %}" class="btn btn-outline btn-sm text-xs">
@@ -24,7 +24,7 @@
     </div>
 </div>
 
-<form method="post" class="mt-6">
+<form method="post" id="shippingSaveAllForm" class="mt-6">
     {% csrf_token %}
     <input type="hidden" name="action" value="save_all">
 
@@ -40,10 +40,10 @@
                         <div class="flex items-center gap-2">
                             <h3 class="font-bold text-sm text-white">{{ gov.name }}</h3>
                             {% if gov.is_aleppo %}
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">المركز الرئيسي • بنفس اليوم</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">المركز • بنفس اليوم</span>
                             {% endif %}
                         </div>
-                        <span class="text-[11px] text-slate-400">{{ gov.areas|length }} منطقة مسجلة + إدخال يدوي</span>
+                        <span class="text-[11px] text-slate-400"><span id="area_count_{{ gov.code }}">{{ gov.areas|length }}</span> منطقة مسجلة</span>
                     </div>
                 </div>
 
@@ -83,6 +83,45 @@
                 </div>
             </div>
 
+            <!-- Interactive Districts Manager (Add / Delete / Reset Areas) -->
+            <div class="bg-slate-950/60 border border-white/5 rounded-xl p-3 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-slate-300 flex items-center gap-1.5">
+                        <i class="fas fa-location-dot text-cyan-400"></i>
+                        المناطق والأحياء المتاحة
+                    </span>
+                    <button type="button" onclick="resetGovAreas('{{ gov.code }}')" class="text-[10px] text-slate-400 hover:text-cyan transition" title="استعادة المناطق الافتراضية">
+                        <i class="fas fa-rotate-left ml-0.5"></i> استعادة الافتراضي
+                    </button>
+                </div>
+
+                <div id="areas_box_{{ gov.code }}" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-0.5">
+                    {% for area_name in gov.areas %}
+                    <span class="inline-flex items-center gap-1 bg-slate-800/90 border border-slate-700/80 text-slate-200 text-[10.5px] px-2 py-0.5 rounded-lg">
+                        <span>{{ area_name }}</span>
+                        <button type="button" onclick="deleteGovArea('{{ gov.code }}', '{{ area_name|escapejs }}')" class="text-slate-400 hover:text-rose-400 px-0.5 leading-none" title="حذف المنطقة">
+                            ×
+                        </button>
+                    </span>
+                    {% empty %}
+                    <span class="text-[10.5px] text-slate-500 italic">لا توجد مناطق مضافة بعد.</span>
+                    {% endfor %}
+                </div>
+
+                <div class="flex gap-1.5 pt-1">
+                    <input
+                        type="text"
+                        id="new_area_{{ gov.code }}"
+                        placeholder="أضف منطقة أو حي جديد..."
+                        onkeydown="if(event.key==='Enter'){event.preventDefault();addGovArea('{{ gov.code }}');}"
+                        class="input input-xs flex-1 bg-slate-900 border-slate-700 text-xs text-white px-2.5 h-8"
+                    >
+                    <button type="button" onclick="addGovArea('{{ gov.code }}')" class="btn btn-xs bg-cyan-600 hover:bg-cyan-500 text-white border-0 h-8 px-3">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+            </div>
+
             <div class="flex items-center justify-between pt-2 border-t border-white/5">
                 <label class="flex items-center gap-2 cursor-pointer select-none">
                     <input
@@ -116,21 +155,91 @@
 
 <script>
 const SYP_RATE = parseFloat("{{ syp_rate|default:'15000' }}") || 15000;
+const CSRF_TOKEN = "{{ csrf_token }}";
+
 function updateSypPreview(code, val) {
     const el = document.getElementById("syp_prev_" + code);
     if (!el) return;
     const v = parseFloat(val || "0");
-    if (!v || v <= 0) {
-        el.textContent = "توصيل مجاني ($0)";
-    } else {
-        el.textContent = "≈ " + Math.round(v * SYP_RATE).toLocaleString("en-US") + " ل.س";
-    }
+    el.textContent = (!v || v <= 0)
+        ? "توصيل مجاني ($0)"
+        : "≈ " + Math.round(v * SYP_RATE).toLocaleString("en-US") + " ل.س";
 }
+
 function toggleFreeFee(code, checked) {
     const inp = document.getElementById("fee_" + code);
     if (inp && checked) {
         inp.value = "0";
         updateSypPreview(code, "0");
+    }
+}
+
+function renderGovAreas(govCode, areas) {
+    const box = document.getElementById("areas_box_" + govCode);
+    const cnt = document.getElementById("area_count_" + govCode);
+    if (cnt) cnt.textContent = String((areas || []).length);
+    if (!box) return;
+    box.innerHTML = "";
+    if (!areas || areas.length === 0) {
+        const em = document.createElement("span");
+        em.className = "text-[10.5px] text-slate-500 italic";
+        em.textContent = "لا توجد مناطق مضافة بعد.";
+        box.appendChild(em);
+        return;
+    }
+    areas.forEach(function(name) {
+        const chip = document.createElement("span");
+        chip.className = "inline-flex items-center gap-1 bg-slate-800/90 border border-slate-700/80 text-slate-200 text-[10.5px] px-2 py-0.5 rounded-lg";
+        const lbl = document.createElement("span");
+        lbl.textContent = name;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "text-slate-400 hover:text-rose-400 px-0.5 leading-none";
+        btn.title = "حذف المنطقة";
+        btn.textContent = "×";
+        btn.onclick = function() { deleteGovArea(govCode, name); };
+        chip.appendChild(lbl);
+        chip.appendChild(btn);
+        box.appendChild(chip);
+    });
+}
+
+async function postAreaAction(params) {
+    const fd = new URLSearchParams({ csrfmiddlewaretoken: CSRF_TOKEN, is_ajax: "1", ...params });
+    const res = await fetch(window.location.pathname, {
+        method: "POST",
+        headers: { "X-Requested-With": "XMLHttpRequest", "Content-Type": "application/x-www-form-urlencoded" },
+        body: fd.toString()
+    });
+    return await res.json();
+}
+
+async function addGovArea(govCode) {
+    const inp = document.getElementById("new_area_" + govCode);
+    if (!inp) return;
+    const areaName = inp.value.trim();
+    if (!areaName) { inp.focus(); return; }
+    const data = await postAreaAction({ action: "add_area", gov_code: govCode, area_name: areaName });
+    if (data.status === "ok") {
+        inp.value = "";
+        renderGovAreas(govCode, data.areas);
+    } else if (data.message) {
+        alert(data.message);
+    }
+}
+
+async function deleteGovArea(govCode, areaName) {
+    const data = await postAreaAction({ action: "delete_area", gov_code: govCode, area_name: areaName });
+    if (data.status === "ok") {
+        renderGovAreas(govCode, data.areas);
+    }
+}
+
+async function resetGovAreas(govCode) {
+    if (!confirm("استعادة المناطق الافتراضية لهذه المحافظة؟")) return;
+    const data = await postAreaAction({ action: "reset_areas", gov_code: govCode });
+    if (data.status === "ok") {
+        renderGovAreas(govCode, data.areas);
     }
 }
 </script>

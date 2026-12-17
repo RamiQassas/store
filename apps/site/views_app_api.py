@@ -348,6 +348,7 @@ def _send_password_reset_otp_and_link_email(request, user, otp_token, active_sto
     import threading
     from urllib.parse import urljoin
     from apps.site.views import send_brevo_email
+    from apps.common.email_templates import build_raqamiyat_email_html
 
     store_name = active_store.name if active_store else "رقميات"
     store_brand = active_store.name if active_store else "رقميات | RAQAMIYAT"
@@ -355,25 +356,23 @@ def _send_password_reset_otp_and_link_email(request, user, otp_token, active_sto
     token = default_token_generator.make_token(user)
     reset_url = urljoin(base_url, reverse("site_reset_password")) + f"?token={token}&uid={user.id}"
     subject = f"{otp_token.code} — رمز استعادة كلمة المرور | {store_name}"
-    html_content = (
-        f'<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8" />'
-        f'<script type="application/ld+json">{{"@context":"http://schema.org","@type":"EmailMessage","description":"رمز استعادة كلمة المرور في {store_name} هو {otp_token.code}"}}</script>'
-        f'</head><body style="margin:0;padding:16px;background:#f4f6fa;font-family:-apple-system,BlinkMacSystemFont,\'Segoe UI\',Tahoma,sans-serif;">'
-        f'<span style="display:none!important;visibility:hidden;font-size:1px;max-height:0;opacity:0;overflow:hidden;">رمز استعادة كلمة المرور الخاص بك: {otp_token.code} — صالح لمدة 10 دقائق</span>'
-        f'<div dir="rtl" style="max-width:480px;margin:0 auto;padding:28px 24px;border:1px solid #e2e8f0;border-radius:24px;background:#ffffff;color:#0f172a;">'
-        f'<h2 style="color:#0284c7;text-align:center;margin:0 0 18px;font-weight:900;">{store_brand}</h2>'
-        f"<p>مرحباً <strong>{user.display_name}</strong>،</p>"
-        f"<p>أدخل رمز الاستعادة التالي داخل تطبيق رقميات لتعيين كلمة مرور جديدة:</p>"
-        f'<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:18px;padding:24px 18px;text-align:center;margin:20px 0;">'
-        f'<div style="font-size:13px;color:#64748b;margin-bottom:10px;">رمز استعادة كلمة المرور (6 أرقام):</div>'
-        f'<div style="display:inline-block;padding:14px 28px;background:#0f172a;color:#ffffff;border-radius:14px;font-size:34px;font-weight:900;letter-spacing:8px;font-family:monospace;user-select:all;-webkit-user-select:all;">{otp_token.code}</div>'
-        f'<div style="font-size:12px;color:#64748b;margin-top:12px;">يمكنك نسخ الرمز مباشرة من إشعار جيميل أو بالضغط المطوّل عليه.</div>'
-        f'<div style="font-size:11px;color:#94a3b8;margin-top:6px;">صالح لمدة 10 دقائق فقط — لا تشاركه مع أي شخص.</div>'
-        f"</div>"
-        f'<p style="font-size:13px;color:#475569;text-align:center;">أو عبر المتصفح بالضغط هنا:</p>'
-        f'<div style="text-align:center;margin:14px 0;"><a href="{reset_url}" style="display:inline-block;padding:12px 24px;background:#0284c7;color:#ffffff;text-decoration:none;border-radius:50px;font-weight:bold;">إعادة تعيين كلمة المرور</a></div>'
-        f'<hr style="border:0;border-top:1px solid #f1f5f9;margin:20px 0;">'
-        f'<p style="font-size:11px;color:#94a3b8;text-align:center;">إذا لم تطلب هذا الرمز، يمكنك تجاهل هذا البريد بأمان.<br>© 2026 {store_name}</p></div></body></html>'
+    json_ld = (
+        f'<script type="application/ld+json">{{"@context":"http://schema.org","@type":"EmailMessage",'
+        f'"description":"رمز استعادة كلمة المرور في {store_name} هو {otp_token.code}"}}</script>'
+    )
+    html_content = build_raqamiyat_email_html(
+        brand_title=store_brand,
+        store_name=store_name,
+        badge_text="استعادة الحساب",
+        heading="رمز استعادة كلمة المرور",
+        greeting_name=user.display_name or user.get_full_name() or "",
+        intro_html="أدخل رمز الاستعادة التالي داخل تطبيق رقميات لتعيين كلمة مرور جديدة بأمان:",
+        otp_code=otp_token.code,
+        otp_label="رمز استعادة كلمة المرور (6 أرقام)",
+        cta_text="أو تعيين كلمة المرور عبر المتصفح",
+        cta_url=reset_url,
+        preheader=f"رمز استعادة كلمة المرور الخاص بك: {otp_token.code} — صالح لمدة 10 دقائق",
+        json_ld_script=json_ld,
     )
     text_content = (
         f"مرحباً {user.display_name}،\n\n"
@@ -598,10 +597,13 @@ def api_app_auth_verify_otp(request):
     if user.otp_lockout_until and user.otp_lockout_until > timezone.now():
         return JsonResponse({"status": "error", "message": "تم إيقاف التحقق مؤقتاً لتجاوز المحاولات، حاول بعد 15 دقيقة."}, status=429)
 
+    used_purpose = purpose
     verified = v3_verify_otp_logic(user, code, purpose)
     if not verified and purpose in (OTPToken.Purpose.REGISTRATION, OTPToken.Purpose.LOGIN):
         alt_purpose = OTPToken.Purpose.LOGIN if purpose == OTPToken.Purpose.REGISTRATION else OTPToken.Purpose.REGISTRATION
-        verified = v3_verify_otp_logic(user, code, alt_purpose)
+        if v3_verify_otp_logic(user, code, alt_purpose):
+            verified = True
+            used_purpose = alt_purpose
 
     if verified:
         user.otp_failed_attempts = 0
@@ -626,15 +628,21 @@ def api_app_auth_verify_otp(request):
         syp_curr, syp_buy_rate, _ = _get_app_syp_currency_and_rates(active_store)
         bal = _wallet_balances_dict(wallet, syp_curr, syp_buy_rate)
         is_admin = _is_app_admin(user, active_store)
+        ok_message = (
+            "تم تسجيل الدخول إلى حسابك بنجاح!"
+            if used_purpose == OTPToken.Purpose.LOGIN
+            else "تم تفعيل حسابك وتسجيل دخولك بنجاح!"
+        )
         resp = {
             "status": "success",
             "is_authenticated": True,
+            "purpose": str(used_purpose).lower(),
             "app_auth_token": _issue_app_auth_token(user),
             "username": user.username,
             "email": user.email,
             "full_name": user.display_name,
             "is_admin": is_admin,
-            "message": "تم تأكيد حسابك وتسجيل دخولك بنجاح!",
+            "message": ok_message,
         }
         resp.update(bal)
         return JsonResponse(resp)

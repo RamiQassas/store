@@ -1943,6 +1943,7 @@ private fun DirectCheckoutBottomSheet(
     var deliveryInput by remember {
         mutableStateOf(DeliveryAddressInput(governorateCode = "aleppo", governorateName = "حلب", area = "الفرقان"))
     }
+    var highlightMissingGps by remember { mutableStateOf(false) }
 
     val govList = remember(uiState.shippingGovernorates, uiState.sypRate) {
         uiState.shippingGovernorates.filter { it.enabled }.ifEmpty { builtinSyrianGovernorates(uiState.sypRate) }
@@ -2058,14 +2059,18 @@ private fun DirectCheckoutBottomSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            // Syrian Governorate / District / Optional Details + Google Maps GPS
+            // Syrian Governorate / District / Optional Details + Mandatory Google Maps GPS
             SyrianDeliveryLocationCard(
                 governorates = uiState.shippingGovernorates,
                 value = deliveryInput,
-                onChange = { deliveryInput = it },
+                onChange = {
+                    deliveryInput = it
+                    if (it.googleMapsUrl.isNotBlank()) highlightMissingGps = false
+                },
                 preferredCurrency = uiState.preferredCurrency,
                 sypRate = uiState.sypRate,
-                onNotify = { viewModel.showToast(it) }
+                onNotify = { viewModel.showToast(it) },
+                highlightLocationRequired = highlightMissingGps
             )
 
             if (shippingFeeUsd > 0.0) {
@@ -2085,6 +2090,15 @@ private fun DirectCheckoutBottomSheet(
 
             Button(
                 onClick = {
+                    if (deliveryInput.area.isBlank()) {
+                        viewModel.showToast("يرجى اختيار أو كتابة المنطقة السكنية أولاً 📍")
+                        return@Button
+                    }
+                    if (deliveryInput.googleMapsUrl.isBlank()) {
+                        highlightMissingGps = true
+                        viewModel.showToast("يرجى الضغط على زر مشاركة الموقع عبر خرائط Google لإتمام الطلب 📍")
+                        return@Button
+                    }
                     onDismiss()
                     viewModel.executeDirectProductOrder(
                         product = product,

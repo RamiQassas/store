@@ -934,6 +934,15 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             openAuthScreen("login")
             return
         }
+        if (delivery == null || delivery.governorateName.isBlank() || delivery.area.isBlank() || delivery.googleMapsUrl.isBlank()) {
+            finishFeedback(
+                false,
+                "تحديد الموقع إجباري",
+                "يرجى اختيار المحافظة والمنطقة ومشاركة موقعك على خرائط Google لإتمام التوصيل.",
+                autoDismissMs = 2600L
+            )
+            return
+        }
         if (_uiState.value.isCheckoutBusy) return
 
         val body = JSONObject().apply {
@@ -969,6 +978,15 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         }
         val items = _uiState.value.cartItems
         if (items.isEmpty() || _uiState.value.isCheckoutBusy) return
+        if (delivery == null || delivery.governorateName.isBlank() || delivery.area.isBlank() || delivery.googleMapsUrl.isBlank()) {
+            finishFeedback(
+                false,
+                "تحديد الموقع إجباري",
+                "يرجى اختيار المحافظة والمنطقة ومشاركة موقعك على خرائط Google لإتمام التوصيل.",
+                autoDismissMs = 2600L
+            )
+            return
+        }
 
         val cartArr = JSONArray()
         for (ci in items) {
@@ -1698,8 +1716,12 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             _uiState.update { it.copy(authErrorMessage = "يرجى إدخال رمز التحقق المكون من 6 أرقام المرسل إلى بريدك الإلكتروني.") }
             return
         }
+        val initialIsLogin = otp.purpose.equals("login", ignoreCase = true)
         _uiState.update { it.copy(isAuthBusy = true, authErrorMessage = "") }
-        showLoadingFeedback("جاري تفعيل حسابك...", "التحقق من الرمز وتجهيز ملفك الشخصي")
+        showLoadingFeedback(
+            title = if (initialIsLogin) "جاري تأكيد تسجيل دخولك..." else "جاري تفعيل حسابك...",
+            subtitle = if (initialIsLogin) "التحقق من الرمز وفتح جلستك الآمنة" else "التحقق من الرمز وتجهيز ملفك الشخصي"
+        )
         safeLaunch {
             val body = JSONObject()
                 .put("pending_uid", otp.pendingUid)
@@ -1712,8 +1734,13 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
             if (res.isOk) {
                 val tok = res.json.optString("app_auth_token")
                 if (tok.isNotBlank()) storage.saveAuthToken(tok)
-                finishFeedback(true, "تم تفعيل الحساب بنجاح!", "أهلاً بك في متجر رقميات — استمتع بالتسوق", autoDismissMs = 1900L)
-                onAuthenticatedSuccess(res.json.optString("message", "تم تفعيل حسابك بنجاح! 🎉"))
+                val serverPurpose = res.json.optString("purpose", otp.purpose).lowercase()
+                val isLoginVerified = serverPurpose == "login"
+                val successTitle = if (isLoginVerified) "تم تسجيل الدخول بنجاح!" else "تم تفعيل الحساب بنجاح!"
+                val successSub = if (isLoginVerified) "أهلاً بعودتك إلى متجر رقميات — تسوّقاً ممتعاً" else "أهلاً بك في متجر رقميات — حسابك جاهز للتسوق"
+                val defaultToast = if (isLoginVerified) "تم تسجيل الدخول بنجاح! ✨" else "تم تفعيل حسابك بنجاح! 🎉"
+                finishFeedback(true, successTitle, successSub, autoDismissMs = 1900L)
+                onAuthenticatedSuccess(res.json.optString("message", defaultToast))
             } else {
                 finishFeedback(false, "رمز التحقق غير صحيح", res.errorMessage, autoDismissMs = 2200L)
                 _uiState.update { it.copy(authErrorMessage = res.errorMessage) }

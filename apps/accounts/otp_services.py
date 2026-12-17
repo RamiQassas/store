@@ -26,38 +26,33 @@ def generate_otp(user, purpose):
     return token
 
 def send_otp_email(user, otp_token):
-    """Sends the OTP code via email."""
+    """Sends the OTP code via email with the unified RAQAMIYAT email template."""
+    from apps.common.email_templates import build_raqamiyat_email_html
     logger.info("Sending OTP email for user=%s purpose=%s", user.pk, otp_token.purpose)
-    subject = "رمز التحقق | Raqamiyat"
-    
-    purpose_text = "لتفعيل حسابك" if otp_token.purpose == OTPToken.Purpose.REGISTRATION else \
-                   "لتسجيل الدخول" if otp_token.purpose == OTPToken.Purpose.LOGIN else \
-                   "لإعادة تعيين كلمة المرور"
-    
-    html_content = f"""
-    <div dir="rtl" style="font-family: 'Cairo', sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff; color: #1e293b;">
-        <div style="text-align: center; margin-bottom: 30px;">
-            <h1 style="color: #06b6d4; margin: 0; font-size: 28px;">رقميات | Raqamiyat</h1>
-        </div>
-        <p style="font-size: 16px;">مرحباً <strong>{user.get_full_name() or user.email}</strong>،</p>
-        <p style="font-size: 16px; line-height: 1.6;">رمز التحقق الخاص بك {purpose_text} هو:</p>
-        
-        <div style="text-align: center; margin: 40px 0;">
-            <div style="background-color: #f1f5f9; color: #0f172a; padding: 20px; border-radius: 12px; font-weight: bold; font-size: 32px; letter-spacing: 10px; display: inline-block; border: 1px solid #e2e8f0;">
-                {otp_token.code}
-            </div>
-        </div>
-        
-        <p style="font-size: 14px; color: #64748b; text-align: center;">هذا الرمز صالح لمدة 10 دقائق فقط. لا تشارك هذا الرمز مع أي شخص.</p>
-        
-        <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 30px 0;">
-        <p style="font-size: 12px; color: #94a3b8; text-align: center;">© 2026 مؤسسة رامي قصاص بن ماهر. جميع الحقوق محفوظة.</p>
-    </div>
-    """
-    
+    is_reg = otp_token.purpose == OTPToken.Purpose.REGISTRATION
+    is_login = otp_token.purpose == OTPToken.Purpose.LOGIN
+    subject = (
+        f"{otp_token.code} — رمز تفعيل حسابك | رقميات"
+        if is_reg
+        else (f"{otp_token.code} — رمز تسجيل الدخول | رقميات" if is_login else f"{otp_token.code} — رمز التحقق | رقميات")
+    )
+    heading = "تفعيل حسابك الجديد" if is_reg else ("تأكيد تسجيل الدخول" if is_login else "تأكيد إعادة تعيين كلمة المرور")
+    intro_html = (
+        "أهلاً بك في متجر رقميات! استخدم الرمز التالي لتفعيل حسابك والبدء بالتسوق:"
+        if is_reg
+        else ("أدخل رمز التحقق التالي لتأكيد تسجيل الدخول إلى حسابك:" if is_login else "أدخل الرمز التالي لإعادة تعيين كلمة المرور:")
+    )
+    html_content = build_raqamiyat_email_html(
+        badge_text="أمان الحساب",
+        heading=heading,
+        greeting_name=user.get_full_name() or user.email,
+        intro_html=intro_html,
+        otp_code=otp_token.code,
+        preheader=f"{otp_token.code} هو رمز التحقق الخاص بك في رقميات",
+    )
     return send_brevo_email(
         to_email=user.email,
-        to_name=f"{user.first_name} {user.last_name}",
+        to_name=user.get_full_name() or user.email,
         subject=subject,
         html_content=html_content
     )

@@ -72,56 +72,46 @@ def v3_send_otp_email(user, otp_token):
     store_name = active_store.name if active_store else "رقميات"
     store_brand = active_store.name if active_store else "رقميات | RAQAMIYAT"
     
-    subject = f"{otp_token.code} — رمز التحقق من {store_name}"
-    purpose_text = "لتفعيل حسابك" if otp_token.purpose == OTPToken.Purpose.REGISTRATION else \
-                   "لتسجيل الدخول" if otp_token.purpose == OTPToken.Purpose.LOGIN else \
-                   "لإتمام العملية"
+    from apps.common.email_templates import build_raqamiyat_email_html
+    is_reg = otp_token.purpose == OTPToken.Purpose.REGISTRATION
+    is_login = otp_token.purpose == OTPToken.Purpose.LOGIN
+    subject = (
+        f"{otp_token.code} — رمز تفعيل حسابك | {store_name}"
+        if is_reg
+        else (f"{otp_token.code} — رمز تسجيل الدخول | {store_name}" if is_login else f"{otp_token.code} — رمز التحقق | {store_name}")
+    )
+    heading = "تفعيل حسابك الجديد" if is_reg else ("تأكيد تسجيل الدخول" if is_login else "تأكيد العملية")
+    badge_text = "تفعيل الحساب" if is_reg else ("دخول آمن" if is_login else "تأكيد الهوية")
+    intro_html = (
+        "أهلاً بك في متجر رقميات! استخدم رمز التفعيل التالي لإكمال تسجيلك والبدء بالتسوق:"
+        if is_reg
+        else "نحن نحمي حسابك! أدخل رمز التحقق التالي داخل التطبيق لتأكيد تسجيل دخولك:"
+    )
     from django.conf import settings as _dj_settings
     base_site_url = getattr(_dj_settings, "SITE_URL", "https://raqamiyatapp.com").rstrip("/")
     if active_store and getattr(active_store, "primary_domain", None):
         base_site_url = f"https://{active_store.primary_domain}"
     quick_fill_url = f"{base_site_url}/app/otp-fill/?code={otp_token.code}"
-
-    html_content = f"""<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="utf-8" />
-<script type="application/ld+json">
-{{
-  "@context": "http://schema.org",
-  "@type": "EmailMessage",
-  "description": "رمز التحقق الخاص بك في {store_name} هو {otp_token.code}",
-  "potentialAction": {{
-    "@type": "ViewAction",
-    "target": "{quick_fill_url}",
-    "name": "نسخ الرمز وتعبئته"
-  }}
-}}
-</script>
-</head>
-<body style="margin:0;padding:16px;background-color:#f4f6fa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Tahoma,sans-serif;">
-    <span style="display:none!important;visibility:hidden;mso-hide:all;font-size:1px;color:#f4f6fa;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">
-        {otp_token.code} هو رمز التحقق الخاص بك في {store_name} — صالح لمدة 10 دقائق
-    </span>
-    <div dir="rtl" style="max-width:480px;margin:0 auto;padding:28px 24px;color:#0f172a;background-color:#ffffff;border-radius:24px;border:1px solid #e2e8f0;">
-        <div style="text-align:center;margin-bottom:22px;">
-            <h2 style="color:#0057ff;margin:0;font-size:24px;font-weight:900;">{store_brand}</h2>
-        </div>
-        <div style="background-color:#f8fafc;padding:26px 20px;border-radius:18px;text-align:center;border:1px solid #e2e8f0;">
-            <p style="font-size:15px;margin:0 0 12px;color:#475569;">رمز التحقق الخاص بك {purpose_text}:</p>
-            <div style="display:inline-block;padding:14px 28px;background:#0b1220;color:#ffffff;border-radius:14px;font-size:34px;font-weight:900;letter-spacing:8px;font-family:monospace;user-select:all;-webkit-user-select:all;">{otp_token.code}</div>
-            <div style="margin-top:18px;">
-                <a href="{quick_fill_url}" style="display:inline-block;padding:12px 24px;background:#0057ff;color:#ffffff;text-decoration:none;border-radius:50px;font-weight:700;font-size:14px;">نسخ وتعبئة الرمز في التطبيق</a>
-            </div>
-            <p style="font-size:12px;margin:14px 0 0;color:#64748b;">يمكنك أيضاً نسخ الرمز من إشعار البريد أو الضغط على الزر أعلاه لتعبئته فوراً.</p>
-            <p style="font-size:11px;margin:8px 0 0;color:#94a3b8;">صالح لمدة 10 دقائق فقط — لا تشاركه مع أي شخص.</p>
-        </div>
-        <div style="margin-top:22px;padding-top:16px;border-top:1px solid #f1f5f9;text-align:center;">
-            <p style="font-size:11px;color:#94a3b8;line-height:1.6;margin:0;">إذا لم تطلب هذا الرمز، يمكنك تجاهل هذا البريد بأمان.<br>© 2026 {store_name}</p>
-        </div>
-    </div>
-</body>
-</html>"""
+    json_ld = (
+        f'<script type="application/ld+json">{{"@context":"http://schema.org","@type":"EmailMessage",'
+        f'"description":"رمز التحقق الخاص بك في {store_name} هو {otp_token.code}",'
+        f'"potentialAction":{{"@type":"ViewAction","target":"{quick_fill_url}","name":"نسخ وتعبئة الرمز"}}}}</script>'
+    )
+    html_content = build_raqamiyat_email_html(
+        brand_title=store_brand,
+        store_name=store_name,
+        badge_text=badge_text,
+        heading=heading,
+        greeting_name=user.get_full_name() or getattr(user, "display_name", "") or "",
+        intro_html=intro_html,
+        otp_code=otp_token.code,
+        otp_label="رمز التحقق المكون من 6 أرقام",
+        cta_text="نسخ وتعبئة الرمز في التطبيق ⚡",
+        cta_url=quick_fill_url,
+        preheader=f"{otp_token.code} هو رمز التحقق الخاص بك في {store_name} — صالح لمدة 10 دقائق",
+        json_ld_script=json_ld,
+    )
+    purpose_text = "لتفعيل حسابك" if is_reg else ("لتسجيل الدخول" if is_login else "لإتمام العملية")
     text_content = (
         f"رمز التحقق الخاص بك {purpose_text} في {store_name}:\n\n"
         f"Verification code: {otp_token.code}\n\n"
@@ -1014,21 +1004,21 @@ def v3_forgot_password_view(request):
             else:
                 base_url = settings.SITE_URL
                 
+            from apps.common.email_templates import build_raqamiyat_email_html
             reset_url = urljoin(base_url, reverse('site_reset_password')) + f"?token={token}&uid={user.id}"
             subject = f"رابط استعادة كلمة المرور | {store_name}"
-            html_content = f"""
-            <div dir="rtl" style="font-family: 'Segoe UI', sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 16px; background-color: #ffffff;">
-                <h2 style="color: #06b6d4; text-align: center;">{store_brand}</h2>
-                <p>مرحباً،</p>
-                <p>لقد طلبت إعادة تعيين كلمة المرور لحسابك. يرجى الضغط على الزر أدناه للمتابعة:</p>
-                <div style="text-align: center; margin: 30px 0;">
-                    <a href="{reset_url}" style="display: inline-block; padding: 14px 30px; background-color: #06b6d4; color: white; text-decoration: none; border-radius: 12px; font-weight: bold;">إعادة تعيين كلمة المرور</a>
-                </div>
-                <p style="font-size: 12px; color: #94a3b8; text-align: center;">هذا الرابط صالح لمدة محدودة. إذا لم تطلب هذا، يمكنك تجاهل هذا البريد.</p>
-                <hr style="border: 0; border-top: 1px solid #f1f5f9; margin: 20px 0;">
-                <p style="font-size: 10px; color: #cbd5e1; text-align: center;">© 2026 {store_name} - جميع الحقوق محفوظة.</p>
-            </div>
-            """
+            html_content = build_raqamiyat_email_html(
+                brand_title=store_brand,
+                store_name=store_name,
+                badge_text="استعادة كلمة المرور",
+                heading="تعيين كلمة مرور جديدة",
+                greeting_name=user.get_full_name() or getattr(user, "display_name", "") or "",
+                intro_html="لقد تلقينا طلباً لإعادة تعيين كلمة المرور لحسابك. اضغط على الزر أدناه لاختيار كلمة مرور جديدة:",
+                cta_text="إعادة تعيين كلمة المرور",
+                cta_url=reset_url,
+                secondary_note="هذا الرابط صالح لفترة محدودة فقط لحماية حسابك.",
+                preheader=f"رابط إعادة تعيين كلمة المرور الخاص بك في {store_name}",
+            )
             if send_brevo_email(user.email, user.get_full_name() or user.display_name or user.email, subject, html_content, store=active_store):
                 return render(request, "site/v3/v3_forgot_password.html", {"sent": True})
             else:
@@ -7164,25 +7154,17 @@ def control_user_moderate(request, public_uuid):
             uid = user.id
             reset_url = request.build_absolute_uri(reverse('site_reset_password')) + f"?token={token}&uid={uid}"
             
-            # Professional Email Template
-            html_content = f"""
-            <div dir="rtl" style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; color: #1e293b; background-color: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0;">
-                <div style="text-align: center; margin-bottom: 30px;">
-                    <h2 style="color: #06b6d4; margin: 0; font-size: 24px; font-weight: 900;">رقميات | RAQAMIYAT</h2>
-                </div>
-                <div style="background-color: #f8fafc; padding: 30px; border-radius: 12px;">
-                    <h3 style="margin-top: 0; color: #0f172a;">مرحباً {user.get_full_name() or user.username}،</h3>
-                    <p style="font-size: 16px; color: #64748b;">لقد تلقينا طلباً لإعادة تعيين كلمة المرور لحسابك.</p>
-                    <div style="text-align: center; margin: 30px 0;">
-                        <a href="{reset_url}" style="padding: 14px 28px; background-color: #06b6d4; color: #ffffff; text-decoration: none; border-radius: 8px; font-weight: bold; font-size: 16px;">إعادة تعيين كلمة المرور</a>
-                    </div>
-                    <p style="font-size: 14px; color: #94a3b8;">إذا لم تطلب ذلك، يمكنك تجاهل هذا البريد الإلكتروني بأمان. الرابط صالح لفترة محدودة.</p>
-                </div>
-                <div style="margin-top: 30px; text-align: center; font-size: 12px; color: #94a3b8;">
-                    <p>© 2026 مؤسسة رامي قصاص بن ماهر لخدمات الوساطة الرقمية.</p>
-                </div>
-            </div>
-            """
+            from apps.common.email_templates import build_raqamiyat_email_html
+            html_content = build_raqamiyat_email_html(
+                badge_text="دعم الحساب",
+                heading="إعادة تعيين كلمة المرور",
+                greeting_name=user.get_full_name() or user.username or "",
+                intro_html="تم إرسال رابط إعادة تعيين كلمة المرور لحسابك بناءً على طلبك أو مراجعة الإدارة:",
+                cta_text="إعادة تعيين كلمة المرور",
+                cta_url=reset_url,
+                secondary_note="هذا الرابط صالح لفترة محدودة فقط.",
+                preheader="رابط إعادة تعيين كلمة المرور لحسابك في رقميات",
+            )
             
             if send_brevo_email(user.email, user.get_full_name() or user.email, "إعادة تعيين كلمة المرور | رقميات", html_content):
                 messages.success(request, "تم إرسال رابط إعادة تعيين كلمة المرور بنجاح.")
@@ -9971,6 +9953,12 @@ def _api_app_create_order_impl(request):
                 ship_map_url = f"https://www.google.com/maps?q={lat_f:.6f},{lng_f:.6f}"
         except ValueError:
             pass
+
+    if not ship_gov or not ship_area or not ship_map_url:
+        return JsonResponse({
+            "status": "error",
+            "message": "تحديد المحافظة والمنطقة ومشاركة موقعك الدقيق على خرائط Google إجباري لإتمام الطلب وتسهيل وصول المندوب إليك.",
+        }, status=400)
 
     shipping_fee_usd = Decimal("0.00")
     canonical_gov = ship_gov
@@ -16412,10 +16400,10 @@ def api_app_shipping_rates(request):
 
 
 def control_shipping_settings(request):
-    """Admin Control view to configure delivery shipping fees per Syrian governorate."""
+    """Admin Control view to configure delivery shipping fees & custom districts per Syrian governorate."""
     from decimal import Decimal
     from apps.accounts.models import KYCSettings
-    from apps.orders.syria_shipping import SYRIAN_GOVERNORATES
+    from apps.orders.syria_shipping import SYRIAN_GOVERNORATES, _clean_areas_list
 
     if not request.user.is_authenticated or not _is_app_admin(request.user, getattr(request, "store", None)):
         messages.error(request, "غير مصرح لك بالوصول لإعدادات التوصيل.")
@@ -16424,23 +16412,91 @@ def control_shipping_settings(request):
     settings_obj = KYCSettings.get_settings()
     req_store = getattr(request, "store", None)
     _, syp_buy_rate, _ = _get_app_syp_currency_and_rates(req_store)
+    gov_map = {g["code"]: g for g in SYRIAN_GOVERNORATES}
+
+    def _clear_feed_caches():
+        try:
+            from django.core.cache import cache
+            store_key = str(req_store.id) if req_store else "main"
+            cache.delete(f"api_app_home_feed_v7_{store_key}")
+            cache.delete("api_app_home_feed_v7_main")
+        except Exception:
+            pass
 
     if request.method == "POST":
         action = request.POST.get("action", "save_all").strip()
+        is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest" or request.POST.get("is_ajax") == "1"
+        existing = dict(settings_obj.governorate_shipping_fees or {})
+
+        if action == "add_area":
+            gov_code = request.POST.get("gov_code", "").strip()
+            area_name = request.POST.get("area_name", "").strip()
+            g_def = gov_map.get(gov_code)
+            if not g_def or not area_name:
+                if is_ajax:
+                    return JsonResponse({"status": "error", "message": "يرجى إدخال اسم المنطقة بشكل صحيح"}, status=400)
+                messages.error(request, "يرجى إدخال اسم المنطقة بشكل صحيح.")
+                return redirect("control_shipping_settings")
+            ov = dict(existing.get(gov_code) or {})
+            base_areas = ov.get("areas") if isinstance(ov.get("areas"), list) else list(g_def["areas"])
+            if area_name not in base_areas:
+                base_areas.append(area_name)
+            ov["areas"] = _clean_areas_list(base_areas)
+            existing[gov_code] = ov
+            settings_obj.governorate_shipping_fees = existing
+            settings_obj.save(update_fields=["governorate_shipping_fees", "updated_at"])
+            _clear_feed_caches()
+            if is_ajax:
+                return JsonResponse({"status": "ok", "areas": ov["areas"], "message": f"تمت إضافة منطقة ({area_name}) إلى {g_def['name']}"})
+            messages.success(request, f"تمت إضافة منطقة ({area_name}) إلى {g_def['name']} بنجاح.")
+            return redirect("control_shipping_settings")
+
+        if action == "delete_area":
+            gov_code = request.POST.get("gov_code", "").strip()
+            area_name = request.POST.get("area_name", "").strip()
+            g_def = gov_map.get(gov_code)
+            if not g_def or not area_name:
+                if is_ajax:
+                    return JsonResponse({"status": "error", "message": "بيانات المنطقة غير صالحة"}, status=400)
+                return redirect("control_shipping_settings")
+            ov = dict(existing.get(gov_code) or {})
+            base_areas = ov.get("areas") if isinstance(ov.get("areas"), list) else list(g_def["areas"])
+            ov["areas"] = [a for a in _clean_areas_list(base_areas) if a != area_name]
+            existing[gov_code] = ov
+            settings_obj.governorate_shipping_fees = existing
+            settings_obj.save(update_fields=["governorate_shipping_fees", "updated_at"])
+            _clear_feed_caches()
+            if is_ajax:
+                return JsonResponse({"status": "ok", "areas": ov["areas"], "message": f"تم حذف منطقة ({area_name})"})
+            messages.success(request, f"تم حذف منطقة ({area_name}) من {g_def['name']}.")
+            return redirect("control_shipping_settings")
+
+        if action == "reset_areas":
+            gov_code = request.POST.get("gov_code", "").strip()
+            g_def = gov_map.get(gov_code)
+            if g_def:
+                ov = dict(existing.get(gov_code) or {})
+                ov.pop("areas", None)
+                existing[gov_code] = ov
+                settings_obj.governorate_shipping_fees = existing
+                settings_obj.save(update_fields=["governorate_shipping_fees", "updated_at"])
+                _clear_feed_caches()
+                if is_ajax:
+                    return JsonResponse({"status": "ok", "areas": list(g_def["areas"]), "message": f"تمت استعادة المناطق الافتراضية لمحافظة {g_def['name']}"})
+                messages.success(request, f"تمت استعادة مناطق {g_def['name']} الافتراضية.")
+            return redirect("control_shipping_settings")
+
         if action == "reset":
             settings_obj.governorate_shipping_fees = {}
             settings_obj.save(update_fields=["governorate_shipping_fees", "updated_at"])
-            try:
-                from django.core.cache import cache
-                cache.delete("api_app_home_feed_v7_main")
-            except Exception:
-                pass
-            messages.success(request, "تمت استعادة رسوم التوصيل الافتراضية لجميع المحافظات السورية بنجاح (حلب مجاني بنفس اليوم).")
+            _clear_feed_caches()
+            messages.success(request, "تمت استعادة رسوم التوصيل والمناطق الافتراضية لجميع المحافظات السورية بنجاح (حلب مجاني بنفس اليوم).")
             return redirect("control_shipping_settings")
 
         new_overrides = {}
         for g in SYRIAN_GOVERNORATES:
             code = g["code"]
+            prev_ov = existing.get(code) if isinstance(existing.get(code), dict) else {}
             fee_raw = str(request.POST.get(f"fee_{code}", g["default_fee_usd"])).strip()
             try:
                 fee_dec = max(Decimal("0.00"), Decimal(fee_raw or "0")).quantize(Decimal("0.01"))
@@ -16450,22 +16506,19 @@ def control_shipping_settings(request):
             is_free = request.POST.get(f"free_{code}") in ("on", "1", "true") or fee_val == 0.0
             enabled = request.POST.get(f"enabled_{code}") in ("on", "1", "true")
             eta = str(request.POST.get(f"eta_{code}", g["default_eta"])).strip() or g["default_eta"]
-            new_overrides[code] = {
+            item_ov = {
                 "fee_usd": 0.0 if is_free else fee_val,
                 "is_free": is_free,
                 "enabled": enabled,
                 "eta": eta,
             }
+            if isinstance(prev_ov.get("areas"), list):
+                item_ov["areas"] = prev_ov["areas"]
+            new_overrides[code] = item_ov
         settings_obj.governorate_shipping_fees = new_overrides
         settings_obj.save(update_fields=["governorate_shipping_fees", "updated_at"])
-        try:
-            from django.core.cache import cache
-            store_key = str(req_store.id) if req_store else "main"
-            cache.delete(f"api_app_home_feed_v7_{store_key}")
-            cache.delete("api_app_home_feed_v7_main")
-        except Exception:
-            pass
-        messages.success(request, "تم حفظ رسوم الشحن ومدد التوصيل للمحافظات السورية بنجاح وتمت مزامنتها مع التطبيق.")
+        _clear_feed_caches()
+        messages.success(request, "تم حفظ رسوم الشحن والمناطق ومدد التوصيل للمحافظات السورية بنجاح وتمت مزامنتها مع التطبيق.")
         return redirect("control_shipping_settings")
 
     governorates = settings_obj.get_shipping_rates(syp_rate=syp_buy_rate)

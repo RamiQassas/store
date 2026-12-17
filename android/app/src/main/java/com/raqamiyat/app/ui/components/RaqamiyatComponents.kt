@@ -1120,55 +1120,102 @@ fun builtinSyrianGovernorates(sypRate: Double): List<GovernorateShippingModel> {
         )
     return listOf(
         g("aleppo", "حلب", 0.0, true, true, "بنفس اليوم (خلال ساعات)", listOf(
-            "الفرقان", "الموكامبو", "الشهباء الجديدة", "الشهباء القديمة", "السريان الجديدة",
-            "الحمدانية", "الأعظمية", "جميلة", "المحافظة", "الميدان", "السليمانية",
-            "حلب الجديدة", "صلاح الدين", "سيف الدولة", "الإذاعة", "الجميلية", "مارتيني", "الأنصاري"
+            "الفرقان", "الموكامبو", "الشهباء", "الشهباء الجديدة", "الشهباء القديمة",
+            "حلب الجديدة", "حلب الجديدة شمالي", "حلب الجديدة جنوبي", "الميريديان",
+            "السريان الجديدة", "السريان القديمة", "الأعظمية", "الحمدانية",
+            "سيف الدولة", "صلاح الدين", "الجميلية", "العزيزية", "السبيل",
+            "الأشرفية", "الميدان", "السليمانية", "المحافظة", "الفيلات",
+            "جمعية الزهراء", "شارع النيل", "تشرين", "الخالدية", "مارتيني",
+            "الأنصاري الشرقي", "الأنصاري الغربي", "الإذاعة", "بستان القصر",
+            "الكلاسة", "السكري", "المشهد", "الراموسة", "الشيخ سعيد",
+            "الشعار", "مساكن هنانو", "هنانو", "الصاخور", "قاضي عسكر",
+            "باب الفرج", "باب النيرب", "باب الحديد", "الجبيلة", "الشيخ مقصود",
+            "الليرمون", "خان العسل", "السفيرة", "الأتارب", "دارة عزة",
+            "اعزاز", "عفرين", "منبج", "الباب", "تادف", "جرابلس"
         )),
-        g("damascus", "دمشق", 3.0, false, false, "24 - 48 ساعة", listOf(
-            "المزة", "المالكي", "أبو رمانة", "كفرسوسة", "الشعلان", "الميدان",
-            "باب توما", "مشروع دمر", "برزة", "العدوي", "المهاجرين", "ركن الدين"
+        g("damascus", "دمشق", 4.0, false, false, "24 - 48 ساعة", listOf(
+            "المزة", "المزة فيلات غربية", "المزة فيلات شرقية", "المزة 86",
+            "أبو رمانة", "المالكي", "الشعلان", "ساحة المحافظة", "الصالحية",
+            "ساروجة", "كفرسوسة", "تنظيم كفرسوسة", "الميدان", "الزاهرة الجديدة",
+            "الزاهرة القديمة", "البرامكة", "الحلبوني", "القصاع", "باب توما",
+            "باب شرقي", "العباسيين", "التجارة", "العدوي", "المزرعة",
+            "ركن الدين", "المهاجرين", "مشروع دمر", "دمر البلد", "برزة",
+            "مساكن برزة", "القابون", "باب مصلى", "الدويلعة", "الطبالة",
+            "القدم", "نهر عيشة", "مخيم اليرموك", "الحميدية", "الحريقة"
         )),
-        g("rif_damascus", "ريف دمشق", 3.5, false, false, "24 - 48 ساعة", listOf(
-            "جرمانا", "صحنايا", "أشرفية صحنايا", "قدسيا", "الضاحية", "التل", "يبرود", "النبك", "قطنا"
+        g("rural_damascus", "ريف دمشق", 5.0, false, false, "24 - 48 ساعة", listOf(
+            "جرمانا", "صحنايا", "أشرفية صحنايا", "قدسيا", "ضاحية قدسيا",
+            "الهامة", "جديدة عرطوز", "معضمية الشام", "داريا", "التل",
+            "معربا", "صيدنايا", "التل الكبير", "دوما", "حرستا", "عربين",
+            "سقبا", "كفربطنا", "المليحة", "ببيلا", "يلدا", "السيدة زينب",
+            "الكسوة", "قطنا", "خان الشيح", "يبرود", "النبك", "قارة",
+            "دير عطية", "القطيفة", "الضمير", "الزبداني", "مضايا", "بلودان"
         )),
-        g("homs", "حمص", 2.5, false, false, "24 - 48 ساعة", listOf(
-            "الإنشاءات", "الحمرا", "الوعر", "عكرمة", "الزهراء", "الحضارة", "الغوطة", "باب السباع"
+        g("homs", "حمص", 4.0, false, false, "24 - 48 ساعة", listOf(
+            "الوعر", "الوعر الجديد", "الغوطة", "الإنشاءات", "عكرمة",
+            "الزهراء", "الحمرا", "المحطة", "الدبلان", "باب السباع",
+            "الخالدية", "جورة الشياح", "القرابيص", "باب تدمر", "دير بعلبة",
+            "الأرمن", "النزهة", "وادي الذهب", "المهاجرين", "كرم الزيتون",
+            "كرم الشامي", "المشرفة", "تدمر", "القصير", "تلكلخ", "الرستن", "تلبيسة"
         )),
-        g("hama", "حماة", 2.5, false, false, "24 - 48 ساعة", listOf(
-            "القصور", "الحاضر", "جنوب الملعب", "الشريعة", "الصابونية", "السوق", "مصياف", "سلمية"
+        g("hama", "حماة", 4.0, false, false, "24 - 48 ساعة", listOf(
+            "القصور", "الشريعة", "المرابط", "جنوب الملعب", "الحاضر",
+            "حي البعث", "الصابونية", "المدينة", "البياض", "الطريق الحلبي",
+            "كازو", "الفيحاء", "الشهباء", "جنوب الثكنة", "ضاحية أبي الفداء",
+            "مصياف", "السلمية", "محردة", "السقيلبية", "طيبة الإمام", "صوران", "حلفايا"
         )),
-        g("latakia", "اللاذقية", 3.0, false, false, "24 - 48 ساعة", listOf(
-            "الأميركان", "الزراعة", "مشروع صليبة", "الرمل الشمالي", "الأوقاف", "الصليبة", "جبلة", "القرداحة"
+        g("latakia", "اللاذقية", 4.5, false, false, "24 - 48 ساعة", listOf(
+            "الزراعة", "المشروع السابع", "المشروع العاشر", "مشروع صليبة",
+            "الصليبة", "الأوقاف", "ضاحية تشرين", "الرمل الشمالي", "الرمل الجنوبي",
+            "الكورنيش الغربي", "الكورنيش الجنوبي", "الأميركان", "الشاطئ الأزرق",
+            "مشروع الأوقاف", "سقوبين", "مار تقلا", "طابيات", "الدعتور",
+            "جبلة", "القرداحة", "الحفة", "كسب", "صلنفة"
         )),
-        g("tartus", "طرطوس", 3.0, false, false, "24 - 48 ساعة", listOf(
-            "الكورنيش البحري", "المشبكة", "الإنشاءات", "الغدير", "بانياس", "صافيتا", "الدريكيش"
+        g("tartus", "طرطوس", 4.5, false, false, "24 - 48 ساعة", listOf(
+            "الكورنيش البحري", "الميناء", "الحمرات", "الإنشاءات", "المشبكة",
+            "الغدير", "الثورة", "الرادار", "الرمل", "العمارية", "ضاحية المجد",
+            "بانياس", "صافيتا", "الدريكيش", "الشيخ بدر", "مشتى الحلو", "القدموس"
         )),
-        g("idlib", "إدلب", 2.0, false, false, "24 ساعة", listOf(
-            "مركز المدينة", "الضبيط", "الجامعة", "القصور", "سرمين", "الدانا", "أريحا", "معرة مصرين"
+        g("idlib", "إدلب", 3.0, false, false, "24 ساعة", listOf(
+            "وسط المدينة", "القصور", "الضبيط", "الجامعة", "الشمالي",
+            "الصناعة", "الثورة", "الدانا", "سرمدا", "أطمة", "سرمين",
+            "بنش", "تفتناز", "معرتمصرين", "أريحا", "سراقب", "معرة النعمان",
+            "جسر الشغور", "حارم", "سلقين", "كفرنبل", "خان شيخون"
         )),
-        g("deir_ez_zor", "دير الزور", 4.5, false, false, "48 - 72 ساعة", listOf(
-            "الجورة", "القصور", "الجبيلة", "الميادين", "البوكمال"
+        g("deir_ez_zor", "دير الزور", 6.0, false, false, "48 - 72 ساعة", listOf(
+            "القصور", "الجورة", "الموظفين", "الوادي", "هرابش",
+            "الطابية", "الحميدية", "الشيخ ياسين", "العرفي", "الميادين",
+            "البوكمال", "العشارة", "موحسن", "القورية", "التبني"
         )),
-        g("raqqa", "الرقة", 4.0, false, false, "48 ساعة", listOf(
-            "الرميلة", "المشلب", "الثكنة", "الفردوس", "الطبقة"
+        g("raqqa", "الرقة", 5.5, false, false, "48 - 72 ساعة", listOf(
+            "وسط المدينة", "المشلب", "الرميلة", "السباهية", "الثكنة",
+            "الفردوس", "الدرعية", "سيف الدولة", "الطبقة", "المنصورة",
+            "معدان", "تل أبيض", "سلوك", "الكرامة"
         )),
-        g("hasakah", "الحسكة", 5.0, false, false, "48 - 72 ساعة", listOf(
-            "النشوة", "المفتي", "العزيزية", "القامشلي", "المالكية", "رأس العين"
+        g("hasakah", "الحسكة", 6.5, false, false, "48 - 72 ساعة", listOf(
+            "العزيزية", "الصالحية", "غويران", "النشوة", "المفتي",
+            "المشيرفة", "تل حجر", "الناصرية", "القامشلي", "عامودا",
+            "الدرباسية", "رأس العين", "المالكية", "تل تمر", "الشدادي", "اليعربية"
         )),
-        g("daraa", "درعا", 4.0, false, false, "48 - 72 ساعة", listOf(
-            "المطار", "السبيل", "الصحاري", "درعا المحطة", "إزرع", "الصنمين"
+        g("daraa", "درعا", 5.5, false, false, "48 - 72 ساعة", listOf(
+            "المحطة", "السحاري", "السبيل", "المطار", "الكاشف",
+            "شمال الخط", "درعا البلد", "طفس", "المزيريب", "إزرع",
+            "نوى", "الصنمين", "بصرى الشام", "جاسم", "الحراك", "الشيخ مسكين"
         )),
-        g("as_suwayda", "السويداء", 4.0, false, false, "48 - 72 ساعة", listOf(
-            "طريق قنوات", "الشعب", "المشنف", "صلخد", "شهبا"
+        g("sweida", "السويداء", 5.5, false, false, "48 - 72 ساعة", listOf(
+            "وسط المدينة", "طريق قنوات", "الشعلة", "المشنف", "تشرين",
+            "النهضة", "دوار المشنقة", "قنوات", "شهبا", "صلخد",
+            "القريا", "عتيل", "الكفر", "عريقة", "شقا"
         )),
-        g("quneitra", "القنيطرة", 4.5, false, false, "48 - 72 ساعة", listOf(
-            "مدينة البعث", "خان أرنبة", "جبا"
+        g("quneitra", "القنيطرة", 6.0, false, false, "48 - 72 ساعة", listOf(
+            "خان أرنبة", "مدينة البعث", "جبا", "حضر", "نبع الصخر",
+            "الحميدية", "الصمدانية", "مسحرة", "جباتا الخشب"
         ))
     )
 }
 
 /**
- * Interactive Syrian Governorates & Districts Delivery + Google Maps GPS Location Card.
+ * Interactive Syrian Governorates & Districts Delivery + Mandatory Google Maps GPS Location Card.
  * Features Aleppo Same-Day Free Delivery celebration banner + Manual Area fallback + Courier GPS link.
  */
 @Composable
@@ -1178,7 +1225,8 @@ fun SyrianDeliveryLocationCard(
     onChange: (DeliveryAddressInput) -> Unit,
     preferredCurrency: String,
     sypRate: Double,
-    onNotify: (String) -> Unit
+    onNotify: (String) -> Unit,
+    highlightLocationRequired: Boolean = false
 ) {
     val context = LocalContext.current
     val resolvedGovs = remember(governorates, sypRate) {
@@ -1539,7 +1587,8 @@ fun SyrianDeliveryLocationCard(
                 }
             }
 
-            // GPS Live Location Picker for Courier Google Maps Link
+            // GPS Live Location Picker (Mandatory for Courier Google Maps Link)
+            val missingGpsAlert = highlightLocationRequired && value.googleMapsUrl.isBlank()
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1556,8 +1605,19 @@ fun SyrianDeliveryLocationCard(
                         }
                     },
                 shape = RoundedCornerShape(RaqRadius.md),
-                color = if (value.googleMapsUrl.isNotBlank()) RaqEmerald.copy(alpha = 0.14f) else RaqGold.copy(alpha = 0.11f),
-                border = BorderStroke(1.dp, if (value.googleMapsUrl.isNotBlank()) RaqEmerald.copy(alpha = 0.45f) else RaqGold.copy(alpha = 0.35f))
+                color = when {
+                    value.googleMapsUrl.isNotBlank() -> RaqEmerald.copy(alpha = 0.14f)
+                    missingGpsAlert -> RaqCoralRed.copy(alpha = 0.15f)
+                    else -> RaqGold.copy(alpha = 0.12f)
+                },
+                border = BorderStroke(
+                    width = if (missingGpsAlert) 1.6.dp else 1.dp,
+                    color = when {
+                        value.googleMapsUrl.isNotBlank() -> RaqEmerald.copy(alpha = 0.48f)
+                        missingGpsAlert -> RaqCoralRed
+                        else -> RaqGold.copy(alpha = 0.42f)
+                    }
+                )
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -1570,7 +1630,11 @@ fun SyrianDeliveryLocationCard(
                         Icon(
                             imageVector = if (value.googleMapsUrl.isNotBlank()) Icons.Filled.MyLocation else Icons.Filled.AddLocationAlt,
                             contentDescription = null,
-                            tint = if (value.googleMapsUrl.isNotBlank()) RaqEmerald else RaqGold,
+                            tint = when {
+                                value.googleMapsUrl.isNotBlank() -> RaqEmerald
+                                missingGpsAlert -> RaqCoralRed
+                                else -> RaqGold
+                            },
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1579,19 +1643,26 @@ fun SyrianDeliveryLocationCard(
                             text = when {
                                 isFetchingGps -> "جاري التقاط إحداثيات GPS بدقة..."
                                 value.googleMapsUrl.isNotBlank() -> "تم إرفاق موقعك الدقيق لخرائط المندوب ✓"
-                                else -> "مشاركة موقعي عبر خرائط Google للمندوب (اختياري)"
+                                missingGpsAlert -> "اضغط هنا لتحديد موقعك (إجباري لإتمام الطلب)"
+                                else -> "تحديد موقعي عبر خرائط Google للمندوب (إجباري)"
                             },
-                            color = if (value.googleMapsUrl.isNotBlank()) RaqEmerald else RaqTextPrimary,
+                            color = when {
+                                value.googleMapsUrl.isNotBlank() -> RaqEmerald
+                                missingGpsAlert -> RaqCoralRed
+                                else -> RaqTextPrimary
+                            },
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp
                         )
-                        if (value.googleMapsUrl.isNotBlank()) {
-                            Text(
-                                text = "سيتمكن المندوب من فتح موقعك مباشرة للوصول إليك",
-                                color = RaqTextSecondary,
-                                fontSize = 11.sp
-                            )
-                        }
+                        Text(
+                            text = if (value.googleMapsUrl.isNotBlank()) {
+                                "سيتمكن المندوب من فتح موقعك مباشرة للوصول إليك"
+                            } else {
+                                "مطلوب لتوجيه المندوب بدقة وضمان سرعة التوصيل"
+                            },
+                            color = RaqTextSecondary,
+                            fontSize = 11.sp
+                        )
                     }
                     if (value.googleMapsUrl.isNotBlank()) {
                         IconButton(
@@ -1604,6 +1675,11 @@ fun SyrianDeliveryLocationCard(
                         ) {
                             Icon(Icons.Filled.OpenInNew, contentDescription = "معاينة", tint = RaqEmerald, modifier = Modifier.size(17.dp))
                         }
+                    } else {
+                        StatusChipBadge(
+                            text = "مطلوب 📍",
+                            accent = if (missingGpsAlert) RaqCoralRed else RaqGold
+                        )
                     }
                 }
             }
