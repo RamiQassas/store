@@ -372,8 +372,6 @@ fun CartScreen(
                             onClick = {
                                 if (!gw.isBlocked) {
                                     selectedPayment = gw.provider
-                                    if (!gw.supportsUsd && gw.supportsSyp) gatewayCurrency = "SYP"
-                                    else if (gw.supportsUsd && !gw.supportsSyp) gatewayCurrency = "USD"
                                 } else viewModel.showToast(if (gw.isMaintenanceMode) "البوابة قيد الصيانة حالياً" else "البوابة ستتوفر قريباً")
                             }
                         )

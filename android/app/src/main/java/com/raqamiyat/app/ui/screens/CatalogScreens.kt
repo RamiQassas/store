@@ -2456,7 +2456,7 @@ private fun DirectCheckoutBottomSheet(
     onDismiss: () -> Unit
 ) {
     var selectedMethod by remember { mutableStateOf("wallet") }
-    var gatewayCurrency by remember { mutableStateOf(uiState.preferredCurrency) }
+    val gatewayCurrency = "SYP"
     var couponCode by remember { mutableStateOf("") }
     var deliveryInput by remember(uiState.userProfile.fullName, uiState.userProfile.phone) {
         mutableStateOf(
@@ -2544,37 +2544,11 @@ private fun DirectCheckoutBottomSheet(
                     onClick = {
                         if (!gw.isBlocked) {
                             selectedMethod = gw.provider
-                            if (!gw.supportsUsd && gw.supportsSyp) gatewayCurrency = "SYP"
-                            else if (gw.supportsUsd && !gw.supportsSyp) gatewayCurrency = "USD"
                         } else {
                             viewModel.showToast(if (gw.isMaintenanceMode) "البوابة قيد الصيانة حالياً" else "البوابة ستتوفر قريباً")
                         }
                     }
                 )
-            }
-
-            if (selectedMethod != "wallet") {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val selGw = apiGateways.firstOrNull { it.provider == selectedMethod }
-                    Text("عملة الدفع بالبوابة:", color = RaqTextSecondary, fontSize = 13.sp)
-                    if (selGw == null || selGw.supportsUsd) {
-                        FilterChip(
-                            selected = gatewayCurrency == "USD",
-                            onClick = { gatewayCurrency = "USD" },
-                            label = { Text("USD $") }
-                        )
-                    }
-                    if (selGw == null || selGw.supportsSyp) {
-                        FilterChip(
-                            selected = gatewayCurrency == "SYP",
-                            onClick = { gatewayCurrency = "SYP" },
-                            label = { Text("SYP ل.س") }
-                        )
-                    }
-                }
             }
 
             OutlinedTextField(
