@@ -272,7 +272,7 @@
                 {% endif %}
               </div>
               <span style="font-size: 0.72rem; color: var(--rq-text-muted); display: block; word-break: break-word;">
-                {% for c in m.supported_currencies.all %}{{ c.code }}{% if not forloop.last %} • {% endif %}{% empty %}USD{% endfor %}
+                متاحة بالليرة السورية (ل.س)
               </span>
             </div>
           </div>
@@ -317,7 +317,7 @@
           </label>
           <div style="position: relative;">
             <input type="number" step="any" min="0.01" name="amount" id="deposit-amount-input" placeholder="0.00" class="rq-input" style="font-size: 1.3rem; font-weight: 900; font-family: monospace; padding-left: 5rem; height: 50px; border-radius: 12px;" required oninput="calculateDepositNet()">
-            <span id="amount-currency-label" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); font-size: 0.9rem; font-weight: 800; color: var(--rq-primary-light); font-family: monospace;">USD</span>
+            <span id="amount-currency-label" style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); font-size: 0.9rem; font-weight: 800; color: var(--rq-primary-light); font-family: monospace;">ل.س</span>
           </div>
 
           <!-- Live Paymera SYP conversion reassurance notice -->
@@ -537,10 +537,10 @@ function renderQuickAmountChips(currCode) {
   const hint = document.getElementById('quick-chips-currency-hint');
   if (!container) return;
 
-  const code = (currCode || 'USD').toUpperCase();
-  const list = QUICK_AMOUNTS_CONFIG[code] || (code === 'SYP' ? [100, 500, 1000, 2000, 5000, 10000] : [1, 5, 10, 20, 25, 30, 50, 100, 200, 500, 1000]);
+  const code = (currCode || 'SYP').toUpperCase();
+  const list = QUICK_AMOUNTS_CONFIG[code] || [10000, 25000, 50000, 100000, 250000, 500000];
   if (hint) {
-    hint.textContent = (code === 'SYP') ? 'فئات الليرة السورية' : (code === 'USD' ? 'فئات الدولار ($)' : `فئات ${code}`);
+    hint.textContent = 'فئات الليرة السورية (ل.س)';
   }
 
   container.innerHTML = '';
@@ -571,7 +571,7 @@ function updatePaymeraReassuranceNotice() {
   const currCode = String(activeMethodData.currencyCode || 'USD').toUpperCase();
   const isUsd = (currCode === 'USD');
 
-  if (isPaymera && isUsd) {
+  if (false && isPaymera && isUsd) {
     noticeEl.style.display = 'block';
     const amtInput = document.getElementById('deposit-amount-input');
     const amountVal = parseFloat(amtInput ? amtInput.value : 0) || 0;
@@ -836,8 +836,8 @@ function calculateDepositNet() {
   const feeEl = document.getElementById('deposit-fee-text');
   const netEl = document.getElementById('deposit-net-text');
 
-  if (feeEl) feeEl.innerText = `${feeAmount.toFixed(2)} ${activeMethodData.currencyCode || ''} (${feePercent}%)`;
-  if (netEl) netEl.innerText = `${netAmount.toFixed(2)} ${activeMethodData.currencyCode || ''}`;
+  if (feeEl) feeEl.innerText = `${formatCleanNum(feeAmount)} ل.س (${feePercent}%)`;
+  if (netEl) netEl.innerText = `${formatCleanNum(netAmount)} ل.س`;
 
   const mtnBox = document.getElementById('mtn-provider-fee-box');
   if (mtnBox) {
@@ -914,7 +914,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const mId = firstCard.getAttribute('data-method-id');
     selectDepositMethod(mId, firstCard);
   } else {
-    renderQuickAmountChips('USD');
+    renderQuickAmountChips('SYP');
   }
 });
 </script>

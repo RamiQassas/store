@@ -909,6 +909,9 @@
             </a>
 
             {% if not is_tenant %}
+            <a href="{% url 'control_legal_policies' %}" class="admin-nav-link {% if 'legal-policies' in request.path %}active{% endif %}">
+                <i class="fas fa-scale-balanced text-cyan"></i> السياسات والنصوص القانونية
+            </a>
             <a href="{% url 'control_social_media' %}" class="admin-nav-link {% if 'social-media' in request.path %}active{% endif %}">
                 <i class="fas fa-share-nodes"></i> وسائل التواصل الاجتماعي
             </a>

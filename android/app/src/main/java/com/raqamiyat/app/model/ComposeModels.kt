@@ -288,6 +288,7 @@ data class WalletTransactionModel(
     val id: String,
     val methodName: String,
     val amount: Double,
+    val amountSyp: Double = amount,
     val currency: String,
     val status: String,
     val statusAr: String,
@@ -298,7 +299,7 @@ data class WalletState(
     val isAuthenticated: Boolean = false,
     val balanceUsd: Double = 0.0,
     val balanceSyp: Double = 0.0,
-    val walletCurrency: String = "USD",
+    val walletCurrency: String = "SYP",
     val sypRate: Double = 15000.0,
     val gateways: List<GatewayModel> = emptyList(),
     val quickAmountsUsd: List<String> = listOf("5", "10", "25", "50", "100"),
@@ -503,25 +504,19 @@ data class AppVersionInfo(
 
 object CurrencyFormatter {
     fun formatPrimary(amountUsd: Double, preferredCurrency: String, sypRate: Double): String {
-        return if (preferredCurrency.equals("SYP", ignoreCase = true)) {
-            val syp = (amountUsd * sypRate).roundToLong()
-            "${NumberFormat.getNumberInstance(Locale.US).format(syp)} ل.س"
-        } else {
-            String.format(Locale.US, "$%.2f", amountUsd)
-        }
+        val safeRate = if (sypRate > 1.0) sypRate else 15000.0
+        val syp = (amountUsd * safeRate).roundToLong()
+        return "${NumberFormat.getNumberInstance(Locale.US).format(syp)} ل.س"
     }
 
     fun formatSecondary(amountUsd: Double, preferredCurrency: String, sypRate: Double): String {
-        return if (preferredCurrency.equals("SYP", ignoreCase = true)) {
-            String.format(Locale.US, "≈ $%.2f USD", amountUsd)
-        } else {
-            val syp = (amountUsd * sypRate).roundToLong()
-            "≈ ${NumberFormat.getNumberInstance(Locale.US).format(syp)} ل.س"
-        }
+        return ""
     }
 
-    fun formatUsd(amountUsd: Double): String {
-        return String.format(Locale.US, "$%.2f", amountUsd)
+    fun formatUsd(amountUsd: Double, sypRate: Double = 15000.0): String {
+        val safeRate = if (sypRate > 1.0) sypRate else 15000.0
+        val syp = (amountUsd * safeRate).roundToLong()
+        return "${NumberFormat.getNumberInstance(Locale.US).format(syp)} ل.س"
     }
 
     fun formatSypDirect(amountSyp: Double): String {

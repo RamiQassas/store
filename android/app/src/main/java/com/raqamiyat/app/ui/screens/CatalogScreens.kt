@@ -196,49 +196,24 @@ fun HomeScreen(
                             }
                         }
 
-                        // Unified Frosted Currency & Theme Control Capsule
+                        // Sleek Theme Switcher Pill (Storefront strictly SYP — no currency toggle)
                         Surface(
-                            shape = RoundedCornerShape(RaqRadius.pill),
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .bounceClick { viewModel.cycleThemeMode() },
+                            shape = CircleShape,
                             color = RaqCardSurface,
                             border = BorderStroke(0.9.dp, RaqGlassRim.copy(alpha = 0.7f)),
                             shadowElevation = 2.dp
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Surface(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(RaqRadius.pill))
-                                        .bounceClick { viewModel.toggleCurrency() },
-                                    shape = RoundedCornerShape(RaqRadius.pill),
-                                    color = RaqGold.copy(alpha = 0.14f)
-                                ) {
-                                    Text(
-                                        text = if (uiState.preferredCurrency == "SYP") "ل.س" else "$ USD",
-                                        color = RaqGoldBright,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 11.5.sp,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(CircleShape)
-                                        .bounceClick { viewModel.cycleThemeMode() },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (uiState.themeMode == "light") Icons.Filled.DarkMode else Icons.Filled.LightMode,
-                                        contentDescription = "تبديل المظهر",
-                                        tint = RaqWarmAmber,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (uiState.themeMode == "light") Icons.Filled.DarkMode else Icons.Filled.LightMode,
+                                    contentDescription = "تبديل المظهر",
+                                    tint = RaqWarmAmber,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
                     }
@@ -1081,13 +1056,6 @@ private fun WideSpotlightProductCard(
                             maxLines = 1,
                             softWrap = false
                         )
-                        Text(
-                            text = CurrencyFormatter.formatSecondary(product.priceUsd, preferredCurrency, sypRate),
-                            color = RaqTextMuted,
-                            fontSize = 10.5.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
                     }
                     MorphingCartButton(
                         inStock = !product.isOutOfStock,
@@ -1170,19 +1138,12 @@ private fun FlagshipFeatureBanner(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column {
-                            Text(
-                                text = CurrencyFormatter.formatPrimary(product.priceUsd, preferredCurrency, sypRate),
-                                color = RaqGold,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 17.5.sp
-                            )
-                            Text(
-                                text = CurrencyFormatter.formatSecondary(product.priceUsd, preferredCurrency, sypRate),
-                                color = RaqShowcaseTextSecondary,
-                                fontSize = 10.5.sp
-                            )
-                        }
+                        Text(
+                            text = CurrencyFormatter.formatPrimary(product.priceUsd, preferredCurrency, sypRate),
+                            color = RaqGold,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 17.5.sp
+                        )
                         MorphingCartButton(
                             inStock = !product.isOutOfStock,
                             compact = true,
@@ -2023,22 +1984,14 @@ fun ProductDetailScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
-                        AnimatedBalanceText(
-                            amountUsd = totalUsd,
-                            preferredCurrency = uiState.preferredCurrency,
-                            sypRate = uiState.sypRate,
-                            color = RaqTextPrimary,
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                        Text(
-                            text = CurrencyFormatter.formatSecondary(totalUsd, uiState.preferredCurrency, uiState.sypRate),
-                            color = RaqTextMuted,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
+                    AnimatedBalanceText(
+                        amountUsd = totalUsd,
+                        preferredCurrency = uiState.preferredCurrency,
+                        sypRate = uiState.sypRate,
+                        color = RaqTextPrimary,
+                        fontSize = 28.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
 
                     // Sleek Capsule Quantity Stepper
                     Surface(

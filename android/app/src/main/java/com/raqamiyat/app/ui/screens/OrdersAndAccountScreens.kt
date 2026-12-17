@@ -380,13 +380,17 @@ fun OrderDetailScreen(
                         }
                         Text("وسيلة الدفع: ${detail.paymentMethodAr}", color = RaqTextPrimary, fontWeight = FontWeight.SemiBold)
                         Text(
-                            text = "الإجمالي: ${CurrencyFormatter.formatPrimary(detail.totalUsd, uiState.preferredCurrency, uiState.sypRate)} (${CurrencyFormatter.formatSecondary(detail.totalUsd, uiState.preferredCurrency, uiState.sypRate)})",
+                            text = "الإجمالي: ${CurrencyFormatter.formatPrimary(detail.totalUsd, "SYP", uiState.sypRate)}",
                             color = RaqGoldBright,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 18.sp
                         )
                         if (detail.discountUsd > 0) {
-                            Text("شامل خصم كوبون بقيمة $${detail.discountUsd}", color = RaqEmerald, fontSize = 12.sp)
+                            Text(
+                                text = "شامل خصم كوبون بقيمة ${CurrencyFormatter.formatPrimary(detail.discountUsd, "SYP", uiState.sypRate)}",
+                                color = RaqEmerald,
+                                fontSize = 12.sp
+                            )
                         }
                     }
                 }
@@ -629,20 +633,9 @@ fun OrderDetailScreen(
                 }
             }
 
-            // Order Timeline Logs
-            if (detail.logs.isNotEmpty()) {
-                item {
-                    Text("سجل تتبع الطلب:", style = MaterialTheme.typography.titleMedium, color = RaqTextPrimary)
-                }
-                items(detail.logs) { lg ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(lg.note.ifBlank { lg.status }, color = RaqTextSecondary, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                        Text(lg.createdAt, color = RaqTextMuted, fontSize = 11.sp)
-                    }
-                }
+            // Modern Visual Order Tracking Timeline Card
+            item {
+                OrderTrackingTimelineCard(detail = detail)
             }
         }
     }
@@ -678,6 +671,234 @@ fun OrderDetailScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun OrderTrackingTimelineCard(detail: OrderDetailModel) {
+    val stLow = detail.status.lowercase()
+    val stageIndex = when (stLow) {
+        "completed", "delivered" -> 3
+        "shipped", "processing", "out_for_delivery" -> 2
+        else -> if (detail.isPaid) 1 else 0
+    }
+    val isCancelled = stLow == "cancelled" || stLow == "refunded"
+    val steps = listOf(
+        "الطلب" to Icons.Filled.ReceiptLong,
+        "السداد" to Icons.Filled.VerifiedUser,
+        "التجهيز" to Icons.Filled.LocalShipping,
+        "التسليم" to Icons.Filled.CheckCircle
+    )
+
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = RaqCardSurface,
+        border = BorderStroke(
+            1.dp,
+            Brush.linearGradient(
+                listOf(RaqCyan.copy(alpha = 0.35f), RaqGold.copy(alpha = 0.3f), RaqBorderSubtle)
+            )
+        ),
+        shadowElevation = 4.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PulsingLiveDot(
+                        color = if (isCancelled) RaqCoralRed else if (stageIndex >= 3) RaqEmerald else RaqCyan,
+                        size = 6.dp
+                    )
+                    Text(
+                        text = "سجل تتبع الطلب المباشر",
+                        color = RaqTextPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.5.sp
+                    )
+                }
+                StatusChipBadge(
+                    text = if (isCancelled) detail.statusAr else "${detail.logs.size.coerceAtLeast(1)} تحديثات",
+                    accent = if (isCancelled) RaqCoralRed else RaqCyan
+                )
+            }
+
+            if (!isCancelled) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(RaqObsidian.copy(alpha = 0.52f))
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    steps.forEachIndexed { idx, (label, ic) ->
+                        val reached = idx <= stageIndex
+                        val nodeAccent = when {
+                            idx == 3 && reached -> RaqEmerald
+                            reached -> RaqCyan
+                            else -> RaqTextMuted.copy(alpha = 0.45f)
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (reached) nodeAccent.copy(alpha = 0.18f) else RaqCardElevated,
+                                border = BorderStroke(1.2.dp, if (reached) nodeAccent else RaqBorderSubtle),
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(ic, contentDescription = null, tint = nodeAccent, modifier = Modifier.size(17.dp))
+                                }
+                            }
+                            Text(
+                                text = label,
+                                color = if (reached) RaqTextPrimary else RaqTextMuted,
+                                fontWeight = if (reached) FontWeight.Bold else FontWeight.Medium,
+                                fontSize = 10.5.sp,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1
+                            )
+                        }
+                        if (idx < steps.lastIndex) {
+                            Box(
+                                modifier = Modifier
+                                    .width(14.dp)
+                                    .height(2.dp)
+                                    .clip(CircleShape)
+                                    .background(if (idx < stageIndex) RaqCyan else RaqBorderSubtle)
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (detail.logs.isEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = RaqObsidian.copy(alpha = 0.45f),
+                    border = BorderStroke(0.7.dp, RaqBorderSubtle)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(Icons.Filled.Schedule, contentDescription = null, tint = RaqGold, modifier = Modifier.size(18.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("تم إنشاء الطلب وتثبيته", color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text("سيتم تحديث مراحل التنفيذ والتوصيل هنا لحظياً.", color = RaqTextMuted, fontSize = 11.5.sp)
+                        }
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    detail.logs.forEachIndexed { idx, lg ->
+                        val isLast = idx == detail.logs.lastIndex
+                        val lgLow = lg.status.lowercase()
+                        val (statusAr, nodeColor, nodeIcon) = when {
+                            lgLow in listOf("completed", "delivered", "paid", "approved") ->
+                                Triple("مكتمل ومؤكد", RaqEmerald, Icons.Filled.CheckCircle)
+                            lgLow in listOf("processing", "shipped", "in_progress") ->
+                                Triple("قيد التنفيذ والتجهيز", RaqCyan, Icons.Filled.LocalShipping)
+                            lgLow in listOf("cancelled", "failed", "rejected") ->
+                                Triple("ملغي / مرفوض", RaqCoralRed, Icons.Filled.Cancel)
+                            lgLow == "refunded" ->
+                                Triple("مسترد", RaqGold, Icons.Filled.CurrencyExchange)
+                            else ->
+                                Triple("تحديث حالة الطلب", RaqGold, Icons.Filled.NotificationsActive)
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.width(24.dp)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = nodeColor.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.2.dp, nodeColor),
+                                    modifier = Modifier.size(22.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(nodeIcon, contentDescription = null, tint = nodeColor, modifier = Modifier.size(12.dp))
+                                    }
+                                }
+                                if (!isLast) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(2.dp)
+                                            .height(44.dp)
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(nodeColor.copy(alpha = 0.65f), RaqBorderSubtle.copy(alpha = 0.4f))
+                                                )
+                                            )
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = RaqObsidian.copy(alpha = 0.5f),
+                                border = BorderStroke(0.7.dp, RaqBorderSubtle.copy(alpha = 0.7f)),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(bottom = if (isLast) 0.dp else 10.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = statusAr,
+                                            color = nodeColor,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = 11.5.sp
+                                        )
+                                        if (lg.createdAt.isNotBlank()) {
+                                            Text(
+                                                text = lg.createdAt,
+                                                color = RaqTextMuted,
+                                                fontSize = 10.5.sp
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = lg.note.ifBlank { statusAr },
+                                        color = RaqTextSecondary,
+                                        fontSize = 12.5.sp,
+                                        lineHeight = 18.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1016,15 +1237,6 @@ fun AccountHubScreen(
 
                 Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface, border = BorderStroke(0.8.dp, RaqCardStroke)) {
                     Column {
-                        AccountMenuTile(
-                            icon = Icons.Filled.CurrencyExchange,
-                            title = "العملة المفضلة (${uiState.preferredCurrency})",
-                            subtitle = "التبديل بين الدولار ($) والليرة السورية (ل.س)",
-                            accent = RaqGold
-                        ) {
-                            viewModel.toggleCurrency()
-                        }
-                        HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
                         AccountMenuTile(Icons.Filled.Notifications, "الإشعارات", "تحديثات الطلبات والعروض", RaqCyan) {
                             viewModel.setNotificationsScreen(true)
                         }

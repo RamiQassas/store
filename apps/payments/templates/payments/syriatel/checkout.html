@@ -359,12 +359,6 @@
         <span class="gw-summary-val font-mono">#{{ tx.deposit.id|stringformat:"s"|slice:":8" }}</span>
       </div>
       {% endif %}
-      {% if usd_amount %}
-      <div class="gw-summary-row">
-        <span class="gw-summary-label">القيمة بالدولار</span>
-        <span class="gw-summary-val font-mono" dir="ltr">${{ usd_amount }} USD</span>
-      </div>
-      {% endif %}
       <div class="gw-total-row">
         <span style="font-size: 0.85rem; font-weight: 800; color: var(--text-main);">المبلغ المطلوب للدفع</span>
         <span class="gw-total-syp font-mono">{{ tx.amount }} <small>ل.س</small></span>

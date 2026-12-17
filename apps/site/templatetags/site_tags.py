@@ -210,11 +210,8 @@ def currency_format(context, amount, source_currency=None, mode="deposit"):
         # 2. Convert BASE to target
         converted = target_currency.from_base(base_amount, operation=mode)
         
+        # Clean native SYP storefront price display without approximation prefix
         prefix = ""
-        # Only show approx if target is not USD and it's a conversion result
-        if target_currency.code != "USD" and source and source.code != target_currency.code:
-            prefix = "≈ "
-            
         places = target_currency.decimal_places
         if converted > 0 and converted < Decimal("0.01"):
             places = 4

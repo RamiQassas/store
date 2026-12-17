@@ -44,7 +44,7 @@ fun CartScreen(
 ) {
     var couponInput by remember { mutableStateOf(uiState.couponState.code) }
     var selectedPayment by remember { mutableStateOf("wallet") }
-    var gatewayCurrency by remember { mutableStateOf(uiState.preferredCurrency) }
+    val gatewayCurrency = "SYP"
     var deliveryInput by remember(uiState.userProfile.fullName, uiState.userProfile.phone) {
         mutableStateOf(
             DeliveryAddressInput(
@@ -431,11 +431,6 @@ fun CartScreen(
                             valueColor = RaqTextPrimary,
                             bold = true
                         )
-                        Text(
-                            text = CurrencyFormatter.formatSecondary(finalCartTotalUsd, uiState.preferredCurrency, uiState.sypRate),
-                            color = RaqTextMuted,
-                            fontSize = 12.sp
-                        )
                     }
                 }
             }
@@ -512,7 +507,7 @@ fun WalletAndGatewaysScreen(
     var selectedGateway by remember(gateways) {
         mutableStateOf(gateways.firstOrNull { !it.isBlocked } ?: gateways.firstOrNull())
     }
-    var depositCurrency by remember { mutableStateOf(uiState.preferredCurrency) }
+    val depositCurrency = "SYP"
     var amountInput by remember { mutableStateOf("") }
     var manualRefInput by remember { mutableStateOf("") }
     var rechargeCardPin by remember { mutableStateOf("") }
@@ -806,12 +801,6 @@ fun WalletAndGatewaysScreen(
                                         fontSize = 36.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
-                                    Text(
-                                        text = CurrencyFormatter.formatSecondary(uiState.walletState.balanceUsd, uiState.preferredCurrency, uiState.sypRate),
-                                        color = RaqShowcaseTextSecondary,
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 13.sp
-                                    )
                                 }
                             }
 
@@ -821,33 +810,11 @@ fun WalletAndGatewaysScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "${gateways.count { !it.isBlocked }} بوابات نشطة الآن",
+                                    text = "${gateways.count { !it.isBlocked }} بوابات شحن فعالة بالليرة السورية",
                                     color = RaqEmerald,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
-                                Surface(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(RaqRadius.pill))
-                                        .bounceClick { viewModel.toggleCurrency() },
-                                    shape = RoundedCornerShape(RaqRadius.pill),
-                                    color = RaqShowcasePillBg,
-                                    border = BorderStroke(0.7.dp, RaqShowcasePillBorder)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Icon(Icons.Filled.CurrencyExchange, contentDescription = null, tint = RaqShowcasePillText, modifier = Modifier.size(13.dp))
-                                        Text(
-                                            text = if (uiState.preferredCurrency == "SYP") "ل.س" else "USD $",
-                                            color = RaqShowcasePillText,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.5.sp
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -868,8 +835,6 @@ fun WalletAndGatewaysScreen(
                                 onClick = {
                                     if (!gw.isBlocked) {
                                         selectedGateway = gw
-                                        if (!gw.supportsUsd && gw.supportsSyp) depositCurrency = "SYP"
-                                        else if (gw.supportsUsd && !gw.supportsSyp) depositCurrency = "USD"
                                     } else {
                                         viewModel.showToast(if (gw.isMaintenanceMode) "هذه البوابة قيد الصيانة حالياً" else "هذه البوابة ستتوفر قريباً")
                                     }
@@ -916,59 +881,10 @@ fun WalletAndGatewaysScreen(
                                 )
                             }
 
-                            // Capsule Currency Toggle
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (gw.supportsUsd) {
-                                    val active = depositCurrency == "USD"
-                                    Surface(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(RaqRadius.pill))
-                                            .bounceClick {
-                                                depositCurrency = "USD"
-                                                amountInput = ""
-                                            },
-                                        shape = RoundedCornerShape(RaqRadius.pill),
-                                        color = if (active) RaqGold else RaqCardElevated
-                                    ) {
-                                        Text(
-                                            text = "USD $",
-                                            color = if (active) RaqOnPrimary else RaqTextPrimary,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.5.sp,
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                        )
-                                    }
-                                }
-                                if (gw.supportsSyp) {
-                                    val active = depositCurrency == "SYP"
-                                    Surface(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(RaqRadius.pill))
-                                            .bounceClick {
-                                                depositCurrency = "SYP"
-                                                amountInput = ""
-                                            },
-                                        shape = RoundedCornerShape(RaqRadius.pill),
-                                        color = if (active) RaqGold else RaqCardElevated
-                                    ) {
-                                        Text(
-                                            text = "SYP ل.س",
-                                            color = if (active) RaqOnPrimary else RaqTextPrimary,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 12.5.sp,
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                        )
-                                    }
-                                }
-                            }
-
                             TextField(
                                 value = amountInput,
                                 onValueChange = { amountInput = DigitNormalizer.decimalChars(it) },
-                                placeholder = { Text("أدخل المبلغ ($depositCurrency)", color = RaqTextMuted) },
+                                placeholder = { Text("أدخل المبلغ بالليرة السورية (ل.س)", color = RaqTextMuted) },
                                 leadingIcon = { Icon(Icons.Filled.Payments, contentDescription = null, tint = RaqGold) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                 singleLine = true,
@@ -1018,19 +934,19 @@ fun WalletAndGatewaysScreen(
                                     ) {
                                         SummaryLine(
                                             label = "المبلغ المطلوب",
-                                            value = if (depositCurrency == "SYP") "${parsedAmt.toLong()} ل.س" else CurrencyFormatter.formatUsd(parsedAmt)
+                                            value = CurrencyFormatter.formatSypDirect(parsedAmt)
                                         )
                                         if (gw.depositFeePercent > 0.0) {
                                             SummaryLine(
                                                 label = "رسوم البوابة (${gw.depositFeePercent}%)",
-                                                value = "- ${CurrencyFormatter.formatUsd(feeUsd)}",
+                                                value = "- ${CurrencyFormatter.formatPrimary(feeUsd, "SYP", uiState.sypRate)}",
                                                 valueColor = RaqCoralRed
                                             )
                                         }
                                         HorizontalDivider(color = RaqBorderSubtle)
                                         SummaryLine(
                                             label = "صافي الرصيد المضاف",
-                                            value = CurrencyFormatter.formatPrimary(netUsd, uiState.preferredCurrency, uiState.sypRate),
+                                            value = CurrencyFormatter.formatPrimary(netUsd, "SYP", uiState.sypRate),
                                             valueColor = RaqEmerald,
                                             bold = true
                                         )
@@ -1148,7 +1064,7 @@ fun WalletAndGatewaysScreen(
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
-                                    text = "${tx.amount} ${tx.currency}",
+                                    text = CurrencyFormatter.formatSypDirect(tx.amountSyp),
                                     color = RaqTextPrimary,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 15.sp

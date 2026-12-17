@@ -140,19 +140,6 @@
             <i class="fas fa-sun" id="rq-theme-icon"></i>
           </button>
 
-          {% if available_currencies and available_currencies|length > 1 %}
-          <form action="{% url 'set_currency' %}" method="post" style="margin: 0;">
-            {% csrf_token %}
-            <select name="currency" class="rq-currency-select" onchange="this.form.submit()" aria-label="اختيار العملة">
-              {% for curr in available_currencies %}
-              <option value="{{ curr.code }}" {% if current_currency.code == curr.code %}selected{% endif %}>
-                {{ curr.code }} ({{ curr.symbol }})
-              </option>
-              {% endfor %}
-            </select>
-          </form>
-          {% endif %}
-
           <!-- Cart Trigger -->
           <button type="button" class="rq-header-icon-btn rq-header-cart-btn" onclick="toggleCartDrawer(true)" title="سلة المشتريات" aria-label="سلة التسوق">
             <span class="rq-cart-icon-wrap">
@@ -642,7 +629,7 @@
       <div class="rq-footer-bottom">
         <div style="display: flex; flex-direction: column; gap: 0.35rem;">
           <div style="font-size: 0.88rem; font-weight: 800; color: var(--rq-text-primary);">
-            جميع الحقوق محفوظة &copy; {% now "Y" %} لمؤسسة رامي قصاص بن ماهر — س.ت حلب 98580
+            جميع الحقوق محفوظة &copy; {% now "Y" %} لمؤسسة {{ LEGAL_CONFIG.legal_entity|default:"رامي قصاص بن ماهر"|cut:"مؤسسة " }} — س.ت حلب {{ LEGAL_CONFIG.cr_number|default:"98580" }}
           </div>
         </div>
 

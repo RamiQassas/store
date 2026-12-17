@@ -845,13 +845,6 @@ fun RankedHorizontalProductCard(
                             maxLines = 1,
                             softWrap = false
                         )
-                        Text(
-                            text = CurrencyFormatter.formatSecondary(product.priceUsd, preferredCurrency, sypRate),
-                            color = RaqTextMuted,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
                     }
                     MorphingCartButton(
                         inStock = !product.isOutOfStock,
@@ -1093,14 +1086,6 @@ fun RaqamiyatProductCard(
                             color = RaqTextPrimary,
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 15.5.sp,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = CurrencyFormatter.formatSecondary(product.priceUsd, preferredCurrency, sypRate),
-                            color = RaqTextMuted,
-                            fontSize = 10.sp,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
@@ -1939,7 +1924,7 @@ fun SyrianDeliveryLocationCard(
                                 fontSize = 13.5.sp
                             )
                             Text(
-                                text = "رسوم الشحن: $0.00 • المدة: ${selectedGov.eta}",
+                                text = "رسوم الشحن: 0 ل.س (مجاني) • المدة: ${selectedGov.eta}",
                                 color = RaqTextSecondary,
                                 fontSize = 11.5.sp
                             )
@@ -2832,43 +2817,83 @@ fun RaqamiyatOfficialFooterBar(
 ) {
     val context = LocalContext.current
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(26.dp),
         color = RaqCardSurface,
-        border = BorderStroke(0.8.dp, RaqCardStroke)
+        border = BorderStroke(
+            1.dp,
+            Brush.linearGradient(
+                listOf(
+                    RaqGold.copy(alpha = 0.45f),
+                    RaqEmerald.copy(alpha = 0.35f),
+                    RaqCardStroke
+                )
+            )
+        ),
+        shadowElevation = 6.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            RaqCardSurface,
+                            RaqObsidian.copy(alpha = 0.85f)
+                        )
+                    )
+                )
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. Center Address + Clickable Google Maps Pin Icon Button
+            // Centered Brand Identity Pill
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(RaqRadius.pill),
                 color = RaqObsidian.copy(alpha = 0.55f),
-                border = BorderStroke(0.8.dp, RaqEmerald.copy(alpha = 0.35f)),
+                border = BorderStroke(0.8.dp, RaqGold.copy(alpha = 0.32f))
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    PulsingLiveDot(color = RaqEmerald, size = 6.dp)
+                    Text(
+                        text = legal.storeName.ifBlank { "رقميات | RAQAMIYAT" },
+                        color = RaqTextPrimary,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+
+            // 1. Center Address + Clickable Google Maps Pin Card
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = RaqObsidian.copy(alpha = 0.62f),
+                border = BorderStroke(0.9.dp, RaqEmerald.copy(alpha = 0.4f)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .bounceClick { onOpenMap() }
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
                         shape = CircleShape,
                         color = RaqEmerald.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, RaqEmerald.copy(alpha = 0.45f)),
-                        modifier = Modifier.size(40.dp)
+                        border = BorderStroke(1.dp, RaqEmerald.copy(alpha = 0.5f)),
+                        modifier = Modifier.size(42.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.LocationOn, contentDescription = "موقع المركز على الخريطة", tint = RaqEmerald, modifier = Modifier.size(21.dp))
+                            Icon(Icons.Filled.LocationOn, contentDescription = "موقع المركز على الخريطة", tint = RaqEmerald, modifier = Modifier.size(22.dp))
                         }
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("مركز رقميات", color = RaqEmerald, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                        Text("مركز رقميات الرئيسي", color = RaqEmerald, fontWeight = FontWeight.ExtraBold, fontSize = 11.5.sp)
                         Text(
                             text = legal.centerAddress.ifBlank { "حلب — الأنصاري الشرقي — جانب حلويات الأفراح" },
                             color = RaqTextPrimary,
@@ -2877,7 +2902,19 @@ fun RaqamiyatOfficialFooterBar(
                             lineHeight = 18.sp
                         )
                     }
-                    Icon(Icons.Filled.OpenInNew, contentDescription = "خرائط Google", tint = RaqEmerald, modifier = Modifier.size(16.dp))
+                    Surface(
+                        shape = RoundedCornerShape(RaqRadius.pill),
+                        color = RaqEmerald.copy(alpha = 0.14f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("الخريطة", color = RaqEmerald, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
+                            Icon(Icons.Filled.OpenInNew, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(13.dp))
+                        }
+                    }
                 }
             }
 
@@ -2895,8 +2932,8 @@ fun RaqamiyatOfficialFooterBar(
                         items(socialLinks, key = { "footer_soc_${it.id}" }) { link ->
                             Surface(
                                 shape = CircleShape,
-                                color = RaqObsidian.copy(alpha = 0.72f),
-                                border = BorderStroke(0.8.dp, RaqBorderSubtle),
+                                color = RaqObsidian.copy(alpha = 0.78f),
+                                border = BorderStroke(0.9.dp, RaqBorderSubtle),
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(CircleShape)
@@ -2920,26 +2957,29 @@ fun RaqamiyatOfficialFooterBar(
 
                 Surface(
                     shape = RoundedCornerShape(RaqRadius.pill),
-                    color = RaqGold.copy(alpha = 0.14f),
-                    border = BorderStroke(0.9.dp, RaqGold.copy(alpha = 0.4f)),
+                    color = RaqGold.copy(alpha = 0.16f),
+                    border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.45f)),
                     modifier = Modifier
                         .clip(RoundedCornerShape(RaqRadius.pill))
                         .bounceClick { onOpenContact() }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(Icons.Filled.SupportAgent, contentDescription = null, tint = RaqGold, modifier = Modifier.size(16.dp))
-                        Text("تواصل معنا", color = RaqGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("تواصل معنا", color = RaqGold, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp)
                     }
                 }
             }
 
-            // 3. Optional Quick Synced Legal Pills (shown on HomeScreen)
+            // 3. Quick Synced Legal Pills
             if (showLegalPills) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     val docs = listOf(
                         "about" to "من نحن",
                         "privacy" to "الخصوصية",
@@ -2950,48 +2990,69 @@ fun RaqamiyatOfficialFooterBar(
                     items(docs, key = { "ft_leg_${it.first}" }) { (docKey, docTitle) ->
                         Surface(
                             shape = RoundedCornerShape(RaqRadius.pill),
-                            color = RaqObsidian.copy(alpha = 0.65f),
-                            border = BorderStroke(0.7.dp, RaqBorderSubtle),
+                            color = RaqObsidian.copy(alpha = 0.68f),
+                            border = BorderStroke(0.75.dp, RaqBorderSubtle),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(RaqRadius.pill))
-                                .clickable { onOpenLegalDoc(docKey) }
+                                .bounceClick { onOpenLegalDoc(docKey) }
                         ) {
                             Text(
                                 text = docTitle,
                                 color = RaqTextSecondary,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                             )
                         }
                     }
                 }
             }
 
-            HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), thickness = 0.6.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color.Transparent,
+                                RaqGold.copy(alpha = 0.45f),
+                                RaqEmerald.copy(alpha = 0.35f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
 
-            // 4. Clean Official Bottom Copyright Strip (Exact wording requested)
-            Row(
+            // 4. Centered Official Bottom Copyright Strip
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = "جميع الحقوق محفوظة © 2026 لمؤسسة رامي قصاص بن ماهر — س.ت حلب ${legal.crNumber}",
-                    color = RaqTextMuted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = 16.sp,
-                    modifier = Modifier.weight(1f)
+                    color = RaqTextSecondary,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 18.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 if (showVersion) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "v$versionName",
-                        color = RaqTextMuted,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(RaqRadius.pill),
+                        color = RaqObsidian.copy(alpha = 0.55f),
+                        border = BorderStroke(0.6.dp, RaqBorderSubtle)
+                    ) {
+                        Text(
+                            text = "إصدار التطبيق $versionName",
+                            color = RaqTextMuted,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
         }

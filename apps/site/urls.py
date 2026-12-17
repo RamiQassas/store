@@ -286,6 +286,7 @@ urlpatterns = [
     path("control/announcements/<uuid:pk>/delete/", views.control_announcement_delete, name="control_announcement_delete"),
     path("control/settings/social-media/", views.control_social_media, name="control_social_media"),
     path("control/settings/social-media/<uuid:pk>/delete/", views.control_social_media_delete, name="control_social_media_delete"),
+    path("control/legal-policies/", views.control_legal_policies, name="control_legal_policies"),
     path("control/settings/meta-pixel/", views.control_meta_pixel, name="control_meta_pixel"),
     path("control/marketing/meta-ads/", views.control_meta_ads_dashboard, name="control_meta_ads_dashboard"),
     path("control/notifications/send/", views.control_send_notification, name="control_send_notification"),

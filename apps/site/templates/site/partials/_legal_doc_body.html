@@ -1,0 +1,42 @@
+{% if doc_blocks %}
+<div class="rq-container" style="max-width: 980px; padding: 3rem 1rem 6rem;">
+  <div style="margin-bottom: 2rem; border-bottom: 1px solid var(--rq-border); padding-bottom: 1.5rem;">
+    <span style="font-size: 0.78rem; font-weight: 800; color: {{ doc_accent|default:'#38bdf8' }}; letter-spacing: 0.04em; display: block; margin-bottom: 0.35rem;">{{ doc_eyebrow|default:'الوثائق الرسمية' }}</span>
+    <h1 style="font-size: clamp(1.65rem, 3vw, 2.3rem); font-weight: 900; color: var(--rq-navy); margin: 0 0 0.5rem;">{{ doc_title }}</h1>
+    {% if doc_subtitle %}
+    <p style="font-size: 0.92rem; color: var(--rq-text-muted); margin: 0; line-height: 1.8;">{{ doc_subtitle }}</p>
+    {% endif %}
+  </div>
+
+  <article class="panel p-8 md:p-10 stack gap-6" style="line-height: 1.95; font-size: 0.94rem; color: var(--rq-text-secondary);">
+    {% for blk in doc_blocks %}
+      {% if blk.kind == 'heading' %}
+      <h2 style="color: #0a84ff; font-weight: 900; font-size: 1.12rem; margin: 0.75rem 0 0.2rem;">{{ blk.text }}</h2>
+      {% elif blk.kind == 'bullets' %}
+      <ul class="list-disc pr-6 space-y-1.5" style="margin: 0.25rem 0 0.65rem;">
+        {% for item in blk.items %}
+        <li>{{ item }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p style="margin: 0;">{{ blk.text }}</p>
+      {% endif %}
+    {% endfor %}
+
+    {% if legal_cfg %}
+    <div style="margin-top: 1rem; background: var(--rq-bg-elevated); border: 1px solid var(--rq-border); border-radius: 16px; padding: 1.15rem 1.35rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.85rem;">
+      <div style="font-size: 0.84rem; color: var(--rq-text-secondary);">
+        <strong style="color: var(--rq-navy);">{{ legal_cfg.legal_entity }}</strong> — س.ت حلب <strong class="font-mono">{{ legal_cfg.cr_number }}</strong><br>
+        <span>مركز رقميات: {{ legal_cfg.center_address }}</span>
+      </div>
+      {% if legal_cfg.map_url %}
+      <a href="{{ legal_cfg.map_url }}" target="_blank" rel="noopener noreferrer" style="display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.5rem 1rem; border-radius: 12px; background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.35); color: #10b981; font-weight: 800; font-size: 0.8rem; text-decoration: none;">
+        <i class="fas fa-location-dot"></i>
+        <span>موقع المركز على خرائط Google</span>
+      </a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </article>
+</div>
+{% endif %}

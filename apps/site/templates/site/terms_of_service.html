@@ -1,6 +1,9 @@
 {% extends "site/base.html" %}
 {% block title %}الشروط والأحكام | {% if is_tenant %}{{ STORE_NAME }}{% else %}رقميات - Raqamiyat{% endif %}{% endblock %}
 {% block content %}
+{% if doc_blocks %}
+{% include "site/partials/_legal_doc_body.html" %}
+{% else %}
 <div class="rq-container" style="max-width: 980px; padding: 3rem 1rem 6rem;">
   <div style="margin-bottom: 2rem; border-bottom: 1px solid var(--rq-border); padding-bottom: 1.5rem;">
     <span style="font-size: 0.78rem; font-weight: 800; color: #38bdf8; letter-spacing: 0.04em; display: block; margin-bottom: 0.35rem;">شروط البيع والاستخدام</span>
@@ -67,4 +70,5 @@
     </section>
   </article>
 </div>
+{% endif %}
 {% endblock %}

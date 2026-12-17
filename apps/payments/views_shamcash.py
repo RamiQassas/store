@@ -433,10 +433,21 @@ def _complete_successful_shamcash_deposit(deposit: DepositRequest, tran_id: Any,
                 },
             )
 
+            syp_note_amt = locked_deposit.amount
+            try:
+                dep_code = locked_deposit.currency.code.upper() if locked_deposit.currency else "USD"
+                if dep_code != "SYP":
+                    from apps.common.models import Currency as _Currency
+                    syp_c = _Currency.all_objects.filter(code__iexact="SYP", is_active=True).first()
+                    base_u = locked_deposit.currency.to_base(locked_deposit.amount, "deposit") if locked_deposit.currency else locked_deposit.amount
+                    syp_note_amt = syp_c.from_base(base_u, "deposit") if syp_c else locked_deposit.amount
+            except Exception:
+                syp_note_amt = locked_deposit.amount
+
             notify_user(
                 user=locked_deposit.user,
                 title="تم تأكيد الإيداع عبر شام كاش بنجاح",
-                body=f"تم إيداع {locked_deposit.amount} {locked_deposit.currency.symbol if locked_deposit.currency else '$'} في محفظتك بنجاح.",
+                body=f"تم إيداع {float(syp_note_amt):,.0f} ل.س في محفظتك بنجاح.",
                 category="financial",
             )
             logger.info(f"Successfully completed Deposit {deposit.id} via ShamCash [tranId={tran_id}].")

@@ -1439,17 +1439,28 @@ def _build_platform_reviews_payload(limit=12):
     return out
 
 
-def _build_legal_meta_dict(social_links=None):
+def _build_legal_meta_dict(social_links=None, store=None):
+    from apps.common.legal_defaults import LEGAL_DEFAULTS
+    try:
+        from apps.common.models import LegalPolicyConfig
+        cfg = LegalPolicyConfig.get_settings(store=store)
+    except Exception:
+        cfg = None
+
+    def _v(key):
+        return (getattr(cfg, key, "") or "").strip() if cfg else LEGAL_DEFAULTS.get(key, "")
+
+    cr_num = _v("cr_number") or "98580"
     return {
-        "store_name": "منصة رقميات | RAQAMIYAT",
-        "legal_entity": "مؤسسة رامي قصاص بن ماهر",
-        "cr_number": "98580",
-        "cr_city": "س.ت حلب 98580",
-        "center_address": "حلب — الأنصاري الشرقي — جانب حلويات الأفراح",
-        "mailing_address": "حلب — الفرقان — مكتب المرن رقم 20 ضمن منطقة A",
-        "map_url": "https://maps.app.goo.gl/DhoKs6niQfkYPmKb9",
+        "store_name": _v("store_name") or "منصة رقميات | RAQAMIYAT",
+        "legal_entity": _v("legal_entity") or "مؤسسة رامي قصاص بن ماهر",
+        "cr_number": cr_num,
+        "cr_city": f"س.ت حلب {cr_num}",
+        "center_address": _v("center_address") or "حلب — الأنصاري الشرقي — جانب حلويات الأفراح",
+        "mailing_address": _v("mailing_address") or "حلب — الفرقان — مكتب المرن رقم 20 ضمن منطقة A",
+        "map_url": _v("map_url") or "https://maps.app.goo.gl/DhoKs6niQfkYPmKb9",
         "official_url": "https://raqamiyatapp.com",
-        "support_email": "raqamiyatapp@gmail.com",
+        "support_email": _v("support_email") or "raqamiyatapp@gmail.com",
         "social_links": social_links if social_links is not None else _build_social_links_payload(),
     }
 
@@ -1457,23 +1468,30 @@ def _build_legal_meta_dict(social_links=None):
 def api_app_legal_pages(request):
     """
     Returns official Arabic legal policies & corporate registry details of Raqamiyat
-    synced character-for-character from the website's legal HTML templates.
+    synced directly from LegalPolicyConfig (Control Panel CMS -> Website -> Android App).
     """
-    about = _extract_legal_text_from_template("site/about.html")
-    privacy = _extract_legal_text_from_template("site/privacy_policy.html")
-    terms = _extract_legal_text_from_template("site/terms_of_service.html")
-    delivery = _extract_legal_text_from_template("site/delivery_policy.html")
-    refund = _extract_legal_text_from_template("site/refund_policy.html")
-    meta = _build_legal_meta_dict()
+    from apps.common.legal_defaults import LEGAL_DEFAULTS
+    from apps.common.models import LegalPolicyConfig
+
+    store = getattr(request, "store", None)
+    cfg = LegalPolicyConfig.get_settings(store=store)
+    meta = _build_legal_meta_dict(store=store)
+
+    def _doc_text(prefix):
+        title = (getattr(cfg, f"{prefix}_title", "") or LEGAL_DEFAULTS.get(f"{prefix}_title", "")).strip()
+        sub = (getattr(cfg, f"{prefix}_subtitle", "") or LEGAL_DEFAULTS.get(f"{prefix}_subtitle", "")).strip()
+        body = (getattr(cfg, f"{prefix}_body", "") or LEGAL_DEFAULTS.get(f"{prefix}_body", "")).strip()
+        parts = [p for p in (title, sub, body) if p]
+        return "\n\n".join(parts)
 
     return JsonResponse({
         "status": "success",
         **meta,
-        "about_us": about,
-        "privacy_policy": privacy,
-        "terms_of_service": terms,
-        "delivery_policy": delivery,
-        "refund_policy": refund,
+        "about_us": _doc_text("about_us"),
+        "privacy_policy": _doc_text("privacy_policy"),
+        "terms_of_service": _doc_text("terms_of_service"),
+        "delivery_policy": _doc_text("delivery_policy"),
+        "refund_policy": _doc_text("refund_policy"),
     })
 
 

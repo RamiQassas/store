@@ -1,0 +1,175 @@
+{% extends "site/control_base.html" %}
+{% load static %}
+
+{% block title %}إدارة النصوص والسياسات القانونية | Raqamiyat Control{% endblock %}
+
+{% block control_content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">Content & Compliance / Legal Policies</span>
+    <h1>السياسات والنصوص القانونية والبيانات التجارية</h1>
+    <p class="text-muted">أي تعديل تحفظه هنا ينعكس فوراً وبنفس الحرف على صفحات الموقع وعلى تطبيق الأندرويد (من نحن، الخصوصية، الشروط، الشحن، الاستبدال، والشريط السفلي).</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <form method="post" onsubmit="return confirm('هل تريد استعادة جميع النصوص والبيانات الافتراضية المعتمدة؟');">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="reset_defaults">
+      <button type="submit" class="btn btn-outline btn-sm text-amber-300 border-amber-500/40">
+        <i class="fas fa-rotate-left ml-1"></i> استعادة النصوص الافتراضية
+      </button>
+    </form>
+  </div>
+</div>
+
+<form method="post" class="space-y-6">
+  {% csrf_token %}
+
+  <!-- Corporate Registry & Contact Metadata -->
+  <div class="management-card p-6 space-y-4">
+    <div class="border-b border-white/10 pb-3 flex items-center justify-between flex-wrap gap-2">
+      <h3 class="font-black text-base text-white m-0"><i class="fas fa-building text-cyan ml-2"></i>البيانات التجارية الرسمية والعناوين</h3>
+      <span class="text-xs text-slate-400">تظهر في أسفل الموقع والتطبيق وصفحة من نحن</span>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div>
+        <label class="text-xs font-bold text-slate-300 block mb-1">الاسم التجاري / المؤسسة</label>
+        <input type="text" name="legal_entity" value="{{ cfg.legal_entity }}" class="form-control w-full" required>
+      </div>
+      <div>
+        <label class="text-xs font-bold text-slate-300 block mb-1">رقم السجل التجاري (س.ت حلب)</label>
+        <input type="text" name="cr_number" value="{{ cfg.cr_number }}" class="form-control w-full font-mono" required>
+      </div>
+      <div>
+        <label class="text-xs font-bold text-slate-300 block mb-1">اسم المنصة والتطبيق</label>
+        <input type="text" name="store_name" value="{{ cfg.store_name }}" class="form-control w-full" required>
+      </div>
+      <div>
+        <label class="text-xs font-bold text-slate-300 block mb-1">عنوان مركز رقميات (يظهر بالواجهة السفلية)</label>
+        <input type="text" name="center_address" value="{{ cfg.center_address }}" class="form-control w-full" required>
+      </div>
+      <div>
+        <label class="text-xs font-bold text-slate-300 block mb-1">عنوان المراسلة الرسمي</label>
+        <input type="text" name="mailing_address" value="{{ cfg.mailing_address }}" class="form-control w-full" required>
+      </div>
+      <div>
+        <label class="text-xs font-bold text-slate-300 block mb-1">البريد الإلكتروني الرسمي</label>
+        <input type="email" name="support_email" value="{{ cfg.support_email }}" dir="ltr" class="form-control w-full font-mono" required>
+      </div>
+      <div class="md:col-span-2 lg:col-span-3">
+        <label class="text-xs font-bold text-slate-300 block mb-1">رابط موقع المركز على خرائط Google</label>
+        <input type="url" name="map_url" value="{{ cfg.map_url }}" dir="ltr" class="form-control w-full font-mono">
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Tip -->
+  <div class="p-4 rounded-xl bg-cyan/10 border border-cyan/25 text-xs text-cyan-200 font-semibold">
+    <i class="fas fa-circle-info ml-1"></i>
+    تلميح للتنسيق التلقائي: أي سطر يبدأ برقم ونقطة (مثل <code>1. </code> أو <code>أولاً:</code>) يُعرض كعنوان قسم بارز، وأي سطر يبدأ بـ <code>• </code> يُعرض كقائمة نقطية منظمة في الموقع والتطبيق.
+  </div>
+
+  <!-- 5 Editable Legal Documents -->
+  <div class="grid grid-cols-1 gap-6">
+    <!-- 1. About Us -->
+    <div class="management-card p-6 space-y-3">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2">
+        <h3 class="font-black text-white m-0"><i class="fas fa-circle-info text-sky-400 ml-2"></i>1. صفحة من نحن</h3>
+        <a href="{% url 'about_us' %}" target="_blank" class="text-xs text-cyan font-bold hover:underline">معاينة الصفحة ↗</a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-slate-300 block mb-1">العنوان الرئيسي</label>
+          <input type="text" name="about_us_title" value="{{ cfg.about_us_title }}" class="form-control w-full">
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-300 block mb-1">النبذة التعريفية المختصرة</label>
+          <input type="text" name="about_us_subtitle" value="{{ cfg.about_us_subtitle }}" class="form-control w-full">
+        </div>
+      </div>
+      <textarea name="about_us_body" rows="8" class="form-control w-full leading-relaxed">{{ cfg.about_us_body }}</textarea>
+    </div>
+
+    <!-- 2. Privacy Policy -->
+    <div class="management-card p-6 space-y-3">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2">
+        <h3 class="font-black text-white m-0"><i class="fas fa-user-shield text-emerald-400 ml-2"></i>2. سياسة الخصوصية</h3>
+        <a href="{% url 'privacy_policy' %}" target="_blank" class="text-xs text-cyan font-bold hover:underline">معاينة الصفحة ↗</a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-slate-300 block mb-1">العنوان الرئيسي</label>
+          <input type="text" name="privacy_policy_title" value="{{ cfg.privacy_policy_title }}" class="form-control w-full">
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-300 block mb-1">النبذة التعريفية المختصرة</label>
+          <input type="text" name="privacy_policy_subtitle" value="{{ cfg.privacy_policy_subtitle }}" class="form-control w-full">
+        </div>
+      </div>
+      <textarea name="privacy_policy_body" rows="10" class="form-control w-full leading-relaxed">{{ cfg.privacy_policy_body }}</textarea>
+    </div>
+
+    <!-- 3. Terms of Service -->
+    <div class="management-card p-6 space-y-3">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2">
+        <h3 class="font-black text-white m-0"><i class="fas fa-gavel text-amber-400 ml-2"></i>3. الشروط والأحكام القانونية</h3>
+        <a href="{% url 'terms_of_service' %}" target="_blank" class="text-xs text-cyan font-bold hover:underline">معاينة الصفحة ↗</a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-slate-300 block mb-1">العنوان الرئيسي</label>
+          <input type="text" name="terms_of_service_title" value="{{ cfg.terms_of_service_title }}" class="form-control w-full">
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-300 block mb-1">النبذة التعريفية المختصرة</label>
+          <input type="text" name="terms_of_service_subtitle" value="{{ cfg.terms_of_service_subtitle }}" class="form-control w-full">
+        </div>
+      </div>
+      <textarea name="terms_of_service_body" rows="12" class="form-control w-full leading-relaxed">{{ cfg.terms_of_service_body }}</textarea>
+    </div>
+
+    <!-- 4. Delivery Policy -->
+    <div class="management-card p-6 space-y-3">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2">
+        <h3 class="font-black text-white m-0"><i class="fas fa-truck-fast text-emerald-400 ml-2"></i>4. سياسة الشحن والتوصيل</h3>
+        <a href="{% url 'delivery_policy' %}" target="_blank" class="text-xs text-cyan font-bold hover:underline">معاينة الصفحة ↗</a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-slate-300 block mb-1">العنوان الرئيسي</label>
+          <input type="text" name="delivery_policy_title" value="{{ cfg.delivery_policy_title }}" class="form-control w-full">
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-300 block mb-1">النبذة التعريفية المختصرة</label>
+          <input type="text" name="delivery_policy_subtitle" value="{{ cfg.delivery_policy_subtitle }}" class="form-control w-full">
+        </div>
+      </div>
+      <textarea name="delivery_policy_body" rows="8" class="form-control w-full leading-relaxed">{{ cfg.delivery_policy_body }}</textarea>
+    </div>
+
+    <!-- 5. Refund Policy -->
+    <div class="management-card p-6 space-y-3">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2">
+        <h3 class="font-black text-white m-0"><i class="fas fa-rotate-left text-rose-400 ml-2"></i>5. سياسة الاستبدال والاسترجاع</h3>
+        <a href="{% url 'refund_policy' %}" target="_blank" class="text-xs text-cyan font-bold hover:underline">معاينة الصفحة ↗</a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-bold text-slate-300 block mb-1">العنوان الرئيسي</label>
+          <input type="text" name="refund_policy_title" value="{{ cfg.refund_policy_title }}" class="form-control w-full">
+        </div>
+        <div>
+          <label class="text-xs font-bold text-slate-300 block mb-1">النبذة التعريفية المختصرة</label>
+          <input type="text" name="refund_policy_subtitle" value="{{ cfg.refund_policy_subtitle }}" class="form-control w-full">
+        </div>
+      </div>
+      <textarea name="refund_policy_body" rows="10" class="form-control w-full leading-relaxed">{{ cfg.refund_policy_body }}</textarea>
+    </div>
+  </div>
+
+  <div class="flex justify-end sticky bottom-4 z-10">
+    <button type="submit" class="btn btn-primary px-8 py-3 font-black shadow-xl">
+      <i class="fas fa-save ml-2"></i> حفظ ونشر جميع النصوص القانونية للموقع والتطبيق
+    </button>
+  </div>
+</form>
+{% endblock %}

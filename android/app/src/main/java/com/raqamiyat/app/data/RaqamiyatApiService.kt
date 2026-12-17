@@ -547,12 +547,20 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
             val tArr = root.optJSONArray("recent_transactions") ?: JSONArray()
             for (i in 0 until tArr.length()) {
                 val t = tArr.optJSONObject(i) ?: continue
+                val rawAmt = t.optDouble("amount", 0.0)
+                val rawCurr = t.optString("currency", "USD")
+                val amtSyp = when {
+                    t.has("amount_syp") -> t.optDouble("amount_syp", rawAmt)
+                    rawCurr.equals("USD", ignoreCase = true) -> rawAmt * rate
+                    else -> rawAmt
+                }
                 add(
                     WalletTransactionModel(
                         id = t.optString("id"),
                         methodName = t.optString("title").ifBlank { t.optString("method_name", "شحن رصيد") },
-                        amount = t.optDouble("amount", 0.0),
-                        currency = t.optString("currency", "USD"),
+                        amount = amtSyp,
+                        amountSyp = amtSyp,
+                        currency = "SYP",
                         status = t.optString("status", "pending"),
                         statusAr = t.optString("status_ar", "قيد المراجعة"),
                         createdAt = t.optString("created_at")
@@ -597,7 +605,7 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
             isAuthenticated = root.optBoolean("is_authenticated", false),
             balanceUsd = resolvedBalanceUsd,
             balanceSyp = resolvedBalanceSyp,
-            walletCurrency = root.optString("wallet_currency", "USD"),
+            walletCurrency = "SYP",
             sypRate = rate,
             gateways = parseGatewaysArray(root.optJSONArray("gateways")),
             quickAmountsUsd = quickUsd,

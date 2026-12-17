@@ -202,7 +202,7 @@
               {{ dep.payment_method.name }}
             </td>
             <td style="padding: 0.85rem 0.9rem; font-family: monospace; font-weight: 800; color: var(--rq-text-secondary); white-space: nowrap;">
-              {{ dep.amount }} {{ dep.currency.code }}
+              {% format_price dep.amount dep.currency "deposit" %}
             </td>
             <td style="padding: 0.85rem 0.9rem; font-family: monospace; font-weight: 900; color: #059669; white-space: nowrap;">
               {% if dep.wallet_amount %}{% format_price dep.wallet_amount %}{% else %}-{% endif %}
@@ -217,7 +217,7 @@
                 <i class="fas fa-check-circle ml-1"></i> تم استرداد الرصيد للبوابة
               </span>
               {% else %}
-              <button type="button" onclick="openWalletRefundModal('{{ dep.id }}', '{{ dep.amount }} {{ dep.currency.code }}', '{{ dep.payment_method.name|escapejs }}')" style="padding: 0.34rem 0.8rem; font-size: 0.76rem; border-radius: 9px; border: 1px solid rgba(239, 68, 68, 0.42); color: #dc2626; background: rgba(239, 68, 68, 0.1); font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;">
+              <button type="button" onclick="openWalletRefundModal('{{ dep.id }}', '{% format_price dep.amount dep.currency "deposit" %}', '{{ dep.payment_method.name|escapejs }}')" style="padding: 0.34rem 0.8rem; font-size: 0.76rem; border-radius: 9px; border: 1px solid rgba(239, 68, 68, 0.42); color: #dc2626; background: rgba(239, 68, 68, 0.1); font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;">
                 <i class="fas fa-rotate-left"></i>
                 <span>استرداد الرصيد</span>
               </button>

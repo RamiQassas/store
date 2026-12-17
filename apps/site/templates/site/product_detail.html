@@ -410,8 +410,8 @@
           <input type="hidden" name="variant_id" id="selected-variant-id" value="{% if variants_with_prices %}{{ variants_with_prices.0.variant.id }}{% endif %}">
           <input type="hidden" name="displayed_price" id="displayed-price-input" value="{% if variants_with_prices %}{{ variants_with_prices.0.base_price }}{% endif %}">
           <input type="hidden" name="payment_method" id="selected-payment-method" value="wallet">
-          <input type="hidden" name="gateway_currency" id="selected-gateway-currency" value="USD">
-          <input type="hidden" name="shamcash_currency" id="selected-shamcash-currency" value="USD">
+          <input type="hidden" name="gateway_currency" id="selected-gateway-currency" value="SYP">
+          <input type="hidden" name="shamcash_currency" id="selected-shamcash-currency" value="SYP">
 
           <!-- 1. Package / Variant Selection -->
           {% if variants_with_prices and variants_with_prices|length > 1 %}
@@ -635,21 +635,11 @@
 
             </div>
 
-            <!-- ShamCash Live Currency Switcher & Conversion Card (Hidden by default, shown when ShamCash selected) -->
+            <!-- ShamCash SYP Preview Card (No Currency Switcher) -->
             <div id="pdp-shamcash-currency-box" style="display: none; margin-top: 0.75rem; padding: 0.85rem 1rem; border-radius: 14px; background: rgba(13, 148, 136, 0.08); border: 1.5px solid rgba(13, 148, 136, 0.3);">
-              <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.45rem;">
-                <span style="font-size: 0.8rem; font-weight: 800; color: #0d9488;">
-                  <i class="fas fa-coins ml-1"></i> العملة المحصلة في تطبيق شام كاش:
-                </span>
-                <div style="display: flex; gap: 0.35rem;">
-                  <button type="button" class="sc-curr-btn" data-curr="USD" onclick="setShamCashCurrency('USD', this)" style="padding: 0.25rem 0.75rem; border-radius: 8px; border: 2px solid #0d9488; background: rgba(13, 148, 136, 0.14); color: #14b8a6; font-size: 0.78rem; font-weight: 900; cursor: pointer; transition: all 0.2s ease;">USD ($)</button>
-                  <button type="button" class="sc-curr-btn" data-curr="SYP" onclick="setShamCashCurrency('SYP', this)" style="padding: 0.25rem 0.75rem; border-radius: 8px; border: 1.5px solid var(--rq-border-strong); background: var(--rq-bg-elevated); color: var(--rq-text-secondary); font-size: 0.78rem; font-weight: 800; cursor: pointer; transition: all 0.2s ease;">ليرة سورية (SYP)</button>
-                </div>
-              </div>
-
-              <!-- Live conversion preview -->
-              <div id="shamcash-calc-preview" style="font-size: 0.76rem; color: var(--rq-text-secondary); font-weight: 700; border-top: 1px dashed rgba(13, 148, 136, 0.2); padding-top: 0.4rem;">
-                المبلغ المطلوب في شام كاش: <strong id="sc-calc-val" style="color: #0d9488; font-family: monospace; font-size: 0.86rem;">$0.00</strong>
+              <div id="shamcash-calc-preview" style="font-size: 0.78rem; color: var(--rq-text-secondary); font-weight: 700; display: flex; justify-content: space-between; align-items: center;">
+                <span>المبلغ المطلوب في شام كاش:</span>
+                <strong id="sc-calc-val" style="color: #0d9488; font-family: monospace; font-size: 0.9rem;">0 ل.س</strong>
               </div>
             </div>
 
@@ -866,7 +856,7 @@
   let currentUnitBasePrice = parseFloat('{% if variants_with_prices %}{{ variants_with_prices.0.base_price }}{% else %}0{% endif %}') || 0;
   let currentUnitDisplayPrice = parseFloat('{% if variants_with_prices %}{{ variants_with_prices.0.raw_converted_price }}{% else %}0{% endif %}') || 0;
   const sypExchangeRate = parseFloat('{{ syp_rate|default:15000 }}') || 15000;
-  let activeShamCashCurrency = 'USD';
+  let activeShamCashCurrency = 'SYP';
 
   function switchPdpImage(url, btn) {
     const mainImg = document.getElementById('pdp-main-img');
@@ -973,12 +963,8 @@
     updatePdpMtnState(totalBaseUsd);
     const scValEl = document.getElementById('sc-calc-val');
     if (!scValEl) return;
-    if (activeShamCashCurrency === 'SYP') {
-      const sypTotal = Math.round(totalBaseUsd * sypExchangeRate);
-      scValEl.textContent = sypTotal.toLocaleString('en-US') + ' ل.س';
-    } else {
-      scValEl.textContent = '$' + totalBaseUsd.toFixed(2) + ' USD';
-    }
+    const sypTotal = Math.round(totalBaseUsd * sypExchangeRate);
+    scValEl.textContent = sypTotal.toLocaleString('en-US') + ' ل.س';
   }
 
   function selectPdpMethod(methodVal, code, cardEl) {

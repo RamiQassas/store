@@ -165,7 +165,7 @@
   </main>
 
   <footer style="padding: 1.25rem; text-align: center; font-size: 0.78rem; color: var(--rq-text-muted); border-top: 1px solid var(--rq-border); background: var(--rq-bg-surface);">
-    جميع الحقوق محفوظة &copy; {% now "Y" %} لمؤسسة رامي قصاص بن ماهر — س.ت حلب 98580
+    جميع الحقوق محفوظة &copy; {% now "Y" %} لمؤسسة {{ LEGAL_CONFIG.legal_entity|default:"رامي قصاص بن ماهر"|cut:"مؤسسة " }} — س.ت حلب {{ LEGAL_CONFIG.cr_number|default:"98580" }}
   </footer>
 
   <script>

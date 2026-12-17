@@ -300,10 +300,10 @@ private fun AppleWelcomeSlide1() {
                 subtitle = "كل هاتف ولابتوب يصلك بضمان رسمي وفاتورة معتمدة."
             )
             AppleCleanFeatureItem(
-                icon = Icons.Filled.CurrencyExchange,
+                icon = Icons.Filled.Verified,
                 tint = RaqEmerald,
-                title = "أسعار واضحة بالدولار والليرة السورية",
-                subtitle = "بدّل عملة العرض متى شئت وتابع العروض الحصرية أولاً بأول."
+                title = "أسعار شفافة بالليرة السورية",
+                subtitle = "تسعير واضح ومحدّث بالليرة السورية دون أي رسوم خفية أو تعقيد."
             )
             AppleCleanFeatureItem(
                 icon = Icons.Filled.LocalShipping,
@@ -452,13 +452,7 @@ private fun AppleGatewaysSlide2(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                val currTxt = buildList {
-                                    if (gw.supportsUsd) add("USD")
-                                    if (gw.supportsSyp) add("SYP")
-                                }.joinToString(" • ")
-                                if (currTxt.isNotEmpty()) {
-                                    Text(currTxt, color = RaqTextMuted, fontSize = 11.sp)
-                                }
+                                Text("دفع فوري بالليرة السورية (ل.س)", color = RaqTextMuted, fontSize = 11.sp)
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -504,7 +498,7 @@ private fun AppleLaunchSlide3(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "اختر عملة العرض التي تفضّلها، وفعّل التنبيهات لتصلك العروض وتحديثات طلباتك أولاً بأول.",
+            text = "تصفّح المنتجات واشحن محفظتك بالليرة السورية بكل سهولة، وفعّل التنبيهات لتصلك العروض وتحديثات طلباتك أولاً بأول.",
             style = MaterialTheme.typography.bodyLarge,
             color = RaqTextSecondary,
             textAlign = TextAlign.Center,
@@ -513,50 +507,41 @@ private fun AppleLaunchSlide3(
 
         Spacer(modifier = Modifier.height(26.dp))
 
-        // Apple Segmented Currency Pill
+        // Unified SYP Storefront Guarantee Card
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = RaqCardSurface,
+            border = BorderStroke(0.9.dp, RaqEmerald.copy(alpha = 0.35f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                val isUsd = selectedCurrency == "USD"
-                Surface(
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(15.dp))
-                        .bounceClick { onSelectCurrency("USD") },
-                    shape = RoundedCornerShape(15.dp),
-                    color = if (isUsd) RaqGold else Color.Transparent
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(RaqEmerald.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Column(
-                        modifier = Modifier.padding(vertical = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("USD $", color = if (isUsd) Color.White else RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                        Text("الدولار الأمريكي", color = if (isUsd) Color.White.copy(alpha = 0.85f) else RaqTextMuted, fontSize = 11.sp)
-                    }
+                    Icon(Icons.Filled.Payments, contentDescription = null, tint = RaqEmerald)
                 }
-                Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(15.dp))
-                        .bounceClick { onSelectCurrency("SYP") },
-                    shape = RoundedCornerShape(15.dp),
-                    color = if (!isUsd) RaqGold else Color.Transparent
-                ) {
-                    Column(
-                        modifier = Modifier.padding(vertical = 14.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("ل.س SYP", color = if (!isUsd) Color.White else RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                        Text("الليرة السورية", color = if (!isUsd) Color.White.copy(alpha = 0.85f) else RaqTextMuted, fontSize = 11.sp)
-                    }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "التسعير والبيع حصراً بالليرة السورية (ل.س)",
+                        color = RaqTextPrimary,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp
+                    )
+                    Text(
+                        text = "تُحدَّث الأسعار والرصيد بالليرة السورية لحظياً عبر جميع بوابات الدفع.",
+                        color = RaqTextSecondary,
+                        fontSize = 12.sp
+                    )
                 }
             }
         }

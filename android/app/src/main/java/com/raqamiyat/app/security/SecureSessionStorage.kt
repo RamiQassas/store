@@ -148,16 +148,11 @@ class SecureSessionStorage(context: Context) {
     }
 
     fun getPreferredCurrency(): String {
-        val cur = try {
-            securePrefs.getString(KEY_CURRENCY, null)
-        } catch (_: Throwable) {
-            null
-        } ?: legacyStore.preferredCurrency
-        return if (cur.equals("SYP", ignoreCase = true)) "SYP" else "USD"
+        return "SYP"
     }
 
     fun setPreferredCurrency(currency: String) {
-        val clean = if (currency.equals("SYP", ignoreCase = true)) "SYP" else "USD"
+        val clean = "SYP"
         try {
             securePrefs.edit().putString(KEY_CURRENCY, clean).apply()
         } catch (_: Throwable) {

@@ -561,4 +561,76 @@ class SiteFeatureFlag(TimeStampedModel):
         return defaults
 
 
+class LegalPolicyConfig(TimeStampedModel):
+    """
+    Dynamic editable legal documents & corporate registry details managed
+    from Admin Control Panel (/control/legal-policies/) and synced identically
+    to both Website legal pages and Native Android App (/api/app/legal/).
+    """
+    store = models.ForeignKey(
+        "stores.Store",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="legal_policy_configs",
+        verbose_name="المتجر",
+    )
+    objects = TenantManager()
+    all_objects = models.Manager()
+
+    store_name = models.CharField(max_length=160, default="منصة رقميات | RAQAMIYAT", verbose_name="اسم المنصة")
+    legal_entity = models.CharField(max_length=160, default="مؤسسة رامي قصاص بن ماهر", verbose_name="الاسم التجاري / المؤسسة")
+    cr_number = models.CharField(max_length=60, default="98580", verbose_name="رقم السجل التجاري (س.ت حلب)")
+    center_address = models.CharField(max_length=255, default="حلب — الأنصاري الشرقي — جانب حلويات الأفراح", verbose_name="عنوان مركز رقميات")
+    mailing_address = models.CharField(max_length=255, default="حلب — الفرقان — مكتب المرن رقم 20 ضمن منطقة A", verbose_name="عنوان المراسلة")
+    map_url = models.URLField(max_length=300, default="https://maps.app.goo.gl/DhoKs6niQfkYPmKb9", verbose_name="رابط موقع المركز على الخريطة")
+    support_email = models.EmailField(max_length=160, default="raqamiyatapp@gmail.com", verbose_name="البريد الإلكتروني الرسمي")
+
+    about_us_title = models.CharField(max_length=160, blank=True, verbose_name="عنوان صفحة من نحن")
+    about_us_subtitle = models.TextField(blank=True, verbose_name="وصف مختصر (من نحن)")
+    about_us_body = models.TextField(blank=True, verbose_name="نص صفحة من نحن")
+
+    privacy_policy_title = models.CharField(max_length=160, blank=True, verbose_name="عنوان سياسة الخصوصية")
+    privacy_policy_subtitle = models.TextField(blank=True, verbose_name="وصف مختصر (الخصوصية)")
+    privacy_policy_body = models.TextField(blank=True, verbose_name="نص سياسة الخصوصية")
+
+    terms_of_service_title = models.CharField(max_length=160, blank=True, verbose_name="عنوان الشروط والأحكام")
+    terms_of_service_subtitle = models.TextField(blank=True, verbose_name="وصف مختصر (الشروط والأحكام)")
+    terms_of_service_body = models.TextField(blank=True, verbose_name="نص الشروط والأحكام")
+
+    delivery_policy_title = models.CharField(max_length=160, blank=True, verbose_name="عنوان سياسة الشحن والتوصيل")
+    delivery_policy_subtitle = models.TextField(blank=True, verbose_name="وصف مختصر (الشحن والتوصيل)")
+    delivery_policy_body = models.TextField(blank=True, verbose_name="نص سياسة الشحن والتوصيل")
+
+    refund_policy_title = models.CharField(max_length=160, blank=True, verbose_name="عنوان سياسة الاستبدال والاسترجاع")
+    refund_policy_subtitle = models.TextField(blank=True, verbose_name="وصف مختصر (الاستبدال والاسترجاع)")
+    refund_policy_body = models.TextField(blank=True, verbose_name="نص سياسة الاستبدال والاسترجاع")
+
+    class Meta:
+        verbose_name = "النصوص والسياسات القانونية"
+        verbose_name_plural = "النصوص والسياسات القانونية"
+
+    def __str__(self):
+        return f"{self.legal_entity} (س.ت حلب {self.cr_number})"
+
+    @classmethod
+    def get_settings(cls, store=None):
+        from apps.common.legal_defaults import LEGAL_DEFAULTS
+        obj = cls.all_objects.filter(store=store).order_by("-updated_at").first()
+        if not obj and store is not None:
+            obj = cls.all_objects.filter(store__isnull=True).order_by("-updated_at").first()
+        if not obj:
+            obj = cls.all_objects.create(store=store, **LEGAL_DEFAULTS)
+        else:
+            changed = []
+            for k, default_val in LEGAL_DEFAULTS.items():
+                if not getattr(obj, k, "").strip():
+                    setattr(obj, k, default_val)
+                    changed.append(k)
+            if changed:
+                obj.save(update_fields=changed + ["updated_at"])
+        return obj
+
+
+
 

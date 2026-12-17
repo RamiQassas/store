@@ -48,17 +48,6 @@
     </div>
     {% endif %}
 
-    {% if currencies %}
-    <div class="rq-form-group">
-      <label class="rq-label" for="id_currency">عملة المحفظة المفضلة</label>
-      <select name="preferred_currency" id="id_currency" class="rq-select">
-        {% for c in currencies %}
-        <option value="{{ c.id }}" {% if form_data.preferred_currency == c.id|stringformat:"s" or not form_data.preferred_currency and c.code == 'USD' %}selected{% endif %}>{{ c.name }} ({{ c.code }} - {{ c.symbol }})</option>
-        {% endfor %}
-      </select>
-    </div>
-    {% endif %}
-
     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.55rem;">
       <div>
         <label class="rq-label" for="id_pass1">كلمة المرور</label>

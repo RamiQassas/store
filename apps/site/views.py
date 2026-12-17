@@ -1842,14 +1842,17 @@ def deposits(request):
             else:
                 display_name = m.name
 
-            supported_curr_objs = list(m.supported_currencies.all())
+            syp_curr_dep = Currency.all_objects.filter(code__iexact="SYP", is_active=True).first()
+            supported_curr_objs = [syp_curr_dep] if syp_curr_dep else list(m.supported_currencies.all())
             currencies_list = []
             for c in supported_curr_objs:
+                if not c:
+                    continue
                 c_min, c_max = m.get_effective_deposit_limits(user=request.user, currency=c)
                 currencies_list.append({
                     "id": str(c.id),
                     "code": str(c.code).upper(),
-                    "symbol": str(c.symbol),
+                    "symbol": str(c.symbol or "ل.س"),
                     "name": str(c.name),
                     "min": float(c_min),
                     "max": float(c_max),
@@ -1858,11 +1861,15 @@ def deposits(request):
             if currencies_list:
                 first_c = currencies_list[0]
             else:
-                usd_fallback = Currency.all_objects.filter(code="USD").first()
-                fb_min, fb_max = m.get_effective_deposit_limits(user=request.user, currency=usd_fallback)
+                syp_fallback = Currency.all_objects.filter(code__iexact="SYP").first() or Currency.all_objects.filter(code="USD").first()
+                fb_min, fb_max = m.get_effective_deposit_limits(user=request.user, currency=syp_fallback)
                 first_c = {
-                    "id": "", "code": "USD", "symbol": "$", "name": "US Dollar",
-                    "min": float(fb_min), "max": float(fb_max),
+                    "id": str(syp_fallback.id) if syp_fallback else "",
+                    "code": "SYP",
+                    "symbol": "ل.س",
+                    "name": "الليرة السورية",
+                    "min": float(fb_min),
+                    "max": float(fb_max),
                 }
 
             methods_data[str(m.id)] = {
@@ -3406,18 +3413,21 @@ def product_detail(request, pk):
         if not is_direct_gateway:
             if request.user.wallet.available_balance < price:
                 missing_amount = price - request.user.wallet.available_balance
-                wallet = request.user.wallet
-                display_missing = missing_amount
-                if wallet.currency.code != "USD":
-                    display_missing = wallet.currency.from_base(missing_amount)
-                
-                currency_symbol = wallet.currency.symbol
-                err_msg = f"رصيدك في المتجر غير كافٍ. تحتاج إلى {display_missing:,.2f} {currency_symbol} إضافية لإتمام الطلب."
+                syp_curr_err = Currency.all_objects.filter(code__iexact="SYP", is_active=True).first()
+                if syp_curr_err:
+                    display_missing = syp_curr_err.from_base(missing_amount, "deposit")
+                    currency_symbol = syp_curr_err.symbol or "ل.س"
+                    missing_code = "SYP"
+                else:
+                    display_missing = missing_amount
+                    currency_symbol = "ل.س"
+                    missing_code = "SYP"
+                err_msg = f"رصيدك في المتجر غير كافٍ. تحتاج إلى {float(display_missing):,.0f} {currency_symbol} إضافية لإتمام الطلب."
                 if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.POST.get('ajax') == '1':
                     return JsonResponse({"success": False, "error": err_msg}, status=400)
                 messages.error(request, err_msg)
                 request.session['missing_amount'] = str(display_missing)
-                request.session['missing_currency'] = wallet.currency.code
+                request.session['missing_currency'] = missing_code
                 return redirect("product_detail", pk=pk)
 
         # Physical product shipping & accurate GPS location
@@ -9362,13 +9372,7 @@ def _build_app_gateways_payload(request, user=None):
             sep_v = "&" if "?" in raw_logo else "?"
             logo_abs = _resolve_abs_app_url(request, f"{raw_logo}{sep_v}v={logo_ver}")
 
-            currs = list(default_currs)
-            if pm:
-                pm_currs = [c.code.upper() for c in pm.supported_currencies.all() if c.code]
-                if pm_currs:
-                    currs = pm_currs
-                    if gw.provider in ("mtn_pay", "syriatel_cash", "paymera") and "USD" not in currs:
-                        currs.append("USD")
+            currs = ["SYP"] if syp_curr else list(default_currs)
 
             min_usd, max_usd = 1.0, 10000.0
             min_syp, max_syp = round(syp_buy_rate), round(10000.0 * syp_buy_rate)
@@ -9640,12 +9644,22 @@ def api_app_wallet_info(request):
                 "rejected": "مرفوض",
                 "refunded": "مسترد",
             }
+            d_code = d.currency.code.upper() if d.currency and d.currency.code else "USD"
+            if d_code == "SYP":
+                amt_syp = float(d.amount)
+            else:
+                try:
+                    usd_eq = d.currency.to_base(d.amount, "deposit") if d.currency else d.amount
+                    amt_syp = float(syp_curr.from_base(usd_eq, "deposit")) if syp_curr else round(float(usd_eq) * syp_buy_rate, 0)
+                except Exception:
+                    amt_syp = round(float(d.amount) * syp_buy_rate, 0)
             recent_ops.append({
                 "id": str(d.id),
                 "kind": "deposit",
                 "title": f"شحن عبر {d.payment_method.name}" if d.payment_method else "شحن المحفظة",
-                "amount": float(d.amount),
-                "currency": d.currency.code if d.currency else "USD",
+                "amount": float(amt_syp),
+                "amount_syp": float(amt_syp),
+                "currency": "SYP",
                 "status": d.status,
                 "status_ar": st_map.get(d.status, d.get_status_display()),
                 "reference": d.transaction_id or "",
@@ -9738,7 +9752,7 @@ def api_app_payment_deposit(request):
     if amount <= 0:
         return JsonResponse({"status": "error", "message": "يجب أن يكون المبلغ أكبر من صفر"}, status=400)
 
-    curr_code = str(payload.get("currency_code") or payload.get("currency") or "USD").strip().upper()
+    curr_code = str(payload.get("currency_code") or payload.get("currency") or "SYP").strip().upper()
     store = getattr(request, "store", None)
     pm_store_filter = {"store": store} if store else {"store__isnull": True}
 
@@ -10321,9 +10335,9 @@ def _api_app_create_order_impl(request):
         lock_k = f"app_ord_idem_{user.id}_{idem_key[:64]}"
         if not cache.add(lock_k, "1", timeout=45):
             return JsonResponse({"status": "error", "message": "جاري تنفيذ طلبك بالفعل، يرجى الانتظار لثوانٍ وعدم تكرار الضغط."}, status=429)
-    gateway_curr = str(payload.get("currency_code") or payload.get("gateway_currency") or "USD").strip().upper()
+    gateway_curr = str(payload.get("currency_code") or payload.get("gateway_currency") or "SYP").strip().upper()
     if gateway_curr not in ("USD", "SYP"):
-        gateway_curr = "USD"
+        gateway_curr = "SYP"
     coupon_code = str(payload.get("coupon_code") or "").strip() or None
 
     req_store = getattr(request, "store", None)
@@ -10583,7 +10597,7 @@ def _api_app_create_order_impl(request):
                 return JsonResponse({
                     "status": "error",
                     "insufficient_balance": True,
-                    "message": f"رصيد محفظتك غير كافٍ لإتمام السلة. ينقصك ${missing_usd:,.2f} (حوالي {missing_syp:,.0f} ل.س). اشحن محفظتك أو اختر إحدى بوابات الدفع المباشرة.",
+                    "message": f"رصيد محفظتك غير كافٍ لإتمام السلة. ينقصك {missing_syp:,.0f} ل.س. اشحن محفظتك أو اختر إحدى بوابات الدفع المباشرة.",
                 }, status=400)
             try:
                 base_meta = {"client_platform": "app", "from_android_app": True, **shipping_meta}
@@ -10792,7 +10806,7 @@ def _api_app_create_order_impl(request):
         return JsonResponse({
             "status": "error",
             "insufficient_balance": True,
-            "message": f"رصيد محفظتك غير كافٍ. تحتاج إلى ${missing_usd:,.2f} إضافية (حوالي {missing_syp:,.0f} ل.س)، أو يمكنك الشراء مباشرة عبر شام كاش أو كاش موبايل أو بيميرا.",
+            "message": f"رصيد محفظتك غير كافٍ. تحتاج إلى {missing_syp:,.0f} ل.س إضافية، أو يمكنك الشراء مباشرة عبر البوابات المعتمدة.",
         }, status=400)
 
     try:
@@ -13794,15 +13808,100 @@ def control_reorder_product(request, pk):
 @support_required
 def control_variant_edit(request, pk): v = get_object_or_404(ProductVariant, pk=pk); return redirect("control_product_edit", pk=v.product.id)
 
-def about_us(request): return render(request, "site/about.html")
-def terms_of_service(request): return render(request, "site/terms_of_service.html")
-def refund_policy(request): return render(request, "site/refund_policy.html")
-def contact_page(request): return render(request, "site/contact.html")
-def privacy_policy(request): return render(request, "site/privacy_policy.html")
-def payment_security_policy(request): return render(request, "site/payment_security.html")
-def delivery_policy(request): return render(request, "site/delivery_policy.html")
+def _render_legal_page(request, template_name, field_prefix, eyebrow, accent="#38bdf8"):
+    from apps.common.legal_defaults import parse_legal_body_to_blocks
+    from apps.common.models import LegalPolicyConfig
+
+    store = getattr(request, "store", None)
+    cfg = LegalPolicyConfig.get_settings(store=store)
+    title = getattr(cfg, f"{field_prefix}_title", "") or ""
+    subtitle = getattr(cfg, f"{field_prefix}_subtitle", "") or ""
+    body = getattr(cfg, f"{field_prefix}_body", "") or ""
+    blocks = parse_legal_body_to_blocks(body)
+    return render(
+        request,
+        template_name,
+        {
+            "legal_cfg": cfg,
+            "doc_title": title,
+            "doc_subtitle": subtitle,
+            "doc_eyebrow": eyebrow,
+            "doc_accent": accent,
+            "doc_blocks": blocks,
+        },
+    )
+
+
+def about_us(request):
+    return _render_legal_page(request, "site/about.html", "about_us", "البيانات التجارية والتعريف بالمتجر")
+
+
+def terms_of_service(request):
+    return _render_legal_page(request, "site/terms_of_service.html", "terms_of_service", "شروط البيع والاستخدام")
+
+
+def refund_policy(request):
+    return _render_legal_page(request, "site/refund_policy.html", "refund_policy", "الاستبدال والاسترجاع والضمان")
+
+
+def contact_page(request):
+    return render(request, "site/contact.html")
+
+
+def privacy_policy(request):
+    return _render_legal_page(request, "site/privacy_policy.html", "privacy_policy", "الخصوصية وسرية المعلومات")
+
+
+def payment_security_policy(request):
+    return render(request, "site/payment_security.html")
+
+
+def delivery_policy(request):
+    return _render_legal_page(request, "site/delivery_policy.html", "delivery_policy", "الشحن والتوصيل", accent="#10b981")
+
+
+@admin_required
+def control_legal_policies(request):
+    from apps.common.legal_defaults import LEGAL_DEFAULTS
+    from apps.common.models import LegalPolicyConfig
+
+    store = getattr(request, "store", None)
+    cfg = LegalPolicyConfig.get_settings(store=store)
+    if request.method == "POST":
+        action = (request.POST.get("action") or "save").strip()
+        if action == "reset_defaults":
+            for k, val in LEGAL_DEFAULTS.items():
+                setattr(cfg, k, val)
+            cfg.save()
+            messages.success(request, "تمت استعادة النصوص والسياسات القانونية الافتراضية المعتمدة بنجاح.")
+            return redirect("control_legal_policies")
+
+        editable_fields = list(LEGAL_DEFAULTS.keys())
+        for f in editable_fields:
+            if f in request.POST:
+                setattr(cfg, f, (request.POST.get(f) or "").strip())
+        cfg.save()
+        messages.success(request, "تم حفظ ونشر النصوص والسياسات القانونية على الموقع والتطبيق بنجاح.")
+        return redirect("control_legal_policies")
+
+    return render(request, "site/control_legal_policies.html", {"cfg": cfg})
 def service_worker(request): return HttpResponse(open("apps/site/static/site/js/sw.js").read() if os.path.exists("apps/site/static/site/js/sw.js") else "", content_type="application/javascript")
 def set_currency(request):
+    ref = request.META.get("HTTP_REFERER", "")
+    is_admin_ctx = bool(
+        request.user.is_authenticated
+        and (request.user.is_superuser or getattr(request.user, "is_platform_staff", False) or request.user.is_staff)
+        and ("/control/" in ref or "/admin/" in ref)
+    )
+    if not is_admin_ctx:
+        # Customer storefront is strictly SYP
+        syp = Currency.all_objects.filter(code__iexact="SYP", is_active=True).first()
+        if syp:
+            request.session["preferred_currency_id"] = str(syp.id)
+        if ref and _is_safe_redirect(ref, request):
+            return redirect(ref)
+        return redirect("home")
+
     val = request.GET.get("currency") or request.POST.get("currency")
     curr = None
     if val:
@@ -16712,9 +16811,9 @@ def cart_checkout_view(request):
             messages.error(request, selected_gateway.unavailable_message)
             return redirect("cart_detail")
 
-        gateway_curr = (request.POST.get("gateway_currency") or request.POST.get("shamcash_currency") or "USD").strip().upper()
+        gateway_curr = (request.POST.get("gateway_currency") or request.POST.get("shamcash_currency") or "SYP").strip().upper()
         if gateway_curr not in ("USD", "SYP"):
-            gateway_curr = "USD"
+            gateway_curr = "SYP"
 
         try:
             if len(cart_items) == 1:

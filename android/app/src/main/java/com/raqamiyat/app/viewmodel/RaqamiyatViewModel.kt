@@ -326,9 +326,7 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun toggleCurrency() {
-        val next = if (_uiState.value.preferredCurrency == "USD") "SYP" else "USD"
-        setCurrency(next)
-        showToast(if (next == "SYP") "تم التحويل للعرض بالليرة السورية (ل.س)" else "تم التحويل للعرض بالدولار الأمريكي ($)")
+        setCurrency("SYP")
     }
 
     fun setThemeMode(mode: String) {
@@ -345,8 +343,8 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setCurrency(currency: String) {
-        storage.setPreferredCurrency(currency)
-        _uiState.update { it.copy(preferredCurrency = storage.getPreferredCurrency()) }
+        storage.setPreferredCurrency("SYP")
+        _uiState.update { it.copy(preferredCurrency = "SYP") }
     }
 
     /**

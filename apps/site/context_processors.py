@@ -156,32 +156,40 @@ def preferred_currency(request):
         all_currencies = list(Currency.all_objects.filter(store=store, is_active=True).order_by("display_order", "code"))
     else:
         all_currencies = list(Currency.all_objects.filter(store__isnull=True, is_active=True).order_by("display_order", "code"))
-    
+
+    req_path = str(getattr(request, "path", "") or "")
+    is_admin_route = req_path.startswith(("/control/", "/admin/"))
+    syp_currency = next((c for c in all_currencies if str(getattr(c, "code", "")).upper() == "SYP"), None)
+
     pref_currency = None
     user = getattr(request, "user", None)
     session = getattr(request, "session", None)
-    
-    # 1. Check logged in user preference
-    if user and user.is_authenticated and getattr(user, "preferred_currency", None):
-        user_pref = user.preferred_currency
-        if user_pref in all_currencies:
-            pref_currency = user_pref
-        else:
-            pref_currency = next((c for c in all_currencies if c.code == user_pref.code), None)
-    
-    # 2. Check session for guest/override
-    if not pref_currency and session:
-        session_currency_id = session.get("preferred_currency_id")
-        if session_currency_id:
-            pref_currency = next((c for c in all_currencies if str(c.id) == str(session_currency_id)), None)
-    
-    # 3. Fallback to default currency
-    if not pref_currency:
-        pref_currency = next((c for c in all_currencies if getattr(c, 'is_default', False)), None)
-    
-    # 4. Absolute fallback to first active currency
-    if not pref_currency and all_currencies:
-        pref_currency = all_currencies[0]
+
+    # Customer-facing storefront & dashboard strictly enforce SYP; Admin panel keeps USD pricing/FX control
+    if not is_admin_route and syp_currency:
+        pref_currency = syp_currency
+    else:
+        # 1. Check logged in user preference
+        if user and user.is_authenticated and getattr(user, "preferred_currency", None):
+            user_pref = user.preferred_currency
+            if user_pref in all_currencies:
+                pref_currency = user_pref
+            else:
+                pref_currency = next((c for c in all_currencies if c.code == user_pref.code), None)
+
+        # 2. Check session for guest/override
+        if not pref_currency and session:
+            session_currency_id = session.get("preferred_currency_id")
+            if session_currency_id:
+                pref_currency = next((c for c in all_currencies if str(c.id) == str(session_currency_id)), None)
+
+        # 3. Fallback to SYP or default currency
+        if not pref_currency:
+            pref_currency = syp_currency or next((c for c in all_currencies if getattr(c, 'is_default', False)), None)
+
+        # 4. Absolute fallback to first active currency
+        if not pref_currency and all_currencies:
+            pref_currency = all_currencies[0]
 
     system_currency = next((c for c in all_currencies if c.code == "USD"), None) or (all_currencies[0] if all_currencies else None)
 
@@ -190,10 +198,17 @@ def preferred_currency(request):
     nav_categories = _build_nav_categories(store=store)
     cart_ctx = _build_cart_context(request, pref_currency)
 
+    public_currencies = all_currencies if is_admin_route else ([pref_currency] if pref_currency else [])
+    try:
+        from apps.common.models import LegalPolicyConfig
+        legal_cfg = LegalPolicyConfig.get_settings(store=store)
+    except Exception:
+        legal_cfg = None
+
     return {
         "CURRENCY": pref_currency,
         "current_currency": pref_currency,
-        "available_currencies": all_currencies,
+        "available_currencies": public_currencies,
         "ALL_CURRENCIES": all_currencies,
         "SYSTEM_CURRENCY": system_currency,
         "WITHDRAWAL_RATE": pref_currency.sell_rate if pref_currency else 1.0,
@@ -203,6 +218,7 @@ def preferred_currency(request):
         "nav_categories": nav_categories,
         "PAYMENT_METHODS": payment_methods,
         "payment_methods": payment_methods,
+        "LEGAL_CONFIG": legal_cfg,
         **cart_ctx,
     }
 
