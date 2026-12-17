@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.*
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -90,12 +91,14 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.raqamiyat.app.R
 import com.raqamiyat.app.model.ActionFeedbackState
+import com.raqamiyat.app.model.CategoryModel
 import com.raqamiyat.app.model.CurrencyFormatter
 import com.raqamiyat.app.model.DeliveryAddressInput
 import com.raqamiyat.app.model.GatewayModel
 import com.raqamiyat.app.model.GovernorateShippingModel
 import com.raqamiyat.app.model.ProductModel
 import com.raqamiyat.app.ui.theme.*
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 /**
@@ -431,6 +434,427 @@ fun ShimmerBox(
     )
 }
 
+private val LeadingSkuPrefixRegex = Regex("^(\\d+(?:-\\d+)?)\\s*[-–—]+\\s*(.+)$")
+
+/**
+ * Separates leading numeric warehouse/SKU prefixes (e.g., "124-124-راسية شاومي...")
+ * into a clean display title + discreet code badge without breaking products whose titles are normal.
+ */
+fun cleanDisplayProductTitle(rawName: String): Pair<String, String> {
+    val trimmed = rawName.trim()
+    val match = LeadingSkuPrefixRegex.matchEntire(trimmed)
+    return if (match != null) {
+        val code = match.groupValues[1].trim()
+        val clean = match.groupValues[2].trim()
+        if (clean.length >= 2) clean to code else trimmed to ""
+    } else {
+        trimmed to ""
+    }
+}
+
+@Composable
+fun StaggeredEntranceItem(
+    index: Int = 0,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val delayMs = (index.coerceIn(0, 6) * 42L)
+        if (delayMs > 0L) delay(delayMs)
+        visible = true
+    }
+    val alpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+        label = "staggerAlpha_$index"
+    )
+    val offsetY by animateFloatAsState(
+        targetValue = if (visible) 0f else 18f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "staggerY_$index"
+    )
+    Box(
+        modifier = modifier.graphicsLayer {
+            this.alpha = alpha
+            translationY = offsetY
+        }
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun MorphingCartButton(
+    inStock: Boolean,
+    compact: Boolean = false,
+    onAdd: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    var addedState by remember { mutableStateOf(false) }
+    LaunchedEffect(addedState) {
+        if (addedState) {
+            delay(1050)
+            addedState = false
+        }
+    }
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            !inStock -> RaqCardElevated
+            addedState -> RaqEmerald
+            else -> RaqGold
+        },
+        animationSpec = tween(220),
+        label = "morphCartBg"
+    )
+    Surface(
+        modifier = modifier
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium
+                )
+            )
+            .clip(RoundedCornerShape(RaqRadius.pill))
+            .bounceClick(enabled = inStock) {
+                runCatching { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+                addedState = true
+                onAdd()
+            },
+        shape = RoundedCornerShape(RaqRadius.pill),
+        color = containerColor,
+        shadowElevation = if (inStock && addedState) 4.dp else 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(
+                horizontal = if (compact && !addedState) 10.dp else 13.dp,
+                vertical = if (compact) 7.dp else 8.dp
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = when {
+                    !inStock -> Icons.Filled.Block
+                    addedState -> Icons.Filled.Check
+                    else -> Icons.Filled.AddShoppingCart
+                },
+                contentDescription = if (inStock) "إضافة للسلة" else "نفد المخزون",
+                tint = if (inStock) Color.White else RaqTextMuted,
+                modifier = Modifier.size(if (compact) 15.dp else 16.dp)
+            )
+            if (!compact || addedState || !inStock) {
+                Text(
+                    text = when {
+                        !inStock -> "نفد"
+                        addedState -> "تمّت"
+                        else -> "أضف"
+                    },
+                    color = if (inStock) Color.White else RaqTextMuted,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 11.5.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun StudioProductImageStage(
+    imageUrl: String,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = RaqRadius.lg,
+    imagePadding: Dp = 8.dp
+) {
+    val context = LocalContext.current
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(
+                Brush.radialGradient(
+                    listOf(RaqCardElevated.copy(alpha = 0.72f), RaqDeepNavy)
+                )
+            )
+            .border(0.75.dp, RaqGlassRim.copy(alpha = 0.55f), RoundedCornerShape(cornerRadius))
+            .padding(6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape((cornerRadius - 4.dp).coerceAtLeast(8.dp)))
+                .background(RaqStudioImageBg)
+                .padding(imagePadding),
+            contentAlignment = Alignment.Center
+        ) {
+            if (imageUrl.isNotBlank()) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(imageUrl)
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = contentDescription,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.Devices,
+                    contentDescription = null,
+                    tint = RaqTextMuted.copy(alpha = 0.55f),
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun StoryCategoryCard(
+    category: CategoryModel,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    Surface(
+        modifier = modifier
+            .width(136.dp)
+            .height(104.dp)
+            .clip(RoundedCornerShape(RaqRadius.lg))
+            .bounceClick(onClick = onClick),
+        shape = RoundedCornerShape(RaqRadius.lg),
+        color = RaqCardSurface,
+        border = BorderStroke(0.9.dp, RaqGlassRim.copy(alpha = 0.65f)),
+        shadowElevation = RaqElevation.sm
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (category.imageUrl.isNotBlank()) {
+                AsyncImage(
+                    model = ImageRequest.Builder(context)
+                        .data(category.imageUrl)
+                        .crossfade(true)
+                        .build(),
+                    contentDescription = category.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(RaqCardElevated, RaqGold.copy(alpha = 0.25f))
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.Devices, contentDescription = null, tint = RaqGoldBright, modifier = Modifier.size(32.dp))
+                }
+            }
+
+            // Bottom gradient scrim for crisp readable Arabic title over any banner
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.0f to Color.Black.copy(alpha = 0.08f),
+                            0.45f to Color.Black.copy(alpha = 0.35f),
+                            1.0f to Color(0xFF040814).copy(alpha = 0.92f)
+                        )
+                    )
+            )
+
+            if (category.productCount > 0) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(7.dp),
+                    shape = RoundedCornerShape(RaqRadius.pill),
+                    color = Color(0xFF060B18).copy(alpha = 0.72f),
+                    border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.16f))
+                ) {
+                    Text(
+                        text = "${category.productCount}",
+                        color = Color(0xFF93C5FD),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = category.name,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun RankedHorizontalProductCard(
+    rank: Int,
+    product: ProductModel,
+    preferredCurrency: String,
+    sypRate: Double,
+    isFavorite: Boolean,
+    onCardClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onQuickAddCart: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val (cleanName, _) = remember(product.name) { cleanDisplayProductTitle(product.name) }
+    val rankAccent = when (rank) {
+        1 -> RaqWarmAmber
+        2 -> RaqCyan
+        3 -> RaqGoldBright
+        else -> RaqTextMuted
+    }
+
+    Surface(
+        modifier = modifier
+            .width(296.dp)
+            .clip(RoundedCornerShape(RaqRadius.xl))
+            .bounceClick(onClick = onCardClick),
+        shape = RoundedCornerShape(RaqRadius.xl),
+        color = RaqCardSurface,
+        border = BorderStroke(0.9.dp, RaqGlassRim.copy(alpha = 0.65f)),
+        shadowElevation = RaqElevation.sm
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(RaqGold.copy(alpha = 0.05f), Color.Transparent)
+                    )
+                )
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(modifier = Modifier.size(102.dp)) {
+                StudioProductImageStage(
+                    imageUrl = product.imageUrl,
+                    contentDescription = cleanName,
+                    cornerRadius = RaqRadius.md,
+                    imagePadding = 6.dp,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(4.dp),
+                    shape = RoundedCornerShape(RaqRadius.pill),
+                    color = Color(0xFF070B16).copy(alpha = 0.88f),
+                    border = BorderStroke(0.8.dp, rankAccent.copy(alpha = 0.7f))
+                ) {
+                    Text(
+                        text = "#$rank",
+                        color = rankAccent,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = product.categoryName.ifBlank { "أجهزة تقنية" },
+                        color = RaqCyan,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                        contentDescription = "المفضلة",
+                        tint = if (isFavorite) RaqCoralRed else RaqTextMuted,
+                        modifier = Modifier
+                            .size(17.dp)
+                            .clickable(onClick = onToggleFavorite)
+                    )
+                }
+
+                Text(
+                    text = cleanName,
+                    color = RaqTextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 2,
+                    minLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = CurrencyFormatter.formatPrimary(product.priceUsd, preferredCurrency, sypRate),
+                            color = RaqTextPrimary,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.5.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            text = CurrencyFormatter.formatSecondary(product.priceUsd, preferredCurrency, sypRate),
+                            color = RaqTextMuted,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    MorphingCartButton(
+                        inStock = !product.isOutOfStock,
+                        compact = true,
+                        onAdd = onQuickAddCart
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun SectionHeaderRow(
     title: String,
@@ -441,56 +865,79 @@ fun SectionHeaderRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = RaqSpacing.lg, vertical = RaqSpacing.sm),
+            .padding(horizontal = RaqSpacing.lg, vertical = RaqSpacing.xs),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                color = RaqTextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(if (subtitle.isNotBlank()) 32.dp else 20.dp)
+                    .clip(RoundedCornerShape(RaqRadius.pill))
+                    .background(RaqElectricGradient)
             )
-            if (subtitle.isNotBlank()) {
+            Column {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = RaqTextSecondary,
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = RaqTextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = RaqTextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
         if (actionLabel != null && onActionClick != null) {
-            TextButton(
-                onClick = onActionClick,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+            Surface(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(RaqRadius.pill))
+                    .bounceClick(onClick = onActionClick),
+                shape = RoundedCornerShape(RaqRadius.pill),
+                color = RaqGold.copy(alpha = 0.12f),
+                border = BorderStroke(0.7.dp, RaqGold.copy(alpha = 0.25f))
             ) {
-                Text(
-                    text = actionLabel,
-                    color = RaqGold,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Icon(
-                    imageVector = Icons.Filled.ChevronLeft,
-                    contentDescription = null,
-                    tint = RaqGold,
-                    modifier = Modifier.size(17.dp)
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = actionLabel,
+                        color = RaqGoldBright,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.ChevronLeft,
+                        contentDescription = null,
+                        tint = RaqGoldBright,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
             }
         }
     }
 }
 
 /**
- * Apple Studio Product Card:
- * Clean 1:1 studio image stage, consistent 2-line title height, bold tabular price,
- * uncluttered single pill Add-to-Cart CTA, crisp Out-of-Stock / Offer badge.
+ * Kinetic Studio Product Card:
+ * Sculpted luminous image tray, cleaned product titles, specular border,
+ * bouncing favorite pill, bold tabular dual-currency pricing, and Morphing Cart CTA.
  */
 @Composable
 fun RaqamiyatProductCard(
@@ -503,9 +950,9 @@ fun RaqamiyatProductCard(
     onQuickAddCart: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
+    val (cleanName, skuBadge) = remember(product.name) { cleanDisplayProductTitle(product.name) }
     val favScale by animateFloatAsState(
-        targetValue = if (isFavorite) 1.18f else 1.0f,
+        targetValue = if (isFavorite) 1.22f else 1.0f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "favScale"
     )
@@ -517,72 +964,56 @@ fun RaqamiyatProductCard(
 
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(RaqRadius.lg))
+            .clip(RoundedCornerShape(RaqRadius.xl))
             .bounceClick(onClick = onCardClick),
-        shape = RoundedCornerShape(RaqRadius.lg),
+        shape = RoundedCornerShape(RaqRadius.xl),
         color = RaqCardSurface,
-        border = BorderStroke(0.8.dp, RaqCardStroke),
+        border = BorderStroke(0.9.dp, RaqGlassRim.copy(alpha = 0.65f)),
         shadowElevation = RaqElevation.sm
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            // Clean Studio Image Stage (Fixed 1:1 Aspect Ratio)
+            // Sculpted 1:0.96 Studio Stage
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(1f)
-                    .background(RaqStudioImageBg)
+                    .aspectRatio(1.02f)
+                    .padding(start = 8.dp, end = 8.dp, top = 8.dp)
             ) {
-                if (product.imageUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(context)
-                            .data(product.imageUrl)
-                            .crossfade(true)
-                            .build(),
-                        contentDescription = product.name,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(14.dp)
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Devices,
-                            contentDescription = null,
-                            tint = RaqTextMuted.copy(alpha = 0.5f),
-                            modifier = Modifier.size(40.dp)
-                        )
-                    }
-                }
+                StudioProductImageStage(
+                    imageUrl = product.imageUrl,
+                    contentDescription = cleanName,
+                    cornerRadius = RaqRadius.lg,
+                    imagePadding = 9.dp,
+                    modifier = Modifier.fillMaxSize()
+                )
 
-                // Minimal Top-Start Status Pill
+                // Top-Start Status Pill
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(10.dp)
+                        .padding(7.dp)
                 ) {
                     if (product.isOutOfStock) {
                         StatusChipBadge("نفد المخزون", RaqCoralRed)
                     } else if (product.isSale) {
-                        StatusChipBadge("عرض خاص", RaqEmerald)
+                        StatusChipBadge("عرض", RaqEmerald)
                     } else if (product.isFeatured) {
-                        StatusChipBadge("مميز", RaqGold)
+                        StatusChipBadge("مختار", RaqGoldBright)
                     }
                 }
 
-                // Minimal Top-End Favorite Button
+                // Top-End Frosted Favorite Pill
                 Surface(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(9.dp)
-                        .size(32.dp)
+                        .padding(7.dp)
+                        .size(31.dp)
                         .clip(CircleShape)
                         .bounceClick(onClick = onToggleFavorite),
                     shape = CircleShape,
-                    color = RaqCardSurface.copy(alpha = 0.88f)
+                    color = RaqGlassTint,
+                    border = BorderStroke(0.6.dp, RaqGlassRim.copy(alpha = 0.7f)),
+                    shadowElevation = 2.dp
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -590,31 +1021,47 @@ fun RaqamiyatProductCard(
                             contentDescription = "المفضلة",
                             tint = favColor,
                             modifier = Modifier
-                                .size(16.dp)
+                                .size(15.dp)
                                 .scale(favScale)
                         )
                     }
                 }
             }
 
-            // Clean Typography & Primary Price + Add Action
+            // Crisp Product Info + Morphing Action
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Text(
-                    text = product.categoryName,
-                    color = RaqGold,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = product.categoryName.ifBlank { "رقميات" },
+                        color = RaqCyan,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (skuBadge.isNotBlank()) {
+                        Text(
+                            text = "#$skuBadge",
+                            color = RaqTextMuted,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
 
                 Text(
-                    text = product.name,
+                    text = cleanName,
                     color = RaqTextPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.5.sp,
@@ -624,7 +1071,7 @@ fun RaqamiyatProductCard(
                     overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -636,7 +1083,7 @@ fun RaqamiyatProductCard(
                             text = CurrencyFormatter.formatPrimary(product.priceUsd, preferredCurrency, sypRate),
                             color = RaqTextPrimary,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
+                            fontSize = 15.5.sp,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
@@ -651,24 +1098,11 @@ fun RaqamiyatProductCard(
                         )
                     }
 
-                    FilledIconButton(
-                        onClick = onQuickAddCart,
-                        enabled = !product.isOutOfStock,
-                        shape = CircleShape,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = RaqGold,
-                            contentColor = Color.White,
-                            disabledContainerColor = RaqCardElevated,
-                            disabledContentColor = RaqTextMuted
-                        ),
-                        modifier = Modifier.size(34.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = "إضافة للسلة",
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                    MorphingCartButton(
+                        inStock = !product.isOutOfStock,
+                        compact = true,
+                        onAdd = onQuickAddCart
+                    )
                 }
             }
         }

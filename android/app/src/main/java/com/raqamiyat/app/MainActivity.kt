@@ -534,16 +534,21 @@ private fun RaqamiyatTopAppBar(
     uiState: RaqamiyatUiState,
     viewModel: RaqamiyatViewModel
 ) {
+    val cartPulse by animateFloatAsState(
+        targetValue = if (uiState.totalCartCount > 0) 1.0f else 0.96f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "cartPillScale"
+    )
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(RaqObsidian)
+            .background(RaqGlassTint)
             .statusBarsPadding()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -557,11 +562,12 @@ private fun RaqamiyatTopAppBar(
                 // Quick Instant Search Button
                 Surface(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(37.dp)
                         .clip(CircleShape)
                         .bounceClick { viewModel.openSearchWithFilter("all") },
                     shape = CircleShape,
-                    color = RaqCardElevated
+                    color = RaqCardSurface,
+                    border = BorderStroke(0.8.dp, RaqGlassRim.copy(alpha = 0.7f))
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -576,53 +582,76 @@ private fun RaqamiyatTopAppBar(
                 // Direct Live Support Chat Button
                 Surface(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(37.dp)
                         .clip(CircleShape)
                         .bounceClick { viewModel.openSupportChat() },
                     shape = CircleShape,
-                    color = RaqEmerald.copy(alpha = 0.14f)
+                    color = RaqEmerald.copy(alpha = 0.14f),
+                    border = BorderStroke(0.8.dp, RaqEmerald.copy(alpha = 0.35f))
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Filled.ChatBubbleOutline,
                             contentDescription = "الدردشة المباشرة",
                             tint = RaqEmerald,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(17.dp)
                         )
                     }
                 }
 
-                // Shopping Cart Pill
+                // Shopping Cart Pill with Animated Count
                 Surface(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
+                        .height(37.dp)
+                        .scale(cartPulse)
+                        .clip(RoundedCornerShape(RaqRadius.pill))
                         .bounceClick { viewModel.openCartScreen(true) },
-                    shape = CircleShape,
-                    color = RaqCardElevated
+                    shape = RoundedCornerShape(RaqRadius.pill),
+                    color = if (uiState.totalCartCount > 0) RaqGold.copy(alpha = 0.16f) else RaqCardSurface,
+                    border = BorderStroke(
+                        0.8.dp,
+                        if (uiState.totalCartCount > 0) RaqGold.copy(alpha = 0.45f) else RaqGlassRim.copy(alpha = 0.7f)
+                    )
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        BadgedBox(
-                            badge = {
-                                if (uiState.totalCartCount > 0) {
-                                    Badge(containerColor = RaqGold, contentColor = Color.White) {
-                                        Text(uiState.totalCartCount.toString(), fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                                    }
-                                }
+                    Row(
+                        modifier = Modifier.padding(horizontal = if (uiState.totalCartCount > 0) 11.dp else 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.ShoppingBag,
+                            contentDescription = "السلة",
+                            tint = RaqGoldBright,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        if (uiState.totalCartCount > 0) {
+                            Surface(
+                                shape = CircleShape,
+                                color = RaqGold
+                            ) {
+                                Text(
+                                    text = uiState.totalCartCount.toString(),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 10.5.sp,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                )
                             }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.ShoppingBag,
-                                contentDescription = "السلة",
-                                tint = RaqGold,
-                                modifier = Modifier.size(18.dp)
-                            )
                         }
                     }
                 }
             }
         }
-        HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), thickness = 0.5.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.8.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Transparent, RaqGlassRim.copy(alpha = 0.8f), Color.Transparent)
+                    )
+                )
+        )
     }
 }
 
@@ -811,10 +840,10 @@ private fun RaqamiyatBottomNavBar(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(18.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(alpha = 0.35f)),
+                .shadow(20.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(alpha = 0.35f)),
             shape = RoundedCornerShape(28.dp),
-            color = RaqDeepNavy.copy(alpha = 0.96f),
-            border = BorderStroke(1.dp, RaqBorderSubtle.copy(alpha = 0.85f))
+            color = RaqGlassTint,
+            border = BorderStroke(1.dp, RaqGlassRim.copy(alpha = 0.85f))
         ) {
             Row(
                 modifier = Modifier
@@ -826,7 +855,7 @@ private fun RaqamiyatBottomNavBar(
                 BottomNavTab.entries.forEach { tab ->
                     val selected = activeTab == tab
                     val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.14f else 1.0f,
+                        targetValue = if (selected) 1.15f else 1.0f,
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
                             stiffness = Spring.StiffnessMedium
@@ -834,7 +863,7 @@ private fun RaqamiyatBottomNavBar(
                         label = "navIconScale_${tab.name}"
                     )
                     val pillBg by animateColorAsState(
-                        targetValue = if (selected) RaqGold.copy(alpha = 0.16f) else Color.Transparent,
+                        targetValue = if (selected) RaqGold.copy(alpha = 0.18f) else Color.Transparent,
                         animationSpec = tween(220),
                         label = "navPillBg_${tab.name}"
                     )
@@ -855,6 +884,10 @@ private fun RaqamiyatBottomNavBar(
                             .weight(1f)
                             .clip(RoundedCornerShape(20.dp))
                             .background(pillBg)
+                            .then(
+                                if (selected) Modifier.border(0.7.dp, RaqGold.copy(alpha = 0.32f), RoundedCornerShape(20.dp))
+                                else Modifier
+                            )
                             .clickable {
                                 runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                                 onSelectTab(tab)

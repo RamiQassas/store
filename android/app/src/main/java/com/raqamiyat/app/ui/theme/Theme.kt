@@ -9,6 +9,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
@@ -68,61 +69,96 @@ object RaqMotion {
     const val Slow = 440
 }
 
-// Central Color Tokens — Reactive across Dark & Light Modes
+// Central Color Tokens — Midnight Titanium (Dark) & Luminous Porcelain (Light)
 val RaqObsidian: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFF1F4F9) else Color(0xFF07090E)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFF3F6FB) else Color(0xFF04070F)
 
 val RaqDeepNavy: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFFFFFFF) else Color(0xFF10131C)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFFFFFFF) else Color(0xFF0C1220)
 
 val RaqCardSurface: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFFFFFFF) else Color(0xFF161923)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFFFFFFF) else Color(0xFF101728)
 
 val RaqCardElevated: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFE9EEF6) else Color(0xFF202432)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFE9EFF9) else Color(0xFF17223B)
 
 val RaqStudioImageBg: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFF7F9FC) else Color(0xFF1C202C)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFF6F9FE) else Color(0xFFF8FAFF)
 
 val RaqBorderSubtle: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFDDE3EE) else Color(0xFF262A38)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFD9E2F2) else Color(0xFF1E2B45)
 
 val RaqCardStroke: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFE3E8F2) else Color(0xFF222634)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFE1E8F5) else Color(0xFF21304D)
 
-// Primary Interactive Accent — Electric Blue
+// Primary Interactive Accent — Vivid Electric Cobalt & Arctic Cyan
 val RaqGold: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0057FF) else Color(0xFF0A84FF)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0057FF) else Color(0xFF168BFF)
 
 val RaqGoldBright: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0057FF) else Color(0xFF47A3FF)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF2E7BFF) else Color(0xFF56B2FF)
 
 val RaqGoldDeep: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0041C2) else Color(0xFF0066CC)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF003EC4) else Color(0xFF0062CC)
 
 val RaqOnPrimary: Color
     get() = Color.White
 
 val RaqCyan: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0284C7) else Color(0xFF5AC8FA)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0284C7) else Color(0xFF38BDF8)
 
 val RaqCyanDeep: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0369A1) else Color(0xFF0A84FF)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0369A1) else Color(0xFF0EA5E9)
 
 val RaqEmerald: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF15803D) else Color(0xFF30D158)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF059669) else Color(0xFF22D39A)
+
+val RaqWarmAmber: Color
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFD97706) else Color(0xFFFBBF24)
 
 val RaqCoralRed: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFDC2626) else Color(0xFFFF453A)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFDC2626) else Color(0xFFFF4D4F)
 
 val RaqTextPrimary: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0B1220) else Color(0xFFF5F7FA)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0B1324) else Color(0xFFF8FAFC)
 
 val RaqTextSecondary: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF3F4B61) else Color(0xFFA7B0C0)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF42516B) else Color(0xFFA6B4CC)
 
 val RaqTextMuted: Color
-    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF64748B) else Color(0xFF7B8498)
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF6B7B95) else Color(0xFF7B8AA6)
+
+val RaqGlassTint: Color
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xF2FFFFFF) else Color(0xE60F172A)
+
+val RaqGlassRim: Color
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFD6E2F5) else Color(0xFF2B3E63)
+
+val RaqElectricGradient: Brush
+    get() = Brush.linearGradient(
+        if (RaqThemeState.current == AppThemeMode.LIGHT) {
+            listOf(Color(0xFF0057FF), Color(0xFF0284C7))
+        } else {
+            listOf(Color(0xFF168BFF), Color(0xFF38BDF8))
+        }
+    )
+
+val RaqAmbientAuraBrush: Brush
+    get() = Brush.verticalGradient(
+        if (RaqThemeState.current == AppThemeMode.LIGHT) {
+            listOf(
+                Color(0xFF0057FF).copy(alpha = 0.08f),
+                Color(0xFF38BDF8).copy(alpha = 0.03f),
+                Color.Transparent
+            )
+        } else {
+            listOf(
+                Color(0xFF0A84FF).copy(alpha = 0.16f),
+                Color(0xFF38BDF8).copy(alpha = 0.05f),
+                Color.Transparent
+            )
+        }
+    )
 
 // NOTE: letterSpacing MUST remain 0.sp for Arabic Typography so cursive ligatures never wrap the last letter!
 private val RaqamiyatTypography = Typography(
