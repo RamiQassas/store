@@ -16437,35 +16437,57 @@ def control_shipping_settings(request):
                     return item.get("area_details", []), item.get("areas", [])
             return [], []
 
-        if action == "set_area_fee":
+        if action in ("set_area_fee", "edit_area"):
             gov_code = request.POST.get("gov_code", "").strip()
-            area_name = request.POST.get("area_name", "").strip()
+            old_name = request.POST.get("old_area_name", request.POST.get("area_name", "")).strip()
+            new_name = request.POST.get("new_area_name", request.POST.get("area_name", "")).strip() or old_name
+            pricing_mode = request.POST.get("pricing_mode", "").strip().lower()
             fee_raw = str(request.POST.get("area_fee", "")).strip()
-            area_free = request.POST.get("area_free") in ("on", "1", "true")
+            area_free = request.POST.get("area_free") in ("on", "1", "true") or pricing_mode == "free"
             g_def = gov_map.get(gov_code)
-            if not g_def or not area_name:
+            if not g_def or not old_name or not new_name:
                 if is_ajax:
                     return JsonResponse({"status": "error", "message": "بيانات المنطقة غير صالحة"}, status=400)
                 return redirect("control_shipping_settings")
             ov = dict(existing.get(gov_code) or {})
+            base_areas = ov.get("areas") if isinstance(ov.get("areas"), list) else list(g_def["areas"])
+            if old_name != new_name:
+                updated_areas = []
+                replaced = False
+                for a in base_areas:
+                    if a == old_name:
+                        updated_areas.append(new_name)
+                        replaced = True
+                    elif a != new_name:
+                        updated_areas.append(a)
+                if not replaced:
+                    updated_areas.append(new_name)
+                ov["areas"] = _clean_areas_list(updated_areas)
+
             area_fees = dict(ov.get("area_fees") or {})
-            if not fee_raw and not area_free:
-                # Inherit Governorate pricing cleanly
-                area_fees.pop(area_name, None)
-                msg_text = f"أصبحت منطقة ({area_name}) تتبع تسعيرة محافظة {g_def['name']}"
+            if old_name != new_name and old_name in area_fees:
+                area_fees[new_name] = area_fees.pop(old_name)
+
+            if pricing_mode == "inherit" or (not pricing_mode and not fee_raw and not area_free):
+                area_fees.pop(new_name, None)
+                msg_text = f"تم حفظ منطقة ({new_name}) وتتبع تسعيرة محافظة {g_def['name']}"
             elif area_free:
-                area_fees[area_name] = {"fee_usd": 0.0, "is_free": True}
-                msg_text = f"تم تحديد توصيل مجاني ($0) لمنطقة ({area_name})"
+                area_fees[new_name] = {"mode": "fixed", "fee_usd": 0.0, "is_free": True}
+                msg_text = f"تم تحديد توصيل مجاني ($0) لمنطقة ({new_name})"
             else:
                 try:
-                    f_val = float(max(Decimal("0.00"), Decimal(fee_raw)).quantize(Decimal("0.01")))
+                    f_val = float(max(Decimal("0.00"), Decimal(fee_raw or "0")).quantize(Decimal("0.01")))
                 except Exception:
                     if is_ajax:
                         return JsonResponse({"status": "error", "message": "أدخل مبلغاً صحيحاً بالدولار"}, status=400)
                     messages.error(request, "أدخل مبلغاً صحيحاً بالدولار.")
                     return redirect("control_shipping_settings")
-                area_fees[area_name] = {"fee_usd": f_val, "is_free": f_val == 0.0}
-                msg_text = f"تم تحديد رسوم ({area_name}) إلى ${f_val:.2f}"
+                if pricing_mode == "addon":
+                    area_fees[new_name] = {"mode": "addon", "extra_fee_usd": f_val, "fee_usd": f_val, "is_free": False}
+                    msg_text = f"تمت إضافة +${f_val:.2f} فوق سعر المحافظة لمنطقة ({new_name})"
+                else:
+                    area_fees[new_name] = {"mode": "fixed", "fee_usd": f_val, "is_free": f_val == 0.0}
+                    msg_text = f"تم تحديد رسوم مستقلة (${f_val:.2f}) لمنطقة ({new_name})"
             ov["area_fees"] = area_fees
             existing[gov_code] = ov
             settings_obj.governorate_shipping_fees = existing
@@ -16480,6 +16502,7 @@ def control_shipping_settings(request):
         if action == "add_area":
             gov_code = request.POST.get("gov_code", "").strip()
             area_name = request.POST.get("area_name", "").strip()
+            pricing_mode = request.POST.get("pricing_mode", "inherit").strip().lower()
             fee_raw = str(request.POST.get("area_fee", "")).strip()
             g_def = gov_map.get(gov_code)
             if not g_def or not area_name:
@@ -16492,14 +16515,21 @@ def control_shipping_settings(request):
             if area_name not in base_areas:
                 base_areas.append(area_name)
             ov["areas"] = _clean_areas_list(base_areas)
-            if fee_raw:
+            if pricing_mode in ("addon", "fixed") and fee_raw:
                 try:
                     f_val = float(max(Decimal("0.00"), Decimal(fee_raw)).quantize(Decimal("0.01")))
                     area_fees = dict(ov.get("area_fees") or {})
-                    area_fees[area_name] = {"fee_usd": f_val, "is_free": f_val == 0.0}
+                    if pricing_mode == "addon":
+                        area_fees[area_name] = {"mode": "addon", "extra_fee_usd": f_val, "fee_usd": f_val, "is_free": False}
+                    else:
+                        area_fees[area_name] = {"mode": "fixed", "fee_usd": f_val, "is_free": f_val == 0.0}
                     ov["area_fees"] = area_fees
                 except Exception:
                     pass
+            elif pricing_mode == "free":
+                area_fees = dict(ov.get("area_fees") or {})
+                area_fees[area_name] = {"mode": "fixed", "fee_usd": 0.0, "is_free": True}
+                ov["area_fees"] = area_fees
             existing[gov_code] = ov
             settings_obj.governorate_shipping_fees = existing
             settings_obj.save(update_fields=["governorate_shipping_fees", "updated_at"])

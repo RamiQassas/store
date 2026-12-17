@@ -75,11 +75,23 @@ data class ProductModel(
 
 data class AreaShippingModel(
     val name: String,
+    val pricingMode: String = "inherit", // inherit | addon | fixed
     val hasCustomFee: Boolean = false,
+    val govFeeUsd: Double = 0.0,
+    val extraFeeUsd: Double = 0.0,
     val customFeeUsd: Double? = null,
     val effectiveFeeUsd: Double = 0.0,
     val effectiveFeeSyp: Double = 0.0,
     val isFree: Boolean = false
+)
+
+data class AreaPricingBreakdown(
+    val effectiveFeeUsd: Double,
+    val isFree: Boolean,
+    val isAreaOverride: Boolean,
+    val pricingMode: String,
+    val govFeeUsd: Double,
+    val extraFeeUsd: Double
 )
 
 data class GovernorateShippingModel(
@@ -95,21 +107,36 @@ data class GovernorateShippingModel(
     val areas: List<String> = emptyList(),
     val areaDetails: List<AreaShippingModel> = emptyList()
 ) {
-    /**
-     * Hierarchical pricing: Area custom override first, otherwise inherit Governorate fee.
-     * Returns Triple(effectiveFeeUsd, effectiveIsFree, isAreaCustomOverride).
-     */
-    fun resolveShippingForArea(areaName: String): Triple<Double, Boolean, Boolean> {
+    fun resolveDetailedShipping(areaName: String): AreaPricingBreakdown {
+        val govBase = if (isFree || feeUsd <= 0.0) 0.0 else feeUsd
         val clean = areaName.trim()
         if (clean.isNotEmpty()) {
             val match = areaDetails.firstOrNull { it.name.trim() == clean }
             if (match != null && match.hasCustomFee) {
-                val f = if (match.isFree || match.effectiveFeeUsd <= 0.0) 0.0 else match.effectiveFeeUsd
-                return Triple(f, f == 0.0, true)
+                val eff = if (match.isFree || match.effectiveFeeUsd <= 0.0) 0.0 else match.effectiveFeeUsd
+                return AreaPricingBreakdown(
+                    effectiveFeeUsd = eff,
+                    isFree = (eff == 0.0),
+                    isAreaOverride = true,
+                    pricingMode = match.pricingMode,
+                    govFeeUsd = govBase,
+                    extraFeeUsd = match.extraFeeUsd
+                )
             }
         }
-        val govFee = if (isFree || feeUsd <= 0.0) 0.0 else feeUsd
-        return Triple(govFee, govFee == 0.0, false)
+        return AreaPricingBreakdown(
+            effectiveFeeUsd = govBase,
+            isFree = (govBase == 0.0),
+            isAreaOverride = false,
+            pricingMode = "inherit",
+            govFeeUsd = govBase,
+            extraFeeUsd = 0.0
+        )
+    }
+
+    fun resolveShippingForArea(areaName: String): Triple<Double, Boolean, Boolean> {
+        val b = resolveDetailedShipping(areaName)
+        return Triple(b.effectiveFeeUsd, b.isFree, b.isAreaOverride)
     }
 }
 

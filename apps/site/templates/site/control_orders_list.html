@@ -445,7 +445,7 @@
                     {% endif %}
                 </div>
                 <div class="min-w-0 flex-grow">
-                    <div class="font-bold text-white text-xs truncate">{{ item.variant.product.name|default:"منتج رقمي" }}</div>
+                    <div class="font-bold text-white text-xs truncate">{{ item.variant.product.name|default:"منتج تقني" }}</div>
                     <div class="flex items-center gap-2 mt-1">
                         <span class="text-[11px] font-bold text-cyan">{{ item.variant.name }}</span>
                         <span class="px-1.5 py-0.5 rounded bg-white/5 text-[10px] text-slate-400 font-mono font-bold">الكمية: {{ item.quantity }}</span>
@@ -457,12 +457,39 @@
             </div>
             {% endwith %}
 
-            <!-- Player ID & Inputs Chips -->
+            <!-- Delivery Address & GPS Location (Mobile) -->
+            {% if order.shipping_address or order.metadata.shipping_governorate or order.metadata.shipping_map_url %}
+            <div class="p-3 rounded-xl bg-slate-950/80 border border-amber-500/25 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
+                        <i class="fas fa-map-marker-alt"></i>
+                        <span>
+                            {% if order.metadata.shipping_governorate %}
+                            {{ order.metadata.shipping_governorate }}{% if order.metadata.shipping_area %} — {{ order.metadata.shipping_area }}{% endif %}
+                            {% else %}
+                            عنوان التوصيل
+                            {% endif %}
+                        </span>
+                    </span>
+                    {% if order.metadata.shipping_map_url %}
+                    <a href="{{ order.metadata.shipping_map_url }}" target="_blank" class="px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold flex items-center gap-1 shrink-0">
+                        <i class="fas fa-location-crosshairs"></i>
+                        <span>خريطة المندوب</span>
+                    </a>
+                    {% endif %}
+                </div>
+                {% if order.shipping_address %}
+                <div class="text-[11px] text-slate-300 leading-relaxed">{{ order.shipping_address }}</div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <!-- Custom Customer Notes (Only if any non-system note exists) -->
             {% if order.formatted_metadata %}
             <div class="p-2.5 rounded-xl bg-slate-950/60 border border-white/5 space-y-1.5">
                 <div class="text-[10px] font-bold text-slate-400 flex items-center gap-1">
-                    <i class="fas fa-id-badge text-cyan"></i>
-                    <span>بيانات الحساب / اللاعب المدخلة:</span>
+                    <i class="fas fa-sticky-note text-cyan"></i>
+                    <span>ملاحظات وبيانات العميل:</span>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
                     {% for meta in order.formatted_metadata %}
@@ -531,8 +558,8 @@
                     <tr class="bg-slate-950/70 border-b border-white/10 text-[11px] font-black text-slate-400 uppercase tracking-wider">
                         <th class="py-3.5 px-4">رقم الطلب والوقت</th>
                         <th class="py-3.5 px-4">العميل والتواصل</th>
-                        <th class="py-3.5 px-4">المنتج والخدمة</th>
-                        <th class="py-3.5 px-4">بيانات الحساب / اللاعب</th>
+                        <th class="py-3.5 px-4">المنتج</th>
+                        <th class="py-3.5 px-4">العنوان الدقيق وموقع المندوب</th>
                         <th class="py-3.5 px-4">طريقة ومبلغ السداد</th>
                         <th class="py-3.5 px-4">حالة الطلب</th>
                         <th class="py-3.5 px-4 text-left">إجراءات</th>
@@ -607,7 +634,7 @@
                                 </div>
                                 <div class="min-w-0">
                                     <div class="font-bold text-white truncate max-w-[200px]" title="{{ item.variant.product.name }}">
-                                        {{ item.variant.product.name|default:"منتج رقمي" }}
+                                        {{ item.variant.product.name|default:"منتج تقني" }}
                                     </div>
                                     <div class="flex items-center gap-2 mt-1">
                                         <span class="text-[11px] font-bold text-cyan">{{ item.variant.name }}</span>
@@ -618,23 +645,43 @@
                             {% endwith %}
                         </td>
 
-                        <!-- Inputs / Player ID -->
+                        <!-- Delivery Address & Exact Courier GPS Location -->
                         <td class="py-4 px-4 align-top">
-                            {% if order.formatted_metadata %}
-                            <div class="flex flex-col gap-1.5 max-w-[220px]">
-                                {% for meta in order.formatted_metadata %}
-                                <div class="clean-meta-tag text-slate-200">
-                                    <span class="text-slate-400 font-bold shrink-0">{{ meta.label }}:</span>
-                                    <span class="font-mono text-cyan font-bold truncate select-all">{{ meta.value }}</span>
-                                    <button type="button" onclick="copyToClipboard('{{ meta.value|escapejs }}', this)" class="text-slate-500 hover:text-white p-0.5 transition shrink-0" title="نسخ">
-                                        <i class="far fa-copy text-[9px]"></i>
-                                    </button>
+                            <div class="flex flex-col gap-1.5 max-w-[240px]">
+                                {% if order.metadata.shipping_governorate %}
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold text-[11px]">
+                                        {{ order.metadata.shipping_governorate }}{% if order.metadata.shipping_area %} — {{ order.metadata.shipping_area }}{% endif %}
+                                    </span>
+                                    {% if order.metadata.shipping_fee_usd %}
+                                    <span class="px-1.5 py-0.5 rounded bg-slate-800 text-cyan font-mono text-[10px]">شحن ${{ order.metadata.shipping_fee_usd }}</span>
+                                    {% endif %}
                                 </div>
-                                {% endfor %}
+                                {% endif %}
+                                {% if order.shipping_address %}
+                                <div class="text-[11px] text-slate-300 leading-snug line-clamp-2" title="{{ order.shipping_address }}">
+                                    {{ order.shipping_address }}
+                                </div>
+                                {% else %}
+                                <span class="text-slate-500 text-[11px]">بدون عنوان محدد</span>
+                                {% endif %}
+                                {% if order.metadata.shipping_map_url %}
+                                <a href="{{ order.metadata.shipping_map_url }}" target="_blank" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[10.5px] font-bold w-fit transition">
+                                    <i class="fas fa-location-crosshairs"></i>
+                                    <span>فتح موقع المندوب 📍</span>
+                                </a>
+                                {% endif %}
+                                {% if order.formatted_metadata %}
+                                <div class="flex flex-wrap gap-1 pt-0.5">
+                                    {% for meta in order.formatted_metadata %}
+                                    <div class="clean-meta-tag text-slate-200">
+                                        <span class="text-slate-400 font-bold shrink-0">{{ meta.label }}:</span>
+                                        <span class="font-mono text-cyan font-bold truncate select-all">{{ meta.value }}</span>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                {% endif %}
                             </div>
-                            {% else %}
-                            <span class="text-slate-500 text-[11px] italic">لا توجد حقول مدخلة</span>
-                            {% endif %}
                         </td>
 
                         <!-- Payment & Amount -->

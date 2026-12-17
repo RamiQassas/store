@@ -300,7 +300,10 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                             add(
                                 AreaShippingModel(
                                     name = nm,
+                                    pricingMode = d.optString("pricing_mode", if (hasCustom) "fixed" else "inherit"),
                                     hasCustomFee = hasCustom,
+                                    govFeeUsd = d.optDouble("gov_fee_usd", feeUsd),
+                                    extraFeeUsd = d.optDouble("extra_fee_usd", 0.0),
                                     customFeeUsd = customVal,
                                     effectiveFeeUsd = effUsd,
                                     effectiveFeeSyp = d.optDouble("effective_fee_syp", effUsd * sypRate),

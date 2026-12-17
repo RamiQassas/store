@@ -213,7 +213,7 @@ def _clean_areas_list(raw_areas):
 
 
 def build_shipping_rates_list(saved_overrides=None, syp_rate=15000.0):
-    """Returns full ordered list of Syrian governorates merged with Admin fee & per-area pricing overrides."""
+    """Returns full ordered list of Syrian governorates merged with Admin fee & hierarchical per-area pricing overrides."""
     overrides = saved_overrides if isinstance(saved_overrides, dict) else {}
     rate_val = float(syp_rate or 15000.0)
     out = []
@@ -230,6 +230,7 @@ def build_shipping_rates_list(saved_overrides=None, syp_rate=15000.0):
             fee_usd = float(g["default_fee_usd"])
         if is_free or fee_usd < 0:
             fee_usd = 0.0
+        gov_fee_rounded = round(fee_usd, 2)
         eta = str(ov.get("eta") or g["default_eta"]).strip() or g["default_eta"]
 
         if isinstance(ov.get("areas"), list):
@@ -241,28 +242,49 @@ def build_shipping_rates_list(saved_overrides=None, syp_rate=15000.0):
         area_details = []
         for area_name in areas_out:
             af = raw_area_fees.get(area_name)
+            pricing_mode = "inherit"
             has_custom = False
             custom_fee_val = None
-            eff_fee = round(fee_usd, 2)
+            extra_fee_val = 0.0
+            eff_fee = gov_fee_rounded
             eff_free = bool(is_free or eff_fee == 0.0)
-            if isinstance(af, dict) and (af.get("is_free") is True or af.get("fee_usd") is not None):
-                has_custom = True
-                if af.get("is_free") is True:
+
+            if isinstance(af, dict):
+                raw_mode = str(af.get("mode") or "").strip().lower()
+                if raw_mode == "addon":
+                    try:
+                        ex = round(max(0.0, float(af.get("extra_fee_usd") or af.get("fee_usd") or 0.0)), 2)
+                        pricing_mode = "addon"
+                        has_custom = True
+                        extra_fee_val = ex
+                        custom_fee_val = ex
+                        eff_fee = round(gov_fee_rounded + ex, 2)
+                        eff_free = (eff_fee == 0.0)
+                    except (TypeError, ValueError):
+                        pass
+                elif af.get("is_free") is True:
+                    pricing_mode = "fixed"
+                    has_custom = True
                     custom_fee_val = 0.0
                     eff_fee = 0.0
                     eff_free = True
-                else:
+                elif raw_mode in ("fixed", "") and af.get("fee_usd") is not None:
                     try:
-                        c_val = max(0.0, float(af.get("fee_usd")))
-                        custom_fee_val = round(c_val, 2)
-                        eff_fee = custom_fee_val
+                        c_val = round(max(0.0, float(af.get("fee_usd"))), 2)
+                        pricing_mode = "fixed"
+                        has_custom = True
+                        custom_fee_val = c_val
+                        eff_fee = c_val
                         eff_free = (eff_fee == 0.0)
                     except (TypeError, ValueError):
-                        has_custom = False
-                        custom_fee_val = None
+                        pass
+
             area_details.append({
                 "name": area_name,
+                "pricing_mode": pricing_mode,
                 "has_custom_fee": has_custom,
+                "gov_fee_usd": gov_fee_rounded,
+                "extra_fee_usd": extra_fee_val,
                 "custom_fee_usd": custom_fee_val,
                 "effective_fee_usd": eff_fee,
                 "effective_fee_syp": round(eff_fee * rate_val, 0),
@@ -272,9 +294,9 @@ def build_shipping_rates_list(saved_overrides=None, syp_rate=15000.0):
         out.append({
             "code": code,
             "name": g["name"],
-            "fee_usd": round(fee_usd, 2),
-            "fee_syp": round(fee_usd * rate_val, 0),
-            "is_free": is_free or fee_usd == 0.0,
+            "fee_usd": gov_fee_rounded,
+            "fee_syp": round(gov_fee_rounded * rate_val, 0),
+            "is_free": is_free or gov_fee_rounded == 0.0,
             "is_aleppo": code == "aleppo",
             "same_day": code == "aleppo",
             "eta": eta,
@@ -289,8 +311,10 @@ def compute_delivery_shipping_details(governorate_raw, saved_overrides=None, are
     """
     Hierarchical Server-Authoritative Shipping Calculator:
       1. Resolves Governorate base fee & availability.
-      2. Checks whether `area_raw` has an explicit custom fee override -> uses final Area fee.
-      3. Otherwise falls back cleanly to Governorate base fee (including manual custom areas).
+      2. Checks whether `area_raw` has an override:
+         - mode == 'addon': Governorate base fee + Area extra fee
+         - mode == 'fixed' / is_free: Final standalone Area fee
+         - Otherwise ('inherit' or manual area): Inherits Governorate base fee
     Returns: (fee_usd: Decimal, canonical_gov: str, is_free: bool, eta: str, fee_source: str)
     """
     raw = str(governorate_raw or "").strip()
@@ -331,12 +355,21 @@ def compute_delivery_shipping_details(governorate_raw, saved_overrides=None, are
                 if str(k).strip() == area_clean:
                     af = v
                     break
-        if isinstance(af, dict) and (af.get("is_free") is True or af.get("fee_usd") is not None):
-            if af.get("is_free") is True:
+        if isinstance(af, dict):
+            raw_mode = str(af.get("mode") or "").strip().lower()
+            if raw_mode == "addon":
+                try:
+                    extra_dec = max(Decimal("0.00"), Decimal(str(af.get("extra_fee_usd") or af.get("fee_usd") or "0.00"))).quantize(Decimal("0.01"))
+                    fee_usd = (fee_usd + extra_dec).quantize(Decimal("0.01"))
+                    is_free = (fee_usd <= Decimal("0.00"))
+                    fee_source = "area_addon"
+                except Exception:
+                    pass
+            elif af.get("is_free") is True:
                 fee_usd = Decimal("0.00")
                 is_free = True
                 fee_source = "area"
-            else:
+            elif af.get("fee_usd") is not None:
                 try:
                     a_dec = Decimal(str(af.get("fee_usd"))).quantize(Decimal("0.01"))
                     if a_dec <= Decimal("0.00"):

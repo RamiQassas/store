@@ -74,18 +74,21 @@
     }
 
     .field-label {
-        font-size: 10px;
+        font-size: 11px;
         font-weight: 800;
-        text-transform: uppercase;
-        color: #64748b;
+        color: #94a3b8;
         display: block;
-        margin-bottom: 3px;
+        margin-bottom: 4px;
     }
     .field-box {
-        background: rgba(15, 23, 42, 0.7);
-        border: 1px solid rgba(255, 255, 255, 0.06);
+        background: #0b1324 !important;
+        border: 1px solid rgba(148, 163, 184, 0.16) !important;
         border-radius: 12px;
-        padding: 0.65rem 0.85rem;
+        padding: 0.75rem 0.9rem;
+        color: #f8fafc !important;
+    }
+    .clean-card, .clean-card * {
+        border-color: rgba(255, 255, 255, 0.08);
     }
 
     .ff-row {
@@ -284,8 +287,8 @@
         <!-- ============================================== -->
         <div class="space-y-4">
 
-            <!-- Card: Physical Products Shipping Details (If physical order) -->
-            {% if order.has_physical_products or order.shipping_name or order.shipping_phone or order.shipping_address %}
+            <!-- Card: Delivery Address & Courier GPS Location -->
+            {% if order.has_physical_products or order.shipping_name or order.shipping_phone or order.shipping_address or order.metadata.shipping_governorate or order.metadata.shipping_map_url %}
             <div class="clean-card border-amber-500/30 bg-gradient-to-br from-slate-900/95 to-amber-950/20 shadow-lg shadow-amber-950/10">
                 <div class="clean-card-header border-amber-500/20">
                     <div class="flex items-center gap-2.5">
@@ -293,12 +296,12 @@
                             <i class="fas fa-shipping-fast"></i>
                         </div>
                         <div>
-                            <h3 class="text-sm font-black text-white">بيانات الشحن والتوصيل للعميل (منتج مادي)</h3>
-                            <span class="text-[10px] text-amber-300 font-mono">البيانات التي أدخلها المشتري لشحن واستلام المنتج المادي</span>
+                            <h3 class="text-sm font-black text-white">بيانات التوصيل والعنوان الدقيق للعميل</h3>
+                            <span class="text-[10px] text-amber-300 font-mono">المحافظة، المنطقة، العنوان التفصيلي، وإحداثيات خريطة المندوب</span>
                         </div>
                     </div>
                     <span class="px-2.5 py-0.5 rounded-lg bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold">
-                        طلب منتج مادي
+                        {% if order.metadata.shipping_is_free %}توصيل مجاني{% elif order.metadata.shipping_fee_usd %}شحن ${{ order.metadata.shipping_fee_usd }}{% else %}توصيل للمنزل{% endif %}
                     </span>
                 </div>
 
@@ -504,29 +507,26 @@
                 </div>
             </div>
 
-            <!-- Card 2: Customer Inputs (Player ID, Server, Link, etc. for digital products) -->
+            <!-- Card 2: Additional Customer Inputs / Notes (Shown only when customer provided extra fields) -->
+            {% if mapped_metadata %}
             <div class="clean-card">
                 <div class="clean-card-header">
                     <div class="flex items-center gap-2.5">
                         <div class="w-8 h-8 rounded-xl bg-cyan/10 border border-cyan/20 flex items-center justify-center text-cyan text-xs">
-                            <i class="fas fa-id-badge"></i>
+                            <i class="fas fa-sticky-note"></i>
                         </div>
                         <div>
-                            <h3 class="text-sm font-black text-white">البيانات المدخلة من العميل (الخدمات الرقمية)</h3>
-                            <span class="text-[10px] text-slate-400 font-mono">آيدي اللاعب، الحساب، أو رابط الخدمة المطلوبة</span>
+                            <h3 class="text-sm font-black text-white">ملاحظات وحقول إضافية من العميل</h3>
+                            <span class="text-[10px] text-slate-400 font-mono">بيانات إضافية أُرفقت مع الطلب</span>
                         </div>
                     </div>
-                    
-                    {% if mapped_metadata %}
                     <button type="button" onclick="copyAllMeta()" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-white/10 hover:border-cyan text-slate-300 hover:text-cyan text-xs font-bold transition flex items-center gap-1 cursor-pointer">
                         <i class="far fa-copy text-[11px]"></i>
                         <span>نسخ الكل</span>
                     </button>
-                    {% endif %}
                 </div>
 
                 <div class="clean-card-body">
-                    {% if mapped_metadata %}
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="metadata-container">
                         {% for item in mapped_metadata %}
                         <div class="field-box flex items-center justify-between gap-2.5">
@@ -548,14 +548,9 @@
                         </div>
                         {% endfor %}
                     </div>
-                    {% else %}
-                    <div class="p-5 text-center bg-slate-950/40 rounded-xl border border-dashed border-white/10">
-                        <i class="fas fa-info-circle text-slate-500 text-base mb-1"></i>
-                        <p class="text-slate-400 font-bold text-xs">لا يتطلب هذا المنتج إدخال آيدي أو حقول مخصصة إضافية من العميل.</p>
-                    </div>
-                    {% endif %}
                 </div>
             </div>
+            {% endif %}
 
             <!-- Card 3: Dedicated Electronic Payment Gateway Dossier -->
             <div class="clean-card border-teal-500/25 bg-gradient-to-br from-slate-900/95 to-teal-950/15 shadow-lg">
@@ -697,8 +692,8 @@
                             <i class="fas fa-paper-plane"></i>
                         </div>
                         <div>
-                            <h3 class="text-sm font-black text-white">بيانات التنفيذ والشحن للعميل</h3>
-                            <span class="text-[10px] text-slate-400 font-mono">أكواد التفعيل أو رسالة التسليم التي تظهر للعميل فور اكتمال طلبه</span>
+                            <h3 class="text-sm font-black text-white">بيانات التتبع والتسليم للعميل</h3>
+                            <span class="text-[10px] text-slate-400 font-mono">معلومات المندوب أو رقم التتبع أو ملاحظة تسليم الطلب</span>
                         </div>
                     </div>
                 </div>
@@ -711,16 +706,16 @@
                         <div id="ff-container" class="space-y-2.5">
                             {% for key, val in readable_fulfillment.items %}
                             <div class="ff-row p-2.5 rounded-xl bg-slate-950/70 border border-white/5">
-                                <input type="text" name="ff_key[]" value="{{ key }}" placeholder="المفتاح (مثال: كود الشحن)" class="admin-input font-bold text-xs">
-                                <textarea name="ff_value[]" placeholder="القيمة (الكود أو الرابط أو النص)" rows="1" class="admin-input font-mono text-cyan text-xs resize-y">{{ val }}</textarea>
+                                <input type="text" name="ff_key[]" value="{{ key }}" placeholder="العنوان (مثال: اسم المندوب أو التتبع)" class="admin-input font-bold text-xs">
+                                <textarea name="ff_value[]" placeholder="التفاصيل (رقم الهاتف أو الملاحظة)" rows="1" class="admin-input font-mono text-cyan text-xs resize-y">{{ val }}</textarea>
                                 <button type="button" onclick="this.closest('.ff-row').remove()" class="w-9 h-9 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500 hover:text-white transition flex items-center justify-center shrink-0 cursor-pointer" title="حذف السطر">
                                     <i class="fas fa-times text-xs"></i>
                                 </button>
                             </div>
                             {% empty %}
                             <div class="ff-row p-2.5 rounded-xl bg-slate-950/70 border border-white/5">
-                                <input type="text" name="ff_key[]" placeholder="المفتاح (مثال: كود الشحن)" class="admin-input font-bold text-xs">
-                                <textarea name="ff_value[]" placeholder="القيمة (الكود أو الرابط أو النص)" rows="1" class="admin-input font-mono text-cyan text-xs resize-y"></textarea>
+                                <input type="text" name="ff_key[]" placeholder="العنوان (مثال: اسم المندوب أو التتبع)" class="admin-input font-bold text-xs">
+                                <textarea name="ff_value[]" placeholder="التفاصيل (رقم الهاتف أو الملاحظة)" rows="1" class="admin-input font-mono text-cyan text-xs resize-y"></textarea>
                                 <button type="button" onclick="this.closest('.ff-row').remove()" class="w-9 h-9 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500 hover:text-white transition flex items-center justify-center shrink-0 cursor-pointer" title="حذف السطر">
                                     <i class="fas fa-times text-xs"></i>
                                 </button>
@@ -987,8 +982,8 @@ function addFfRow() {
     const row = document.createElement('div');
     row.className = 'ff-row p-2.5 rounded-xl bg-slate-950/70 border border-white/5';
     row.innerHTML = `
-        <input type="text" name="ff_key[]" placeholder="المفتاح (مثال: كود الشحن)" class="admin-input font-bold text-xs">
-        <textarea name="ff_value[]" placeholder="القيمة (الكود أو الرابط أو النص)" rows="1" class="admin-input font-mono text-cyan text-xs resize-y"></textarea>
+        <input type="text" name="ff_key[]" placeholder="العنوان (مثال: اسم المندوب أو التتبع)" class="admin-input font-bold text-xs">
+        <textarea name="ff_value[]" placeholder="التفاصيل (رقم الهاتف أو الملاحظة)" rows="1" class="admin-input font-mono text-cyan text-xs resize-y"></textarea>
         <button type="button" onclick="this.closest('.ff-row').remove()" class="w-9 h-9 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500 hover:text-white transition flex items-center justify-center shrink-0 cursor-pointer" title="حذف السطر">
             <i class="fas fa-times text-xs"></i>
         </button>

@@ -1340,9 +1340,12 @@ fun SyrianDeliveryLocationCard(
         }
     }
 
-    val (effectiveFeeUsd, effectiveIsFree, isAreaOverride) = remember(selectedGov, value.area) {
-        selectedGov.resolveShippingForArea(value.area)
+    val breakdown = remember(selectedGov, value.area) {
+        selectedGov.resolveDetailedShipping(value.area)
     }
+    val effectiveFeeUsd = breakdown.effectiveFeeUsd
+    val effectiveIsFree = breakdown.isFree
+    val isAreaOverride = breakdown.isAreaOverride
 
     Surface(
         shape = RoundedCornerShape(RaqRadius.xl),
@@ -1526,7 +1529,14 @@ fun SyrianDeliveryLocationCard(
                                 fontSize = 12.5.sp
                             )
                             Text(
-                                text = (if (isAreaOverride) "تسعيرة المنطقة المعتمدة • " else "حسب تسعيرة المحافظة • ") + selectedGov.eta,
+                                text = when {
+                                    breakdown.pricingMode == "addon" && breakdown.extraFeeUsd > 0.0 ->
+                                        "محافظة (${CurrencyFormatter.formatPrimary(breakdown.govFeeUsd, preferredCurrency, sypRate)}) + إضافي (${CurrencyFormatter.formatPrimary(breakdown.extraFeeUsd, preferredCurrency, sypRate)}) • ${selectedGov.eta}"
+                                    isAreaOverride ->
+                                        "تسعيرة المنطقة المعتمدة • ${selectedGov.eta}"
+                                    else ->
+                                        "حسب تسعيرة المحافظة • ${selectedGov.eta}"
+                                },
                                 color = RaqTextMuted,
                                 fontSize = 11.sp
                             )
@@ -1575,7 +1585,7 @@ fun SyrianDeliveryLocationCard(
                         modifier = Modifier.background(RaqDeepNavy)
                     ) {
                         selectedGov.areas.forEach { areaItem ->
-                            val (aFee, aFree, aCustom) = selectedGov.resolveShippingForArea(areaItem)
+                            val ab = selectedGov.resolveDetailedShipping(areaItem)
                             DropdownMenuItem(
                                 text = {
                                     Row(
@@ -1587,18 +1597,19 @@ fun SyrianDeliveryLocationCard(
                                         Spacer(Modifier.width(12.dp))
                                         Text(
                                             text = when {
-                                                aCustom && aFree -> "مجاني"
-                                                aCustom -> CurrencyFormatter.formatPrimary(aFee, preferredCurrency, sypRate)
-                                                aFree -> "مجاني"
-                                                else -> CurrencyFormatter.formatPrimary(aFee, preferredCurrency, sypRate)
+                                                ab.isFree -> "مجاني"
+                                                ab.pricingMode == "addon" && ab.extraFeeUsd > 0.0 ->
+                                                    "${CurrencyFormatter.formatPrimary(ab.effectiveFeeUsd, preferredCurrency, sypRate)} (+${CurrencyFormatter.formatPrimary(ab.extraFeeUsd, preferredCurrency, sypRate)})"
+                                                else -> CurrencyFormatter.formatPrimary(ab.effectiveFeeUsd, preferredCurrency, sypRate)
                                             },
                                             color = when {
-                                                aFree -> RaqEmerald
-                                                aCustom -> RaqGold
+                                                ab.isFree -> RaqEmerald
+                                                ab.pricingMode == "addon" -> RaqCyan
+                                                ab.isAreaOverride -> RaqGold
                                                 else -> RaqTextMuted
                                             },
-                                            fontSize = 11.5.sp,
-                                            fontWeight = if (aCustom) FontWeight.Bold else FontWeight.Normal
+                                            fontSize = 11.sp,
+                                            fontWeight = if (ab.isAreaOverride) FontWeight.Bold else FontWeight.Normal
                                         )
                                     }
                                 },

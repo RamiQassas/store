@@ -260,7 +260,8 @@ class Order(TimeStampedModel):
             "api", "paymera", "shamcash", "gateway", "payment", "refund", "alkasr",
             "tafa3ol", "checkout", "stripe", "direct_", "is_", "has_", "csrf", "session",
             "cookie", "cart", "external", "raw_", "ff_", "provider", "order_", "exchange",
-            "base_", "currency_", "selected_", "displayed_"
+            "base_", "currency_", "selected_", "displayed_", "shipping_", "client_",
+            "from_", "mtn_", "syriatel_", "items_"
         )
         EXCLUDED_KEYS = {
             "api_provider", "api_status", "api_last_response", "api_refunded",
@@ -280,7 +281,12 @@ class Order(TimeStampedModel):
             "shamcash_refund_timestamp", "refund_reason", "refund_status", "refund_requested",
             "refund_approved_at", "refund_approved_by", "refund_requested_at",
             "refund_rejection_reason", "gateway_currency", "bill_no", "tran_id",
-            "gateway_payment_confirmed", "paymera_otp", "actor", "timestamp"
+            "gateway_payment_confirmed", "paymera_otp", "actor", "timestamp",
+            "client_platform", "from_android_app", "is_cart_order", "items_count",
+            "shipping_governorate", "shipping_area", "shipping_street", "shipping_building",
+            "shipping_floor", "shipping_notes", "shipping_lat", "shipping_lng",
+            "shipping_map_url", "shipping_eta", "shipping_fee_usd", "shipping_is_free",
+            "shipping_fee_source", "shipping_extra_fee_usd", "shipping_gov_fee_usd"
         }
         COMMON_LABELS = {
             "player_id": "آيدي اللاعب",
