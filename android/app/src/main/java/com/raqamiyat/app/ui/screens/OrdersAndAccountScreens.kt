@@ -257,7 +257,7 @@ private fun OrderSummaryCard(
                 }
             }
 
-            if (order.fulfillment.isNotEmpty()) {
+            if (!order.hasPhysicalProducts && order.fulfillment.isNotEmpty()) {
                 val firstEntry = order.fulfillment.entries.first()
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -285,6 +285,31 @@ private fun OrderSummaryCard(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("نسخ الكود", color = RaqEmerald, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
+                    }
+                }
+            } else if (order.shippingSummary.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = RaqCyan.copy(alpha = 0.09f),
+                    border = BorderStroke(0.8.dp, RaqCyan.copy(alpha = 0.35f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Filled.LocalShipping, contentDescription = null, tint = RaqCyan, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = order.shippingSummary,
+                            color = RaqTextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
@@ -367,8 +392,8 @@ fun OrderDetailScreen(
                 }
             }
 
-            // Digital Codes Vault
-            if (detail.fulfillment.isNotEmpty()) {
+            // Digital Codes Vault ONLY for digital/non-physical orders with real codes
+            if (!detail.hasPhysicalProducts && detail.fulfillment.isNotEmpty()) {
                 item {
                     Surface(
                         shape = RoundedCornerShape(20.dp),
@@ -378,7 +403,7 @@ fun OrderDetailScreen(
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Icon(Icons.Filled.ReceiptLong, contentDescription = null, tint = RaqEmerald)
-                                Text("بيانات التسليم والضمان (اضغط للنسخ)", color = RaqEmerald, fontWeight = FontWeight.ExtraBold)
+                                Text("الأكواد وبيانات التفعيل (اضغط للنسخ)", color = RaqEmerald, fontWeight = FontWeight.ExtraBold)
                             }
                             detail.fulfillment.forEach { (label, codeVal) ->
                                 Surface(
@@ -407,12 +432,28 @@ fun OrderDetailScreen(
                 }
             }
 
-            // Shipping & Courier GPS Location Info
+            // Structured Customer Delivery & Recipient Info Card
             detail.shippingInfo?.takeIf {
-                it.address.isNotBlank() || it.governorate.isNotBlank() || it.googleMapsUrl.isNotBlank()
+                it.name.isNotBlank() || it.phone.isNotBlank() || it.address.isNotBlank() || it.governorate.isNotBlank() || it.googleMapsUrl.isNotBlank()
             }?.let { ship ->
                 item {
                     val shipContext = LocalContext.current
+                    val formattedSyriaAddress = remember(ship) {
+                        if (ship.governorate.isNotBlank() || ship.area.isNotBlank()) {
+                            buildList {
+                                add("سوريا")
+                                if (ship.governorate.isNotBlank()) add(ship.governorate)
+                                if (ship.area.isNotBlank()) add(ship.area)
+                                if (ship.street.isNotBlank()) add(ship.street)
+                                if (ship.building.isNotBlank()) add("بناء ${ship.building}")
+                                if (ship.floor.isNotBlank()) add(ship.floor)
+                                if (ship.notes.isNotBlank()) add(ship.notes)
+                            }.joinToString(" — ")
+                        } else {
+                            val raw = ship.address.trim()
+                            if (raw.isNotBlank() && !raw.startsWith("سوريا")) "سوريا — $raw" else raw
+                        }
+                    }
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = RaqCardSurface,
@@ -424,17 +465,26 @@ fun OrderDetailScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("عنوان التوصيل وموقع المندوب", color = RaqGold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text("بيانات المستلم والتوصيل", color = RaqGold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                                 StatusChipBadge(
                                     text = if (ship.isFree || ship.feeUsd <= 0.0) "توصيل مجاني" else CurrencyFormatter.formatPrimary(ship.feeUsd, uiState.preferredCurrency, uiState.sypRate),
                                     accent = if (ship.isFree || ship.feeUsd <= 0.0) RaqEmerald else RaqCyan
                                 )
                             }
-                            if (ship.governorate.isNotBlank()) {
-                                Text("المحافظة: ${ship.governorate}${if (ship.area.isNotBlank()) " — ${ship.area}" else ""}", color = RaqTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            if (ship.name.isNotBlank()) {
+                                Text("اسم المستلم: ${ship.name}", color = RaqTextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             }
-                            if (ship.address.isNotBlank()) {
-                                Text(ship.address, color = RaqTextSecondary, fontSize = 12.sp)
+                            if (ship.delegateName.isNotBlank()) {
+                                Text("المفوض بالاستلام عند الغياب: ${ship.delegateName}", color = RaqTextPrimary, fontSize = 12.5.sp)
+                            }
+                            if (ship.phone.isNotBlank()) {
+                                Text("رقم هاتف للاتصال: ${ship.phone}", color = RaqCyan, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            if (ship.altPhone.isNotBlank()) {
+                                Text("رقم هاتف ثانٍ: ${ship.altPhone}", color = RaqCyan, fontSize = 12.5.sp)
+                            }
+                            if (formattedSyriaAddress.isNotBlank()) {
+                                Text("العنوان: $formattedSyriaAddress", color = RaqTextSecondary, fontSize = 12.5.sp, lineHeight = 19.sp)
                             }
                             if (ship.googleMapsUrl.isNotBlank()) {
                                 OutlinedButton(
@@ -1020,62 +1070,23 @@ fun AccountHubScreen(
                     }
                 }
 
-                // Official Center Address, Registry & Social Channels in Account Footer
+                // Official Center Address (No Mailing Address), Map Icon, Social Icons & Clean Copyright Footer
                 val acctCtx = LocalContext.current
                 val acctSocial = uiState.legalPages.socialLinks.ifEmpty { uiState.homeFeed?.socialLinks.orEmpty() }
-                Surface(shape = RoundedCornerShape(RaqRadius.xl), color = RaqCardSurface, border = BorderStroke(0.8.dp, RaqCardStroke)) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(uiState.legalPages.legalEntity, color = RaqTextPrimary, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-                        Text("س.ت حلب ${uiState.legalPages.crNumber}", color = RaqGold, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(RaqObsidian.copy(alpha = 0.55f))
-                                .clickable {
-                                    runCatching {
-                                        acctCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uiState.legalPages.mapUrl)))
-                                    }
-                                }
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Filled.LocationOn, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(18.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("مركز رقميات (فتح الخريطة ↗)", color = RaqEmerald, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                                Text(uiState.legalPages.centerAddress, color = RaqTextPrimary, fontSize = 11.5.sp)
-                            }
+                RaqamiyatOfficialFooterBar(
+                    legal = uiState.legalPages,
+                    socialLinks = acctSocial,
+                    showLegalPills = false,
+                    showVersion = true,
+                    versionName = com.raqamiyat.app.BuildConfig.VERSION_NAME,
+                    onOpenMap = {
+                        runCatching {
+                            acctCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uiState.legalPages.mapUrl)))
                         }
-                        Text("عنوان المراسلة: ${uiState.legalPages.mailingAddress}", color = RaqTextSecondary, fontSize = 11.sp)
-                        if (acctSocial.isNotEmpty()) {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                items(acctSocial, key = { "acct_soc_${it.id}" }) { link ->
-                                    Surface(
-                                        shape = RoundedCornerShape(RaqRadius.pill),
-                                        color = RaqObsidian,
-                                        border = BorderStroke(0.8.dp, RaqCardStroke),
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(RaqRadius.pill))
-                                            .clickable {
-                                                runCatching {
-                                                    acctCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)))
-                                                }
-                                            }
-                                    ) {
-                                        Text(
-                                            text = link.name,
-                                            color = RaqCyan,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 11.sp,
-                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                    },
+                    onOpenContact = { viewModel.setLegalDoc("contact") },
+                    onOpenLegalDoc = { docKey -> viewModel.setLegalDoc(docKey) }
+                )
 
                 if (uiState.isAuthenticated) {
                     Spacer(modifier = Modifier.height(6.dp))
@@ -1097,18 +1108,6 @@ fun AccountHubScreen(
                             Text("تسجيل الخروج", color = RaqCoralRed, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
                         }
                     }
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("تطبيق رقميات الرسمي • متجر الأجهزة التقنية", color = RaqTextMuted, fontSize = 11.5.sp)
-                    Text("الإصدار ${com.raqamiyat.app.BuildConfig.VERSION_NAME}", color = RaqTextMuted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

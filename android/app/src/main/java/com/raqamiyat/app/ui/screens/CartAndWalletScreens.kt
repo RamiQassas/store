@@ -45,8 +45,16 @@ fun CartScreen(
     var couponInput by remember { mutableStateOf(uiState.couponState.code) }
     var selectedPayment by remember { mutableStateOf("wallet") }
     var gatewayCurrency by remember { mutableStateOf(uiState.preferredCurrency) }
-    var deliveryInput by remember {
-        mutableStateOf(DeliveryAddressInput(governorateCode = "aleppo", governorateName = "حلب", area = "الفرقان"))
+    var deliveryInput by remember(uiState.userProfile.fullName, uiState.userProfile.phone) {
+        mutableStateOf(
+            DeliveryAddressInput(
+                governorateCode = "aleppo",
+                governorateName = "حلب",
+                area = "الفرقان",
+                recipientName = uiState.userProfile.fullName,
+                recipientPhone = uiState.userProfile.phone
+            )
+        )
     }
     var highlightMissingGps by remember { mutableStateOf(false) }
     val govList = remember(uiState.shippingGovernorates, uiState.sypRate) {

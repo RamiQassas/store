@@ -320,11 +320,18 @@
                             </div>
                         </div>
 
+                        {% if order.metadata.shipping_delegate_name %}
+                        <div class="field-box">
+                            <span class="field-label text-amber-300">اسم المفوض بالاستلام عند الغياب</span>
+                            <span class="text-xs font-bold text-white">{{ order.metadata.shipping_delegate_name }}</span>
+                        </div>
+                        {% endif %}
+
                         <!-- Phone Number with direct WhatsApp & Call -->
                         <div class="field-box">
-                            <span class="field-label text-amber-300">رقم هاتف الشحن والتواصل</span>
+                            <span class="field-label text-amber-300">رقم هاتف للاتصال{% if order.metadata.shipping_alt_phone %} (+ البديل){% endif %}</span>
                             <div class="flex items-center justify-between gap-1.5">
-                                <span class="text-xs font-mono font-bold text-white">{{ order.shipping_phone|default:order.customer.phone|default:"---" }}</span>
+                                <span class="text-xs font-mono font-bold text-white" dir="ltr">{{ order.shipping_phone|default:order.customer.phone|default:"---" }}</span>
                                 {% if order.shipping_phone or order.customer.phone %}
                                 {% with ph=order.shipping_phone|default:order.customer.phone %}
                                 <div class="flex items-center gap-1">
@@ -341,6 +348,9 @@
                                 {% endwith %}
                                 {% endif %}
                             </div>
+                            {% if order.metadata.shipping_alt_phone %}
+                            <div class="text-[11px] font-mono text-amber-300 mt-1" dir="ltr">البديل: {{ order.metadata.shipping_alt_phone }}</div>
+                            {% endif %}
                         </div>
 
                         <!-- Full Delivery Address -->

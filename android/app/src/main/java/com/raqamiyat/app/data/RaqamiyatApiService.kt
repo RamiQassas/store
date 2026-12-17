@@ -635,6 +635,9 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                         totalUsd = o.optDouble("total_usd", 0.0),
                         totalSyp = o.optDouble("total_syp", 0.0),
                         createdAt = o.optString("created_at"),
+                        hasPhysicalProducts = o.optBoolean("has_physical_products", false),
+                        shippingSummary = o.optString("shipping_summary"),
+                        shippingMapUrl = o.optString("shipping_map_url"),
                         fulfillment = ffMap,
                         canCancel = o.optBoolean("can_cancel", false)
                     )
@@ -703,7 +706,9 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
         val shipInfo = if (shipObj != null) {
             OrderShippingInfo(
                 name = shipObj.optString("name"),
+                delegateName = shipObj.optString("delegate_name"),
                 phone = shipObj.optString("phone"),
+                altPhone = shipObj.optString("alt_phone"),
                 address = shipObj.optString("address"),
                 governorate = shipObj.optString("governorate"),
                 area = shipObj.optString("area"),
@@ -725,6 +730,7 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
             status = o.optString("status"),
             statusAr = o.optString("status_ar"),
             isPaid = o.optBoolean("is_paid", false),
+            hasPhysicalProducts = o.optBoolean("has_physical_products", false),
             paymentMethodAr = o.optString("payment_method_ar"),
             subtotalUsd = o.optDouble("subtotal_usd", 0.0),
             discountUsd = o.optDouble("discount_usd", 0.0),

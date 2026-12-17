@@ -431,8 +431,17 @@ def clean_fulfillment_items(fulfillment):
         "notes", "حالة الطلب", "حالة السداد", "user_email", "provider", "cart_checkout",
         "is_direct_gateway_purchase", "shipping_lat", "shipping_lng", "shipping_map_url",
         "shipping_name", "shipping_phone", "shipping_address", "رقم الهاتف المستلم",
+        "shipping_governorate", "shipping_area", "shipping_street", "shipping_building",
+        "shipping_floor", "shipping_notes", "shipping_eta", "shipping_fee_usd",
+        "shipping_is_free", "shipping_fee_source", "shipping_delegate_name", "shipping_alt_phone",
+        "client_platform", "from_android_app", "order_channel", "is_cart_order", "items_count",
         "shamcash_tran_id", "gateway_payment_id"
     }
+    ignored_prefixes = (
+        "shipping_", "client_", "from_", "gateway_", "shamcash_",
+        "paymera_", "mtn_", "syriatel_", "is_", "has_", "order_",
+        "api_", "base_", "currency_", "selected_", "displayed_",
+    )
 
     delivery_val = extract_clean_text(fulfillment.get("بيانات التسليم والأكواد") or fulfillment.get("keys") or fulfillment.get("كود التفعيل / البطاقة"))
     cancel_val = sanitize_text_for_customer(extract_clean_text(fulfillment.get("سبب الإلغاء من السيرفر") or fulfillment.get("سبب الإلغاء")))
@@ -481,7 +490,8 @@ def clean_fulfillment_items(fulfillment):
 
     # 5. Any other remaining custom keys
     for k, v in fulfillment.items():
-        if k in ignored_keys or any(k == r[0] for r in result):
+        k_low = str(k).strip().lower()
+        if k in ignored_keys or any(k_low.startswith(p) for p in ignored_prefixes) or any(k == r[0] for r in result):
             continue
         c_val = sanitize_text_for_customer(extract_clean_text(v))
         if c_val and c_val not in seen_values:

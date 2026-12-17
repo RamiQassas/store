@@ -1277,6 +1277,7 @@ def api_app_order_detail(request, pk):
             "status": order.status,
             "status_ar": order.get_status_display(),
             "is_paid": bool(order.is_paid),
+            "has_physical_products": bool(getattr(order, "has_physical_products", False)),
             "payment_method_ar": pay_label_map.get(pay_prov, pay_prov),
             "subtotal_usd": round(subtotal_usd, 2),
             "discount_usd": round(discount_usd, 2),
@@ -1284,7 +1285,9 @@ def api_app_order_detail(request, pk):
             "total_syp": round(total_syp, 0),
             "shipping_info": {
                 "name": order.shipping_name or "",
+                "delegate_name": str(meta.get("shipping_delegate_name") or ""),
                 "phone": order.shipping_phone or "",
+                "alt_phone": str(meta.get("shipping_alt_phone") or ""),
                 "address": order.shipping_address or "",
                 "governorate": str(meta.get("shipping_governorate") or ""),
                 "area": str(meta.get("shipping_area") or ""),

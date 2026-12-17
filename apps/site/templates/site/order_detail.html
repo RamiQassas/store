@@ -196,26 +196,41 @@
             </a>
             {% endif %}
           </div>
-          <div style="font-size: 0.84rem; color: var(--rq-text-secondary); line-height: 1.65; background: var(--rq-bg-body); padding: 0.85rem 1rem; border-radius: 12px; border: 1px solid var(--rq-border);">
-            <div style="font-weight: 800; color: var(--rq-navy);">
-              {% if order.shipping_name %}{{ order.shipping_name }}{% elif order.metadata.shipping_name %}{{ order.metadata.shipping_name }}{% else %}{{ order.customer.display_name|default:order.customer.email }}{% endif %}
-              {% if order.shipping_phone %}
-              — <span class="font-mono text-primary" dir="ltr">{{ order.shipping_phone }}</span>
-              {% elif order.metadata.shipping_phone %}
-              — <span class="font-mono text-primary" dir="ltr">{{ order.metadata.shipping_phone }}</span>
-              {% endif %}
+          <div style="font-size: 0.84rem; color: var(--rq-text-secondary); line-height: 1.75; background: var(--rq-bg-body); padding: 0.85rem 1rem; border-radius: 12px; border: 1px solid var(--rq-border); display: flex; flex-direction: column; gap: 0.35rem;">
+            <div>
+              <strong style="color: var(--rq-text-muted);">المستلم:</strong>
+              <span style="font-weight: 800; color: var(--rq-navy);">{% if order.shipping_name %}{{ order.shipping_name }}{% elif order.metadata.shipping_name %}{{ order.metadata.shipping_name }}{% else %}{{ order.customer.display_name|default:order.customer.email }}{% endif %}</span>
             </div>
-            {% if order.shipping_address %}
-            <div style="color: var(--rq-text-secondary); margin-top: 4px;">
-              <i class="fas fa-map-pin ml-1" style="color: var(--rq-primary-light);"></i>
-              {{ order.shipping_address }}
-            </div>
-            {% elif order.metadata.shipping_address %}
-            <div style="color: var(--rq-text-secondary); margin-top: 4px;">
-              <i class="fas fa-map-pin ml-1" style="color: var(--rq-primary-light);"></i>
-              {{ order.metadata.shipping_address }}
+            {% if order.metadata.shipping_delegate_name %}
+            <div>
+              <strong style="color: var(--rq-text-muted);">المفوض بالاستلام عند الغياب:</strong>
+              <span style="font-weight: 700; color: var(--rq-navy);">{{ order.metadata.shipping_delegate_name }}</span>
             </div>
             {% endif %}
+            {% if order.shipping_phone or order.metadata.shipping_phone %}
+            <div>
+              <strong style="color: var(--rq-text-muted);">رقم الهاتف للاتصال:</strong>
+              <span class="font-mono text-primary" dir="ltr">{% if order.shipping_phone %}{{ order.shipping_phone }}{% else %}{{ order.metadata.shipping_phone }}{% endif %}</span>
+            </div>
+            {% endif %}
+            {% if order.metadata.shipping_alt_phone %}
+            <div>
+              <strong style="color: var(--rq-text-muted);">رقم هاتف ثانٍ:</strong>
+              <span class="font-mono text-primary" dir="ltr">{{ order.metadata.shipping_alt_phone }}</span>
+            </div>
+            {% endif %}
+            <div>
+              <strong style="color: var(--rq-text-muted);">العنوان:</strong>
+              <span style="color: var(--rq-navy); font-weight: 700;">
+                {% if order.metadata.shipping_governorate %}
+                  سوريا — {{ order.metadata.shipping_governorate }}{% if order.metadata.shipping_area %} — {{ order.metadata.shipping_area }}{% endif %}{% if order.metadata.shipping_street %} — {{ order.metadata.shipping_street }}{% endif %}{% if order.metadata.shipping_building %} — بناء {{ order.metadata.shipping_building }}{% endif %}{% if order.metadata.shipping_floor %} — {{ order.metadata.shipping_floor }}{% endif %}{% if order.metadata.shipping_notes %} — ({{ order.metadata.shipping_notes }}){% endif %}
+                {% elif order.shipping_address %}
+                  {% if not "سوريا" in order.shipping_address %}سوريا — {% endif %}{{ order.shipping_address }}
+                {% elif order.metadata.shipping_address %}
+                  {% if not "سوريا" in order.metadata.shipping_address %}سوريا — {% endif %}{{ order.metadata.shipping_address }}
+                {% endif %}
+              </span>
+            </div>
           </div>
         </div>
         {% endif %}

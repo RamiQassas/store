@@ -100,7 +100,9 @@ import com.raqamiyat.app.model.DeliveryAddressInput
 import com.raqamiyat.app.model.DigitNormalizer
 import com.raqamiyat.app.model.GatewayModel
 import com.raqamiyat.app.model.GovernorateShippingModel
+import com.raqamiyat.app.model.LegalPagesModel
 import com.raqamiyat.app.model.ProductModel
+import com.raqamiyat.app.model.SocialLinkModel
 import com.raqamiyat.app.ui.theme.*
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -2217,6 +2219,42 @@ fun SyrianDeliveryLocationCard(
             AnimatedVisibility(visible = showDetailsFields) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
+                        value = value.recipientName,
+                        onValueChange = { onChange(value.copy(recipientName = it)) },
+                        label = { Text("اسم المستلم") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(RaqRadius.md),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = value.delegateName,
+                        onValueChange = { onChange(value.copy(delegateName = it)) },
+                        label = { Text("اسم شخص مفوض بالاستلام عند الغياب (اختياري)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(RaqRadius.md),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = value.recipientPhone,
+                            onValueChange = { onChange(value.copy(recipientPhone = DigitNormalizer.phoneChars(it))) },
+                            label = { Text("رقم هاتف للاتصال") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            shape = RoundedCornerShape(RaqRadius.md),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = value.altPhone,
+                            onValueChange = { onChange(value.copy(altPhone = DigitNormalizer.phoneChars(it))) },
+                            label = { Text("رقم ثانٍ (اختياري)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            singleLine = true,
+                            shape = RoundedCornerShape(RaqRadius.md),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    OutlinedTextField(
                         value = value.street,
                         onValueChange = { onChange(value.copy(street = it)) },
                         label = { Text("اسم الشارع أو الجادة (اختياري)") },
@@ -2359,7 +2397,7 @@ object InternationalPhoneHelper {
                     isEmpty = true,
                     e164 = "",
                     normalizedLocal = "",
-                    errorMessage = "يرجى إدخال رقم الهاتف بالتنسيق الدولي (مثال: ${country.example})."
+                    errorMessage = "يرجى إدخال رقم الهاتف (مثال: 0962685312 أو ${country.example})."
                 )
             } else {
                 PhoneValidationResult(true, true, "", "", "")
@@ -2570,7 +2608,7 @@ fun RaqInternationalPhoneInput(
                 !validation.isEmpty && validation.isValid -> {
                     Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(14.dp))
                     Text(
-                        text = "الصيغة الدولية المعتمدة: ${validation.e164}",
+                        text = "رقم الهاتف صحيح ✓",
                         color = RaqEmerald,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold
@@ -2588,7 +2626,7 @@ fun RaqInternationalPhoneInput(
                 else -> {
                     Icon(Icons.Filled.Info, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(13.dp))
                     Text(
-                        text = "أدخل الرقم بدون النداء أو مع الصفر (مثال: 0962685312) — يتنسق تلقائياً إلى ${selectedCountry.dialCode}962685312",
+                        text = "أدخل رقم هاتفك مثل: 0962685312 أو 962685312",
                         color = RaqTextMuted,
                         fontSize = 11.sp,
                         lineHeight = 15.sp
@@ -2682,6 +2720,278 @@ fun RaqInternationalPhoneInput(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SocialBrandVectorIcon(
+    link: SocialLinkModel,
+    size: Dp = 20.dp
+) {
+    val raw = "${link.iconClass} ${link.name} ${link.url}".lowercase()
+    when {
+        raw.contains("whatsapp") || raw.contains("واتس") || raw.contains("wa.me") -> {
+            Canvas(modifier = Modifier.size(size)) {
+                val r = this.size.minDimension * 0.44f
+                drawCircle(color = Color(0xFF25D366), radius = r, center = center)
+                val phonePath = Path().apply {
+                    moveTo(center.x - r * 0.35f, center.y - r * 0.25f)
+                    quadraticTo(center.x - r * 0.42f, center.y + r * 0.22f, center.x + r * 0.28f, center.y + r * 0.35f)
+                }
+                drawPath(phonePath, color = Color.White, style = Stroke(width = r * 0.26f, cap = StrokeCap.Round))
+            }
+        }
+        raw.contains("telegram") || raw.contains("تلي") || raw.contains("تلغ") || raw.contains("t.me") -> {
+            Canvas(modifier = Modifier.size(size)) {
+                val r = this.size.minDimension * 0.45f
+                drawCircle(color = Color(0xFF229ED9), radius = r, center = center)
+                val plane = Path().apply {
+                    moveTo(center.x - r * 0.45f, center.y + r * 0.02f)
+                    lineTo(center.x + r * 0.42f, center.y - r * 0.35f)
+                    lineTo(center.x + r * 0.22f, center.y + r * 0.42f)
+                    lineTo(center.x - r * 0.05f, center.y + r * 0.16f)
+                    close()
+                }
+                drawPath(plane, color = Color.White)
+            }
+        }
+        raw.contains("facebook") || raw.contains("فيس") || raw.contains("fb.com") -> {
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .clip(CircleShape)
+                    .background(Color(0xFF1877F2)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("f", color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp)
+            }
+        }
+        raw.contains("instagram") || raw.contains("انست") || raw.contains("إنست") -> {
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFFF58529), Color(0xFFDD2A7B), Color(0xFF8134AF))
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.size(size * 0.56f)) {
+                    drawCircle(color = Color.White, radius = this.size.minDimension * 0.32f, style = Stroke(width = 3f))
+                }
+            }
+        }
+        raw.contains("twitter") || raw.contains("x-twitter") || raw.contains("x.com") -> {
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .clip(CircleShape)
+                    .background(Color(0xFF1E293B)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("𝕏", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+        }
+        raw.contains("tiktok") || raw.contains("تيك") -> {
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .clip(CircleShape)
+                    .background(Color(0xFF0F172A)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("♪", color = Color(0xFF25F4EE), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+            }
+        }
+        else -> {
+            Icon(Icons.Filled.Public, contentDescription = link.name, tint = RaqCyan, modifier = Modifier.size(size))
+        }
+    }
+}
+
+/**
+ * Unified, sleek Apple-inspired bottom footer bar used on both HomeScreen & AccountHubScreen.
+ * Shows ONLY Center Address with prominent Google Maps pin button, synced social media icons,
+ * direct "تواصل معنا" CTA, optional legal links, and clean copyright line.
+ */
+@Composable
+fun RaqamiyatOfficialFooterBar(
+    legal: LegalPagesModel,
+    socialLinks: List<SocialLinkModel>,
+    showLegalPills: Boolean = true,
+    showVersion: Boolean = false,
+    versionName: String = "1.0.0",
+    onOpenMap: () -> Unit,
+    onOpenContact: () -> Unit,
+    onOpenLegalDoc: (String) -> Unit
+) {
+    val context = LocalContext.current
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = RaqCardSurface,
+        border = BorderStroke(0.8.dp, RaqCardStroke)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // 1. Center Address + Clickable Google Maps Pin Icon Button
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = RaqObsidian.copy(alpha = 0.55f),
+                border = BorderStroke(0.8.dp, RaqEmerald.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .bounceClick { onOpenMap() }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = RaqEmerald.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, RaqEmerald.copy(alpha = 0.45f)),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.LocationOn, contentDescription = "موقع المركز على الخريطة", tint = RaqEmerald, modifier = Modifier.size(21.dp))
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("مركز رقميات", color = RaqEmerald, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                        Text(
+                            text = legal.centerAddress.ifBlank { "حلب — الأنصاري الشرقي — جانب حلويات الأفراح" },
+                            color = RaqTextPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp
+                        )
+                    }
+                    Icon(Icons.Filled.OpenInNew, contentDescription = "خرائط Google", tint = RaqEmerald, modifier = Modifier.size(16.dp))
+                }
+            }
+
+            // 2. Social Media Icons Row + Direct "تواصل معنا" CTA
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                if (socialLinks.isNotEmpty()) {
+                    LazyRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(socialLinks, key = { "footer_soc_${it.id}" }) { link ->
+                            Surface(
+                                shape = CircleShape,
+                                color = RaqObsidian.copy(alpha = 0.72f),
+                                border = BorderStroke(0.8.dp, RaqBorderSubtle),
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .bounceClick {
+                                        runCatching {
+                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)))
+                                        }
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    SocialBrandVectorIcon(link = link, size = 22.dp)
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(RaqRadius.pill),
+                    color = RaqGold.copy(alpha = 0.14f),
+                    border = BorderStroke(0.9.dp, RaqGold.copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(RaqRadius.pill))
+                        .bounceClick { onOpenContact() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Filled.SupportAgent, contentDescription = null, tint = RaqGold, modifier = Modifier.size(16.dp))
+                        Text("تواصل معنا", color = RaqGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+            }
+
+            // 3. Optional Quick Synced Legal Pills (shown on HomeScreen)
+            if (showLegalPills) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val docs = listOf(
+                        "about" to "من نحن",
+                        "privacy" to "الخصوصية",
+                        "terms" to "الشروط والأحكام",
+                        "delivery" to "الشحن والتوصيل",
+                        "refund" to "الاستبدال والضمان"
+                    )
+                    items(docs, key = { "ft_leg_${it.first}" }) { (docKey, docTitle) ->
+                        Surface(
+                            shape = RoundedCornerShape(RaqRadius.pill),
+                            color = RaqObsidian.copy(alpha = 0.65f),
+                            border = BorderStroke(0.7.dp, RaqBorderSubtle),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(RaqRadius.pill))
+                                .clickable { onOpenLegalDoc(docKey) }
+                        ) {
+                            Text(
+                                text = docTitle,
+                                color = RaqTextSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = RaqBorderSubtle.copy(alpha = 0.45f), thickness = 0.6.dp)
+
+            // 4. Clean Official Bottom Copyright Strip (Exact wording requested)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "جميع الحقوق محفوظة © 2026 لمؤسسة رامي قصاص بن ماهر — س.ت حلب ${legal.crNumber}",
+                    color = RaqTextMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                if (showVersion) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "v$versionName",
+                        color = RaqTextMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium
+                    )
                 }
             }
         }

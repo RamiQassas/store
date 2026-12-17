@@ -131,16 +131,24 @@
             <input type="hidden" name="shipping_map_url" id="cart-shipping-map-url" value="">
 
             <div class="rq-form-group mb-2">
-              <label class="rq-label" style="font-size: 0.75rem;">اسم المستلم (اختياري)</label>
+              <label class="rq-label" style="font-size: 0.75rem;">اسم المستلم</label>
               <input type="text" name="shipping_name" class="rq-input" value="{{ user.display_name|default:'' }}" placeholder="الاسم الكامل للمستلم">
             </div>
             <div class="rq-form-group mb-2">
-              <label class="rq-label" style="font-size: 0.75rem;">رقم الهاتف للتواصل (تنسيق دولي)</label>
+              <label class="rq-label" style="font-size: 0.75rem;">اسم شخص مفوض بالاستلام في حال الغياب (اختياري)</label>
+              <input type="text" name="shipping_delegate_name" class="rq-input" placeholder="اسم المفوض بالاستلام (اختياري)">
+            </div>
+            <div class="rq-form-group mb-2">
+              <label class="rq-label" style="font-size: 0.75rem;">رقم الهاتف للاتصال</label>
               {% include "site/partials/_intl_phone_input.html" with wrapper_id="cart-intl-phone-wrap" hidden_id="cart-shipping-phone-e164" country_input_id="cart-shipping-phone-country" field_name="shipping_phone" initial_value=user.phone_number|default:"" is_required="false" %}
             </div>
+            <div class="rq-form-group mb-2">
+              <label class="rq-label" style="font-size: 0.75rem;">رقم هاتف ثانٍ في حال تعذر الأول (اختياري)</label>
+              <input type="tel" name="shipping_alt_phone" class="rq-input" placeholder="رقم بديل للاتصال (اختياري)">
+            </div>
             <div class="rq-form-group mb-0">
-              <label class="rq-label" style="font-size: 0.75rem;">عنوان التوصيل أو الموقع الجغرافي (اختياري)</label>
-              <input type="text" name="shipping_address" id="cart-shipping-address" class="rq-input" placeholder="المحافظة - المنطقة - الشارع (اختياري، أو اضغط تحديد موقعي بدقة)">
+              <label class="rq-label" style="font-size: 0.75rem;">العنوان داخل سوريا (المحافظة — المنطقة — العنوان التفصيلي)</label>
+              <input type="text" name="shipping_address" id="cart-shipping-address" class="rq-input" placeholder="مثال: حلب — الفرقان — العنوان التفصيلي">
             </div>
 
             <!-- Interactive Accurate Location Preview Card -->

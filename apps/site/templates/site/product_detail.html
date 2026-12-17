@@ -468,17 +468,25 @@
 
             <div class="rq-pdp-shipping-grid" style="margin-bottom: 0.65rem;">
               <div>
-                <label class="rq-label" style="font-size: 0.74rem;">الاسم الكامل للمستلم (اختياري)</label>
-                <input type="text" name="shipping_name" class="rq-input" placeholder="اسم مستلم الشحنة" value="{{ user.display_name|default:'' }}">
+                <label class="rq-label" style="font-size: 0.74rem;">اسم المستلم</label>
+                <input type="text" name="shipping_name" class="rq-input" placeholder="الاسم الكامل للمستلم" value="{{ user.display_name|default:'' }}">
               </div>
               <div>
-                <label class="rq-label" style="font-size: 0.74rem;">رقم هاتف المستلم (اختياري)</label>
+                <label class="rq-label" style="font-size: 0.74rem;">اسم مفوض بالاستلام في حال الغياب (اختياري)</label>
+                <input type="text" name="shipping_delegate_name" class="rq-input" placeholder="اسم شخص آخر ينوب عند الغياب (اختياري)">
+              </div>
+              <div>
+                <label class="rq-label" style="font-size: 0.74rem;">رقم هاتف للاتصال</label>
                 <input type="tel" name="shipping_phone" class="rq-input" placeholder="09xxxxxxxx" value="{{ user.phone_number|default:'' }}">
+              </div>
+              <div>
+                <label class="rq-label" style="font-size: 0.74rem;">رقم ثانٍ في حال تعذر الأول (اختياري)</label>
+                <input type="tel" name="shipping_alt_phone" class="rq-input" placeholder="رقم هاتف بديل (اختياري)">
               </div>
             </div>
             <div>
-              <label class="rq-label" style="font-size: 0.74rem;">عنوان التوصيل أو الموقع الجغرافي (اختياري)</label>
-              <input type="text" name="shipping_address" id="pdp-shipping-address" class="rq-input" placeholder="المحافظة - المدينة - الشارع (اختياري، أو اضغط تحديد موقعي بدقة لشحن أسرع)">
+              <label class="rq-label" style="font-size: 0.74rem;">العنوان داخل سوريا (المحافظة — المنطقة — العنوان التفصيلي)</label>
+              <input type="text" name="shipping_address" id="pdp-shipping-address" class="rq-input" placeholder="مثال: حلب — الفرقان — شارع ... بناء ... طابق ...">
             </div>
 
             <!-- Interactive Accurate Location Preview Card -->

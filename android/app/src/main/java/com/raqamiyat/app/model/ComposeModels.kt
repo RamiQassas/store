@@ -183,6 +183,10 @@ data class DeliveryAddressInput(
     val governorateName: String = "حلب",
     val area: String = "",
     val isManualArea: Boolean = false,
+    val recipientName: String = "",
+    val delegateName: String = "",
+    val recipientPhone: String = "",
+    val altPhone: String = "",
     val street: String = "",
     val building: String = "",
     val floor: String = "",
@@ -202,7 +206,9 @@ data class ActionFeedbackState(
 
 data class OrderShippingInfo(
     val name: String = "",
+    val delegateName: String = "",
     val phone: String = "",
+    val altPhone: String = "",
     val address: String = "",
     val governorate: String = "",
     val area: String = "",
@@ -310,10 +316,14 @@ data class OrderSummaryModel(
     val status: String,
     val statusAr: String,
     val isPaid: Boolean,
+    val hasPhysicalProducts: Boolean = false,
     val paymentMethodAr: String,
     val totalUsd: Double,
     val totalSyp: Double,
     val createdAt: String,
+    val hasPhysicalProducts: Boolean = false,
+    val shippingSummary: String = "",
+    val shippingMapUrl: String = "",
     val fulfillment: Map<String, String> = emptyMap(),
     val canCancel: Boolean = false
 )
@@ -342,6 +352,7 @@ data class OrderDetailModel(
     val status: String,
     val statusAr: String,
     val isPaid: Boolean,
+    val hasPhysicalProducts: Boolean = false,
     val paymentMethodAr: String,
     val subtotalUsd: Double,
     val discountUsd: Double,

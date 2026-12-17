@@ -999,6 +999,10 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
     // ─── Direct Product Checkout & Multi-Item Cart Checkout ─────────────
     private fun appendShippingToOrderJson(body: JSONObject, delivery: DeliveryAddressInput?) {
         if (delivery == null) return
+        if (delivery.recipientName.isNotBlank()) body.put("shipping_name", delivery.recipientName.trim())
+        if (delivery.delegateName.isNotBlank()) body.put("shipping_delegate_name", delivery.delegateName.trim())
+        if (delivery.recipientPhone.isNotBlank()) body.put("shipping_phone", delivery.recipientPhone.trim())
+        if (delivery.altPhone.isNotBlank()) body.put("shipping_alt_phone", delivery.altPhone.trim())
         if (delivery.governorateName.isNotBlank()) body.put("shipping_governorate", delivery.governorateName.trim())
         if (delivery.area.isNotBlank()) body.put("shipping_area", delivery.area.trim())
         if (delivery.street.isNotBlank()) body.put("shipping_street", delivery.street.trim())

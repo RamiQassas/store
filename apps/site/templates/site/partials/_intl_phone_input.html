@@ -123,7 +123,7 @@
     if (/^(\d)\1+$/.test(digits)) {
       return { ok: false, empty: false, e164: "", msg: "رقم غير صالح، يرجى إدخال رقم حقيقي صحيح." };
     }
-    return { ok: true, empty: false, e164: c.dial + digits, local: digits, msg: "الصيغة الدولية المعتمدة: " + c.dial + digits };
+    return { ok: true, empty: false, e164: c.dial + digits, local: digits, msg: "رقم الهاتف صحيح ✓" };
   }
 
   function initWidget(root) {
@@ -249,12 +249,12 @@
         feedbackBox.style.color = "var(--rq-text-muted)";
         if (iconEl) iconEl.className = "fas fa-circle-info";
         if (iconEl) iconEl.style.color = "#10b981";
-        feedbackText.innerHTML = 'أدخل الرقم بدون النداء أو مع الصفر (مثال: <strong>' + currentCountry.example + '</strong>) — يُحفظ بالصيغة الدولية <span class="font-mono" dir="ltr">' + currentCountry.dial + '...</span>';
+        feedbackText.innerHTML = 'أدخل رقم هاتفك (مثال: <strong>' + currentCountry.example + '</strong>)';
         visInput.style.borderColor = "";
       } else if (check.ok && !check.empty) {
         feedbackBox.style.color = "#10b981";
         if (iconEl) { iconEl.className = "fas fa-circle-check"; iconEl.style.color = "#10b981"; }
-        feedbackText.innerHTML = '<span class="font-mono" dir="ltr">' + check.e164 + '</span> ✓ تنسيق دولي صحيح';
+        feedbackText.innerHTML = 'رقم الهاتف صحيح ✓';
         visInput.style.borderColor = "rgba(16,185,129,0.65)";
       } else if (!check.ok) {
         feedbackBox.style.color = "#f43f5e";

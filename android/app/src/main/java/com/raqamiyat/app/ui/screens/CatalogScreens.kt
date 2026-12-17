@@ -766,113 +766,22 @@ fun HomeScreen(
                         }
                     }
 
-                    // 10. Official Corporate Identity, Center Address, Maps & Social Media Footer
+                    // 10. Official Center Footer Bar (Center Map Pin + Social Icons + Contact + Clean Copyright)
                     val meta = if (feed.legalMeta.centerAddress.isNotBlank()) feed.legalMeta else uiState.legalPages
                     val socialItems = feed.socialLinks.ifEmpty { uiState.legalPages.socialLinks }
-                    Surface(
-                        shape = RoundedCornerShape(RaqRadius.xl),
-                        color = RaqCardSurface,
-                        border = BorderStroke(0.8.dp, RaqCardStroke)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(meta.legalEntity, color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
-                            Text(
-                                text = "منصة رقميات (RAQAMIYAT) • س.ت حلب ${meta.crNumber}",
-                                color = RaqGold,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.sp
-                            )
-
-                            Surface(
-                                shape = RoundedCornerShape(RaqRadius.md),
-                                color = RaqObsidian.copy(alpha = 0.55f),
-                                border = BorderStroke(0.8.dp, RaqEmerald.copy(alpha = 0.35f)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(RaqRadius.md))
-                                    .clickable {
-                                        runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(meta.mapUrl)))
-                                        }
-                                    }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(Icons.Filled.LocationOn, contentDescription = null, tint = RaqEmerald, modifier = Modifier.size(20.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("مركز رقميات (اضغط للموقع على الخريطة ↗)", color = RaqEmerald, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
-                                        Text(meta.centerAddress, color = RaqTextPrimary, fontSize = 12.sp)
-                                        Text("عنوان المراسلة: ${meta.mailingAddress}", color = RaqTextSecondary, fontSize = 11.sp)
-                                    }
-                                }
+                    RaqamiyatOfficialFooterBar(
+                        legal = meta,
+                        socialLinks = socialItems,
+                        showLegalPills = true,
+                        showVersion = false,
+                        onOpenMap = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(meta.mapUrl)))
                             }
-
-                            if (socialItems.isNotEmpty()) {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text("تواصل معنا عبر القنوات الرسمية:", color = RaqTextMuted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        items(socialItems, key = { "home_soc_${it.id}" }) { link ->
-                                            Surface(
-                                                shape = RoundedCornerShape(RaqRadius.pill),
-                                                color = RaqObsidian,
-                                                border = BorderStroke(0.8.dp, RaqCardStroke),
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(RaqRadius.pill))
-                                                    .clickable {
-                                                        runCatching {
-                                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)))
-                                                        }
-                                                    }
-                                            ) {
-                                                Text(
-                                                    text = link.name,
-                                                    color = RaqCyan,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 11.5.sp,
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Synced Legal Quick Pills
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                val docs = listOf(
-                                    "about" to "من نحن",
-                                    "privacy" to "الخصوصية",
-                                    "terms" to "الشروط والأحكام",
-                                    "delivery" to "الشحن والتوصيل",
-                                    "refund" to "الاستبدال والضمان"
-                                )
-                                items(docs, key = { "leg_${it.first}" }) { (docKey, docTitle) ->
-                                    Surface(
-                                        shape = RoundedCornerShape(RaqRadius.pill),
-                                        color = RaqObsidian.copy(alpha = 0.7f),
-                                        border = BorderStroke(0.7.dp, RaqBorderSubtle),
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(RaqRadius.pill))
-                                            .clickable { viewModel.setLegalDoc(docKey) }
-                                    ) {
-                                        Text(
-                                            text = docTitle,
-                                            color = RaqTextSecondary,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                        },
+                        onOpenContact = { viewModel.setLegalDoc("contact") },
+                        onOpenLegalDoc = { docKey -> viewModel.setLegalDoc(docKey) }
+                    )
                 }
             }
         }
@@ -2596,8 +2505,16 @@ private fun DirectCheckoutBottomSheet(
     var selectedMethod by remember { mutableStateOf("wallet") }
     var gatewayCurrency by remember { mutableStateOf(uiState.preferredCurrency) }
     var couponCode by remember { mutableStateOf("") }
-    var deliveryInput by remember {
-        mutableStateOf(DeliveryAddressInput(governorateCode = "aleppo", governorateName = "حلب", area = "الفرقان"))
+    var deliveryInput by remember(uiState.userProfile.fullName, uiState.userProfile.phone) {
+        mutableStateOf(
+            DeliveryAddressInput(
+                governorateCode = "aleppo",
+                governorateName = "حلب",
+                area = "الفرقان",
+                recipientName = uiState.userProfile.fullName,
+                recipientPhone = uiState.userProfile.phone
+            )
+        )
     }
     var highlightMissingGps by remember { mutableStateOf(false) }
 

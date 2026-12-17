@@ -3420,15 +3420,42 @@ def product_detail(request, pk):
                 request.session['missing_currency'] = wallet.currency.code
                 return redirect("product_detail", pk=pk)
 
-        # Physical product shipping & accurate GPS location (Optional — never blocks order)
+        # Physical product shipping & accurate GPS location
         shipping_name = request.POST.get("shipping_name", "").strip()
+        shipping_delegate = request.POST.get("shipping_delegate_name", "").strip()
         shipping_phone = request.POST.get("shipping_phone", "").strip()
-        shipping_address = request.POST.get("shipping_address", "").strip()
+        shipping_alt_phone = request.POST.get("shipping_alt_phone", "").strip()
+        shipping_gov = request.POST.get("shipping_governorate", "").strip()
+        shipping_area = request.POST.get("shipping_area", "").strip()
+        shipping_street = request.POST.get("shipping_street", "").strip()
+        shipping_building = request.POST.get("shipping_building", "").strip()
+        shipping_floor = request.POST.get("shipping_floor", "").strip()
+        shipping_notes = request.POST.get("shipping_notes", "").strip()
+        shipping_address_raw = request.POST.get("shipping_address", "").strip()
         shipping_lat = request.POST.get("shipping_lat", "").strip()
         shipping_lng = request.POST.get("shipping_lng", "").strip()
         shipping_map_url = request.POST.get("shipping_map_url", "").strip()
         if shipping_lat and shipping_lng and not shipping_map_url:
             shipping_map_url = f"https://www.google.com/maps?q={shipping_lat},{shipping_lng}"
+
+        addr_parts = []
+        if shipping_gov or shipping_area:
+            addr_parts.append("سوريا")
+        if shipping_gov:
+            addr_parts.append(shipping_gov)
+        if shipping_area:
+            addr_parts.append(shipping_area)
+        if shipping_address_raw:
+            addr_parts.append(shipping_address_raw)
+        if shipping_street:
+            addr_parts.append(f"الشارع: {shipping_street}")
+        if shipping_building:
+            addr_parts.append(f"البناء: {shipping_building}")
+        if shipping_floor:
+            addr_parts.append(f"الطابق/المنزل: {shipping_floor}")
+        if shipping_notes:
+            addr_parts.append(f"ملاحظات: {shipping_notes}")
+        shipping_address = " — ".join(addr_parts) if addr_parts else shipping_address_raw
 
         schema_fields = []
         if isinstance(getattr(product, "form_schema", None), dict):
@@ -3440,10 +3467,26 @@ def product_detail(request, pk):
                 shipping_phone = getattr(request.user, "phone_number", "") or getattr(request.user, "phone", "") or ""
             if not shipping_address:
                 if shipping_lat and shipping_lng:
-                    shipping_address = f"موقع محدد عبر GPS ({shipping_lat}, {shipping_lng})"
+                    shipping_address = "سوريا — موقع محدد على الخريطة"
                 else:
-                    shipping_address = "لم يتم إرفاق الموقع الجغرافي (توصيل حسب التواصل)"
+                    shipping_address = "سوريا — حسب التواصل"
 
+        if shipping_delegate:
+            metadata["shipping_delegate_name"] = shipping_delegate
+        if shipping_alt_phone:
+            metadata["shipping_alt_phone"] = shipping_alt_phone
+        if shipping_gov:
+            metadata["shipping_governorate"] = shipping_gov
+        if shipping_area:
+            metadata["shipping_area"] = shipping_area
+        if shipping_street:
+            metadata["shipping_street"] = shipping_street
+        if shipping_building:
+            metadata["shipping_building"] = shipping_building
+        if shipping_floor:
+            metadata["shipping_floor"] = shipping_floor
+        if shipping_notes:
+            metadata["shipping_notes"] = shipping_notes
         if shipping_lat and shipping_lng:
             metadata["shipping_lat"] = shipping_lat
             metadata["shipping_lng"] = shipping_lng
@@ -3499,7 +3542,7 @@ def product_detail(request, pk):
                     customer=request.user,
                     variant_id=variant.id,
                     quantity=quantity,
-                    fulfillment_data=order_metadata,
+                    fulfillment_data={},
                     coupon=coupon,
                     metadata=order_metadata,
                     shipping_name=shipping_name,
@@ -10298,9 +10341,11 @@ def _api_app_create_order_impl(request):
         except Exception:
             coupon_obj = None
 
-    # Structured Syrian Governorate & Area Delivery Address + Optional Google Maps GPS
+    # Structured Syrian Governorate & Area Delivery Address + Recipient/Delegate/Alt Phone
     shipping_name = str(payload.get("shipping_name", "")).strip() or getattr(user, "display_name", "") or user.username or "عميل رقميات"
+    shipping_delegate = str(payload.get("shipping_delegate_name", "")).strip()
     shipping_phone = str(payload.get("shipping_phone", "")).strip() or getattr(user, "phone_number", "") or getattr(user, "phone", "") or ""
+    shipping_alt_phone = str(payload.get("shipping_alt_phone", "")).strip()
     ship_gov = str(payload.get("shipping_governorate", "")).strip()
     ship_area = str(payload.get("shipping_area", "")).strip()
     ship_street = str(payload.get("shipping_street", "")).strip()
@@ -10341,23 +10386,29 @@ def _api_app_create_order_impl(request):
         except Exception:
             shipping_fee_usd = Decimal("0.00")
 
-    addr_parts = []
+    addr_parts = ["سوريا"]
     if canonical_gov:
-        addr_parts.append(f"المحافظة: {canonical_gov}")
+        addr_parts.append(canonical_gov)
     if ship_area:
-        addr_parts.append(f"المنطقة: {ship_area}")
+        addr_parts.append(ship_area)
     if ship_street:
-        addr_parts.append(f"الشارع: {ship_street}")
+        addr_parts.append(ship_street)
     if ship_building:
         addr_parts.append(f"البناء: {ship_building}")
     if ship_floor:
-        addr_parts.append(f"المنزل/الطابق: {ship_floor}")
+        addr_parts.append(f"الطابق/المنزل: {ship_floor}")
     if ship_notes:
         addr_parts.append(f"ملاحظات: {ship_notes}")
     raw_shipping_addr = str(payload.get("shipping_address", "")).strip()
-    shipping_address = " • ".join(addr_parts) if addr_parts else (raw_shipping_addr or "توصيل داخل سوريا - حسب التواصل")
+    if raw_shipping_addr and raw_shipping_addr not in addr_parts:
+        addr_parts.append(raw_shipping_addr)
+    shipping_address = " — ".join(addr_parts)
 
     shipping_meta = {}
+    if shipping_delegate:
+        shipping_meta["shipping_delegate_name"] = shipping_delegate
+    if shipping_alt_phone:
+        shipping_meta["shipping_alt_phone"] = shipping_alt_phone
     if canonical_gov:
         shipping_meta["shipping_governorate"] = canonical_gov
     if ship_area:
@@ -10713,7 +10764,7 @@ def _api_app_create_order_impl(request):
                 variant_id=variant.id,
                 quantity=quantity,
                 coupon=coupon_obj,
-                fulfillment_data=order_metadata,
+                fulfillment_data={},
                 metadata=order_metadata,
                 shipping_name=shipping_name,
                 shipping_phone=shipping_phone,
@@ -10750,7 +10801,7 @@ def _api_app_create_order_impl(request):
             variant_id=variant.id,
             quantity=quantity,
             coupon=coupon_obj,
-            fulfillment_data=metadata,
+            fulfillment_data={},
             metadata=metadata,
             shipping_name=shipping_name,
             shipping_phone=shipping_phone,
@@ -10869,6 +10920,17 @@ def api_app_orders_list(request):
             "paymera": "بيميرا",
         }
 
+        has_phys = bool(getattr(o, "has_physical_products", False))
+        ship_eta_val = str(meta.get("shipping_eta") or "").strip()
+        ship_gov_val = str(meta.get("shipping_governorate") or "").strip()
+        ship_area_val = str(meta.get("shipping_area") or "").strip()
+        ship_summary_parts = [p for p in ("سوريا" if (ship_gov_val or ship_area_val) else "", ship_gov_val, ship_area_val) if p]
+        ship_summary = " — ".join(ship_summary_parts) if ship_summary_parts else (o.shipping_address or "")
+        if ship_eta_val and ship_summary:
+            ship_summary = f"{ship_summary} • {ship_eta_val}"
+        elif ship_eta_val:
+            ship_summary = ship_eta_val
+
         orders_out.append({
             "id": str(o.id),
             "number": str(o.number),
@@ -10881,6 +10943,9 @@ def api_app_orders_list(request):
             "status_ar": o.get_status_display(),
             "is_paid": bool(o.is_paid),
             "can_cancel": bool(o.status == Order.Status.PENDING and not o.is_paid),
+            "has_physical_products": has_phys,
+            "shipping_summary": ship_summary,
+            "shipping_map_url": str(meta.get("shipping_map_url") or "").strip(),
             "payment_method_ar": pay_label_map.get(pay_prov, pay_prov),
             "fulfillment": ff_dict,
             "customer_inputs": cust_meta,
@@ -16556,13 +16621,28 @@ def cart_checkout_view(request):
         return redirect("dashboard_orders")
 
     shipping_name = (request.POST.get("shipping_name") or "").strip()
+    shipping_delegate = (request.POST.get("shipping_delegate_name") or "").strip()
     shipping_phone = (request.POST.get("shipping_phone") or "").strip()
-    shipping_address = (request.POST.get("shipping_address") or "").strip()
+    shipping_alt_phone = (request.POST.get("shipping_alt_phone") or "").strip()
+    shipping_gov = (request.POST.get("shipping_governorate") or "").strip()
+    shipping_area = (request.POST.get("shipping_area") or "").strip()
+    shipping_address_raw = (request.POST.get("shipping_address") or "").strip()
     shipping_lat = (request.POST.get("shipping_lat") or "").strip()
     shipping_lng = (request.POST.get("shipping_lng") or "").strip()
     shipping_map_url = (request.POST.get("shipping_map_url") or "").strip()
     if shipping_lat and shipping_lng and not shipping_map_url:
         shipping_map_url = f"https://www.google.com/maps?q={shipping_lat},{shipping_lng}"
+
+    cart_addr_parts = []
+    if shipping_gov or shipping_area:
+        cart_addr_parts.append("سوريا")
+    if shipping_gov:
+        cart_addr_parts.append(shipping_gov)
+    if shipping_area:
+        cart_addr_parts.append(shipping_area)
+    if shipping_address_raw:
+        cart_addr_parts.append(shipping_address_raw)
+    shipping_address = " — ".join(cart_addr_parts) if cart_addr_parts else shipping_address_raw
 
     needs_shipping = bool(cart_items)
     if needs_shipping:
@@ -16572,9 +16652,9 @@ def cart_checkout_view(request):
             shipping_phone = getattr(request.user, "phone_number", "") or getattr(request.user, "phone", "") or ""
         if not shipping_address:
             if shipping_lat and shipping_lng:
-                shipping_address = f"موقع محدد عبر GPS ({shipping_lat}, {shipping_lng})"
+                shipping_address = "سوريا — موقع محدد على الخريطة"
             else:
-                shipping_address = "لم يتم إرفاق الموقع الجغرافي (توصيل حسب التواصل)"
+                shipping_address = "سوريا — حسب التواصل"
 
     payment_method = (request.POST.get("payment_method") or "wallet").strip()
     is_direct_gateway = (payment_method != "wallet")
@@ -16642,6 +16722,14 @@ def cart_checkout_view(request):
                 order_metadata = dict(item.get("metadata") or {})
                 order_metadata["gateway_currency"] = gateway_curr
                 order_metadata["selected_currency"] = gateway_curr
+                if shipping_delegate:
+                    order_metadata["shipping_delegate_name"] = shipping_delegate
+                if shipping_alt_phone:
+                    order_metadata["shipping_alt_phone"] = shipping_alt_phone
+                if shipping_gov:
+                    order_metadata["shipping_governorate"] = shipping_gov
+                if shipping_area:
+                    order_metadata["shipping_area"] = shipping_area
                 if shipping_lat and shipping_lng:
                     order_metadata["shipping_lat"] = shipping_lat
                     order_metadata["shipping_lng"] = shipping_lng
@@ -16651,7 +16739,7 @@ def cart_checkout_view(request):
                     customer=request.user,
                     variant_id=item["variant_id"],
                     quantity=item["quantity"],
-                    fulfillment_data=order_metadata,
+                    fulfillment_data={},
                     metadata=order_metadata,
                     shipping_name=shipping_name,
                     shipping_phone=shipping_phone,
@@ -16669,8 +16757,16 @@ def cart_checkout_view(request):
                     gateway_code=selected_gateway.provider,
                     gateway_currency=gateway_curr,
                 )
-                if shipping_lat or shipping_lng or shipping_map_url:
+                if shipping_lat or shipping_lng or shipping_map_url or shipping_delegate or shipping_alt_phone or shipping_gov or shipping_area:
                     meta = dict(order.metadata or {})
+                    if shipping_delegate:
+                        meta["shipping_delegate_name"] = shipping_delegate
+                    if shipping_alt_phone:
+                        meta["shipping_alt_phone"] = shipping_alt_phone
+                    if shipping_gov:
+                        meta["shipping_governorate"] = shipping_gov
+                    if shipping_area:
+                        meta["shipping_area"] = shipping_area
                     if shipping_lat and shipping_lng:
                         meta["shipping_lat"] = shipping_lat
                         meta["shipping_lng"] = shipping_lng
@@ -16716,6 +16812,14 @@ def cart_checkout_view(request):
         try:
             for item in cart_items:
                 item_meta = dict(item.get("metadata") or {})
+                if shipping_delegate:
+                    item_meta["shipping_delegate_name"] = shipping_delegate
+                if shipping_alt_phone:
+                    item_meta["shipping_alt_phone"] = shipping_alt_phone
+                if shipping_gov:
+                    item_meta["shipping_governorate"] = shipping_gov
+                if shipping_area:
+                    item_meta["shipping_area"] = shipping_area
                 if shipping_lat and shipping_lng:
                     item_meta["shipping_lat"] = shipping_lat
                     item_meta["shipping_lng"] = shipping_lng
