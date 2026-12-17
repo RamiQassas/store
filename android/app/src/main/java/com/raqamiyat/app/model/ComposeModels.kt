@@ -25,7 +25,9 @@ data class BannerModel(
     val title: String,
     val subtitle: String,
     val actionType: String,
-    val actionTarget: String
+    val actionTarget: String,
+    val ctaLabel: String = "",
+    val imageUrl: String = ""
 )
 
 data class CategoryModel(

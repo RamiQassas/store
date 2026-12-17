@@ -597,6 +597,110 @@ fun WalletAndGatewaysScreen(
             }
         }
 
+        if (!uiState.isAuthenticated) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = 18.dp,
+                    bottom = if (isBottomTab) 108.dp else 28.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(RaqRadius.xl),
+                        color = RaqShowcaseSurface,
+                        border = BorderStroke(1.dp, RaqShowcaseBorder.copy(alpha = 0.85f)),
+                        shadowElevation = 6.dp
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(RaqShowcaseBrush)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(190.dp)
+                                    .align(Alignment.TopEnd)
+                                    .background(
+                                        Brush.radialGradient(
+                                            listOf(RaqShowcaseGlowColor.copy(alpha = 0.22f), Color.Transparent)
+                                        )
+                                    )
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(64.dp)
+                                        .clip(RoundedCornerShape(20.dp))
+                                        .background(RaqShowcasePillBg)
+                                        .border(1.dp, RaqShowcasePillBorder, RoundedCornerShape(20.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.AccountBalanceWallet,
+                                        contentDescription = null,
+                                        tint = RaqGold,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "محفظتك الخاصة محمية",
+                                    color = RaqShowcaseTextPrimary,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 20.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    text = "للاطلاع على رصيدك، شحن محفظتك عبر البوابات المعتمدة، ومتابعة حركاتك المالية بأمان، يرجى تسجيل الدخول أو إنشاء حساب جديد أولاً.",
+                                    color = RaqShowcaseTextSecondary,
+                                    fontSize = 13.5.sp,
+                                    lineHeight = 21.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                                Button(
+                                    onClick = { viewModel.openAuthScreen("login") },
+                                    shape = RoundedCornerShape(RaqRadius.pill),
+                                    colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = Color.White),
+                                    modifier = Modifier.fillMaxWidth().height(50.dp)
+                                ) {
+                                    Text("تسجيل الدخول", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                                }
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp)
+                                        .clip(RoundedCornerShape(RaqRadius.pill))
+                                        .bounceClick { viewModel.openAuthScreen("register") },
+                                    shape = RoundedCornerShape(RaqRadius.pill),
+                                    color = RaqShowcasePillBg,
+                                    border = BorderStroke(1.dp, RaqShowcasePillBorder)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "إنشاء حساب جديد",
+                                            color = RaqShowcasePillText,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.5.sp
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            return
+        }
+
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -607,20 +711,18 @@ fun WalletAndGatewaysScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // Signature Obsidian Black & Electric Blue Balance Card
+            // Theme-Aware Luminous Balance Card
             item {
                 Surface(
                     shape = RoundedCornerShape(RaqRadius.xl),
-                    color = Color(0xFF0A0D16)
+                    color = RaqShowcaseSurface,
+                    border = BorderStroke(1.dp, RaqShowcaseBorder.copy(alpha = 0.85f)),
+                    shadowElevation = 6.dp
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFF090C14), Color(0xFF10192D), Color(0xFF081428))
-                                )
-                            )
+                            .background(RaqShowcaseBrush)
                     ) {
                         Box(
                             modifier = Modifier
@@ -628,7 +730,7 @@ fun WalletAndGatewaysScreen(
                                 .align(Alignment.TopEnd)
                                 .background(
                                     Brush.radialGradient(
-                                        listOf(Color(0xFF0A84FF).copy(alpha = 0.30f), Color.Transparent)
+                                        listOf(RaqShowcaseGlowColor.copy(alpha = 0.24f), Color.Transparent)
                                     )
                                 )
                         )
@@ -648,17 +750,18 @@ fun WalletAndGatewaysScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(7.dp)
                                 ) {
-                                    PulsingLiveDot(color = Color(0xFF30D158), size = 6.dp)
-                                    Text("محفظة رقميات", color = Color(0xFFB8C1D6), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                    PulsingLiveDot(color = RaqEmerald, size = 6.dp)
+                                    Text("محفظة رقميات", color = RaqShowcaseTextSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(RaqRadius.pill),
-                                    color = Color.White.copy(alpha = 0.10f)
+                                    color = RaqShowcasePillBg,
+                                    border = BorderStroke(0.7.dp, RaqShowcasePillBorder)
                                 ) {
                                     Text(
-                                        text = "1$ = ${uiState.sypRate.toLong()} ل.س",
-                                        color = Color(0xFF7CC0FF),
-                                        fontWeight = FontWeight.SemiBold,
+                                        text = "شحن آمن وفوري",
+                                        color = RaqShowcasePillText,
+                                        fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
@@ -670,7 +773,7 @@ fun WalletAndGatewaysScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text("الرصيد المتاح", color = Color(0xFF8E97AD), fontSize = 12.sp)
+                                    Text("الرصيد المتاح", color = RaqShowcaseTextSecondary, fontSize = 12.sp)
                                     IconButton(
                                         onClick = { hideBalance = !hideBalance },
                                         modifier = Modifier.size(22.dp)
@@ -678,25 +781,25 @@ fun WalletAndGatewaysScreen(
                                         Icon(
                                             imageVector = if (hideBalance) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
                                             contentDescription = "إخفاء أو إظهار الرصيد",
-                                            tint = Color(0xFF8E97AD),
+                                            tint = RaqShowcaseTextSecondary,
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
                                 }
                                 if (hideBalance) {
-                                    Text("••••••", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text("••••••", color = RaqShowcaseTextPrimary, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold)
                                 } else {
                                     AnimatedBalanceText(
                                         amountUsd = uiState.walletState.balanceUsd,
                                         preferredCurrency = uiState.preferredCurrency,
                                         sypRate = uiState.sypRate,
-                                        color = Color.White,
+                                        color = RaqShowcaseTextPrimary,
                                         fontSize = 36.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                     Text(
                                         text = CurrencyFormatter.formatSecondary(uiState.walletState.balanceUsd, uiState.preferredCurrency, uiState.sypRate),
-                                        color = Color(0xFF9AA5BE),
+                                        color = RaqShowcaseTextSecondary,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 13.sp
                                     )
@@ -710,7 +813,7 @@ fun WalletAndGatewaysScreen(
                             ) {
                                 Text(
                                     text = "${gateways.count { !it.isBlocked }} بوابات نشطة الآن",
-                                    color = Color(0xFF30D158),
+                                    color = RaqEmerald,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -719,17 +822,18 @@ fun WalletAndGatewaysScreen(
                                         .clip(RoundedCornerShape(RaqRadius.pill))
                                         .bounceClick { viewModel.toggleCurrency() },
                                     shape = RoundedCornerShape(RaqRadius.pill),
-                                    color = Color.White.copy(alpha = 0.12f)
+                                    color = RaqShowcasePillBg,
+                                    border = BorderStroke(0.7.dp, RaqShowcasePillBorder)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
-                                        Icon(Icons.Filled.CurrencyExchange, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                        Icon(Icons.Filled.CurrencyExchange, contentDescription = null, tint = RaqShowcasePillText, modifier = Modifier.size(13.dp))
                                         Text(
                                             text = if (uiState.preferredCurrency == "SYP") "ل.س" else "USD $",
-                                            color = Color.White,
+                                            color = RaqShowcasePillText,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 11.5.sp
                                         )

@@ -23,8 +23,9 @@
                 {% endif %}
                 
                 <div>
-                    <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">نص الملاحظة</label>
+                    <label class="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-2">نص الإعلان أو الملاحظة</label>
                     {{ form.text }}
+                    <p class="text-[11px] text-slate-400 mt-1.5">نصيحة: يمكنك فصل العنوان عن التفاصيل بالرمز <code>|</code> ليظهر بشكل إعلان متكامل في واجهة التطبيق (مثال: <code>خصم خاص على الشواحن | شاحن سريع أصلي بتوصيل مجاني بحلب</code>).</p>
                 </div>
 
                 <div>
@@ -45,7 +46,7 @@
 
                 <div class="flex items-center gap-2 p-4 bg-white/[0.02] border border-white/5 rounded-2xl">
                     {{ form.is_active }}
-                    <label for="{{ form.is_active.id_for_label }}" class="text-sm font-bold text-slate-400">تفعيل هذه الملاحظة الآن (سيتم إلغاء تفعيل أي ملاحظة أخرى)</label>
+                    <label for="{{ form.is_active.id_for_label }}" class="text-sm font-bold text-slate-300">تفعيل هذا الإعلان وعرضه في التطبيق والموقع (يمكنك تفعيل أكثر من إعلان مخصص معاً)</label>
                 </div>
 
                 <div class="pt-4 flex gap-3">

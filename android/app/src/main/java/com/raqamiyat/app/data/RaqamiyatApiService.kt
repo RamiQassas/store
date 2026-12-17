@@ -197,7 +197,9 @@ class RaqamiyatApiService(private val storage: SecureSessionStorage) {
                         title = b.optString("title"),
                         subtitle = b.optString("subtitle"),
                         actionType = b.optString("action_type", "catalog"),
-                        actionTarget = b.optString("action_target", "")
+                        actionTarget = b.optString("action_target", ""),
+                        ctaLabel = b.optString("cta_label", ""),
+                        imageUrl = resolveMediaUrl(b.optString("image_url", ""))
                     )
                 )
             }

@@ -2488,6 +2488,19 @@ def home(request):
         cache.set(cache_key, ctx, 120)
 
     try:
+        from apps.site.views_app_api import _build_dynamic_home_banners
+        featured_payload = [
+            {"id": str(p.id), "name": p.name, "image": (p.image.url if p.image else "")}
+            for p in (ctx.get("featured_products") or [])[:4]
+        ]
+        ctx["home_rotating_banners"] = _build_dynamic_home_banners(
+            store=store,
+            featured_products=featured_payload,
+        )[:4]
+    except Exception:
+        ctx["home_rotating_banners"] = []
+
+    try:
         return render(request, "site/home.html", ctx)
     except Exception as e:
         logger.exception("Home view render error: %s", e)
@@ -11707,7 +11720,22 @@ def control_variant_keys(request, pk):
 
 
 @admin_required
-def control_announcements(request): return render(request, "site/control_announcements.html", {"announcements": SiteAnnouncement.objects.all().order_by("-created_at")})
+def control_announcements(request):
+    store = getattr(request, "store", None)
+    qs = SiteAnnouncement.all_objects.filter(store=store) if store else SiteAnnouncement.all_objects.filter(store__isnull=True)
+    return render(request, "site/control_announcements.html", {"announcements": qs.order_by("-created_at"), "is_tenant": bool(store)})
+
+def _invalidate_announcement_caches(store=None):
+    from django.core.cache import cache
+    try:
+        sid = getattr(store, "id", "global")
+        skey = str(store.id) if store else "main"
+        cache.delete(f"home_page_ctx_v5_{sid}")
+        cache.delete(f"home_page_ctx_v2_{sid}")
+        cache.delete(f"api_app_home_feed_v7_{skey}")
+        cache.delete("api_app_home_feed_v7_main")
+    except Exception:
+        pass
 
 @admin_required
 def control_announcement_create(request):
@@ -11715,31 +11743,40 @@ def control_announcement_create(request):
     form = SiteAnnouncementForm(request.POST or None, is_merchant=is_merchant)
     if request.method == "POST" and form.is_valid():
         target_store = request.store if is_merchant else form.cleaned_data.get("store")
-        if form.cleaned_data.get("is_active"):
-            SiteAnnouncement.objects.filter(store=target_store, is_active=True).update(is_active=False)
         ann = form.save(commit=False)
         ann.store = target_store
         ann.save()
+        _invalidate_announcement_caches(target_store)
+        messages.success(request, "تم إضافة الإعلان المخصص وسيظهر ضمن شريط وإعلانات المتجر والتطبيق.")
         return redirect("control_announcements")
     return render(request, "site/control_announcement_form.html", {"form": form})
 
 @admin_required
 def control_announcement_edit(request, pk):
-    ann = get_object_or_404(SiteAnnouncement, pk=pk)
+    ann = get_object_or_404(SiteAnnouncement.all_objects, pk=pk)
     is_merchant = getattr(request, "store", None) is not None
+    if is_merchant and ann.store_id != getattr(request.store, "id", None):
+        messages.error(request, "غير مصرح بتعديل إعلان متجر آخر.")
+        return redirect("control_announcements")
     form = SiteAnnouncementForm(request.POST or None, instance=ann, is_merchant=is_merchant)
     if request.method == "POST" and form.is_valid():
         target_store = request.store if is_merchant else form.cleaned_data.get("store")
-        if form.cleaned_data.get("is_active"):
-            SiteAnnouncement.objects.filter(store=target_store, is_active=True).exclude(pk=pk).update(is_active=False)
         ann_obj = form.save(commit=False)
         ann_obj.store = target_store
         ann_obj.save()
+        _invalidate_announcement_caches(target_store)
+        messages.success(request, "تم تحديث الإعلان المخصص بنجاح.")
         return redirect("control_announcements")
     return render(request, "site/control_announcement_form.html", {"form": form})
 
 @admin_required
-def control_announcement_delete(request, pk): get_object_or_404(SiteAnnouncement, pk=pk).delete(); return redirect("control_announcements")
+def control_announcement_delete(request, pk):
+    ann = get_object_or_404(SiteAnnouncement.all_objects, pk=pk)
+    target_store = ann.store
+    ann.delete()
+    _invalidate_announcement_caches(target_store)
+    messages.success(request, "تم حذف الإعلان.")
+    return redirect("control_announcements")
 
 @admin_required
 def control_social_media(request):

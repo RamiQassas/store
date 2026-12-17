@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -1145,15 +1146,18 @@ fun GatewaySelectorCard(
         providerKey.contains("paymera") -> Color(0xFF0284C7)
         else -> RaqGold
     }
+    val isLight = RaqThemeState.current == AppThemeMode.LIGHT
+    val opaqueSelectedBg = brandAccent.copy(alpha = if (isLight) 0.11f else 0.16f).compositeOver(RaqCardSurface)
+    val opaqueBlockedBg = RaqCardElevated.copy(alpha = 0.72f).compositeOver(RaqCardSurface)
     val borderColor by animateColorAsState(
-        targetValue = if (isSelected && !gateway.isBlocked) brandAccent else RaqCardStroke,
+        targetValue = if (isSelected && !gateway.isBlocked) brandAccent else RaqGlassRim.copy(alpha = 0.75f),
         animationSpec = tween(RaqMotion.Fast),
         label = "gwBorder"
     )
     val bgColor by animateColorAsState(
         targetValue = when {
-            gateway.isBlocked -> RaqCardSurface.copy(alpha = 0.55f)
-            isSelected -> brandAccent.copy(alpha = 0.13f)
+            gateway.isBlocked -> opaqueBlockedBg
+            isSelected -> opaqueSelectedBg
             else -> RaqCardSurface
         },
         animationSpec = tween(RaqMotion.Fast),
@@ -1174,7 +1178,7 @@ fun GatewaySelectorCard(
         shape = RoundedCornerShape(RaqRadius.lg),
         color = bgColor,
         border = BorderStroke(if (isSelected && !gateway.isBlocked) 1.8.dp else 0.9.dp, borderColor),
-        shadowElevation = if (isSelected) 6.dp else 1.dp
+        shadowElevation = if (isSelected && !gateway.isBlocked && !isLight) 4.dp else 0.dp
     ) {
         Row(
             modifier = Modifier

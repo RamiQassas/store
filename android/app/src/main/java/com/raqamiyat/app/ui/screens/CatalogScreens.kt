@@ -408,9 +408,11 @@ fun HomeScreen(
                                 EditorialHeroCard(
                                     tag = banner.tag.ifBlank { "جديد رقميات" },
                                     title = cleanTitle,
-                                    subtitle = banner.subtitle.ifBlank { "اختر جهازك القادم بثقة تامة وضمان معتمد." },
-                                    ctaLabel = if (banner.actionType == "wallet") "افتح المحفظة" else "تسوّق الآن",
-                                    imageUrl = showcaseProd?.imageUrl.orEmpty(),
+                                    subtitle = banner.subtitle.ifBlank { "أجهزة أصلية مختارة بعناية مع ضمان حقيقي وتوصيل سريع." },
+                                    ctaLabel = banner.ctaLabel.ifBlank {
+                                        if (banner.actionType == "wallet") "افتح المحفظة" else "تسوّق الآن"
+                                    },
+                                    imageUrl = banner.imageUrl.ifBlank { showcaseProd?.imageUrl.orEmpty() },
                                     onClick = { viewModel.handleBannerClick(banner) }
                                 )
                             } else if (showcaseProd != null) {
@@ -735,18 +737,14 @@ private fun EditorialHeroCard(
             .clip(RoundedCornerShape(RaqRadius.xl))
             .bounceClick(onClick = onClick),
         shape = RoundedCornerShape(RaqRadius.xl),
-        color = Color(0xFF060B18),
-        border = BorderStroke(1.dp, Color(0xFF284172).copy(alpha = 0.7f)),
-        shadowElevation = 8.dp
+        color = RaqShowcaseSurface,
+        border = BorderStroke(1.dp, RaqShowcaseBorder.copy(alpha = 0.85f)),
+        shadowElevation = 6.dp
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF050914), Color(0xFF0E1D3D), Color(0xFF071329))
-                    )
-                )
+                .background(RaqShowcaseBrush)
         ) {
             Box(
                 modifier = Modifier
@@ -754,7 +752,7 @@ private fun EditorialHeroCard(
                     .align(Alignment.TopEnd)
                     .background(
                         Brush.radialGradient(
-                            listOf(Color(0xFF168BFF).copy(alpha = glowAlpha), Color(0xFF38BDF8).copy(alpha = glowAlpha * 0.35f), Color.Transparent)
+                            listOf(RaqShowcaseGlowColor.copy(alpha = glowAlpha * 0.72f), RaqCyan.copy(alpha = glowAlpha * 0.25f), Color.Transparent)
                         )
                     )
             )
@@ -774,18 +772,18 @@ private fun EditorialHeroCard(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(RaqRadius.pill),
-                        color = Color(0xFF168BFF).copy(alpha = 0.22f),
-                        border = BorderStroke(0.7.dp, Color(0xFF56B2FF).copy(alpha = 0.45f))
+                        color = RaqShowcasePillBg,
+                        border = BorderStroke(0.7.dp, RaqShowcasePillBorder)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            PulsingLiveDot(color = Color(0xFF38BDF8), size = 5.dp)
+                            PulsingLiveDot(color = RaqCyan, size = 5.dp)
                             Text(
                                 text = tag,
-                                color = Color(0xFF93C5FD),
+                                color = RaqShowcasePillText,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.5.sp,
                                 maxLines = 1
@@ -796,17 +794,17 @@ private fun EditorialHeroCard(
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(
                             text = cleanTitle,
-                            color = Color.White,
+                            color = RaqShowcaseTextPrimary,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 19.sp,
-                            lineHeight = 25.sp,
+                            fontSize = 18.5.sp,
+                            lineHeight = 24.5.sp,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                         if (subtitle.isNotBlank()) {
                             Text(
                                 text = subtitle,
-                                color = Color(0xFFBDCAE0),
+                                color = RaqShowcaseTextSecondary,
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp,
                                 maxLines = 2,
@@ -818,7 +816,7 @@ private fun EditorialHeroCard(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(RaqRadius.pill))
-                            .background(Brush.horizontalGradient(listOf(Color(0xFF168BFF), Color(0xFF38BDF8))))
+                            .background(RaqElectricGradient)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
@@ -997,18 +995,14 @@ private fun FlagshipFeatureBanner(
             .clip(RoundedCornerShape(RaqRadius.xl))
             .bounceClick(onClick = onClick),
         shape = RoundedCornerShape(RaqRadius.xl),
-        color = Color(0xFF091124),
-        border = BorderStroke(1.dp, Color(0xFF284378).copy(alpha = 0.75f)),
-        shadowElevation = 6.dp
+        color = RaqShowcaseSurface,
+        border = BorderStroke(1.dp, RaqShowcaseBorder.copy(alpha = 0.85f)),
+        shadowElevation = 5.dp
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color(0xFF070D1B), Color(0xFF102247), Color(0xFF0A1630))
-                    )
-                )
+                .background(RaqShowcaseBrush)
         ) {
             Row(
                 modifier = Modifier
@@ -1031,7 +1025,7 @@ private fun FlagshipFeatureBanner(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(RaqRadius.pill),
-                        color = RaqWarmAmber.copy(alpha = 0.16f),
+                        color = RaqWarmAmber.copy(alpha = 0.14f),
                         border = BorderStroke(0.6.dp, RaqWarmAmber.copy(alpha = 0.4f))
                     ) {
                         Text(
@@ -1044,7 +1038,7 @@ private fun FlagshipFeatureBanner(
                     }
                     Text(
                         text = cleanName,
-                        color = Color.White,
+                        color = RaqShowcaseTextPrimary,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 15.5.sp,
                         maxLines = 2,
@@ -1058,13 +1052,13 @@ private fun FlagshipFeatureBanner(
                         Column {
                             Text(
                                 text = CurrencyFormatter.formatPrimary(product.priceUsd, preferredCurrency, sypRate),
-                                color = Color(0xFF7AC5FF),
+                                color = RaqGold,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 17.5.sp
                             )
                             Text(
                                 text = CurrencyFormatter.formatSecondary(product.priceUsd, preferredCurrency, sypRate),
-                                color = Color(0xFF9FB0CE),
+                                color = RaqShowcaseTextSecondary,
                                 fontSize = 10.5.sp
                             )
                         }

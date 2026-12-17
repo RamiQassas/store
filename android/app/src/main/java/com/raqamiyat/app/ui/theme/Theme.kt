@@ -160,6 +160,40 @@ val RaqAmbientAuraBrush: Brush
         }
     )
 
+// Theme-aware Showcase / Hero / Wallet / Profile Card Tokens (Light Porcelain-Sapphire vs Dark Midnight Cobalt)
+val RaqShowcaseSurface: Color
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFF0F6FF) else Color(0xFF060B18)
+
+val RaqShowcaseBrush: Brush
+    get() = Brush.linearGradient(
+        if (RaqThemeState.current == AppThemeMode.LIGHT) {
+            listOf(Color(0xFFFFFFFF), Color(0xFFEEF4FF), Color(0xFFE1ECFF))
+        } else {
+            listOf(Color(0xFF050914), Color(0xFF0E1D3D), Color(0xFF071329))
+        }
+    )
+
+val RaqShowcaseBorder: Color
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFFBFD6FF) else Color(0xFF284172)
+
+val RaqShowcaseGlowColor: Color
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF2563EB) else Color(0xFF168BFF)
+
+val RaqShowcaseTextPrimary: Color
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0B1324) else Color.White
+
+val RaqShowcaseTextSecondary: Color
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF425573) else Color(0xFFBDCAE0)
+
+val RaqShowcasePillBg: Color
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0057FF).copy(alpha = 0.10f) else Color(0xFF168BFF).copy(alpha = 0.22f)
+
+val RaqShowcasePillBorder: Color
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0057FF).copy(alpha = 0.28f) else Color(0xFF56B2FF).copy(alpha = 0.45f)
+
+val RaqShowcasePillText: Color
+    get() = if (RaqThemeState.current == AppThemeMode.LIGHT) Color(0xFF0047D6) else Color(0xFF93C5FD)
+
 // NOTE: letterSpacing MUST remain 0.sp for Arabic Typography so cursive ligatures never wrap the last letter!
 private val RaqamiyatTypography = Typography(
     headlineLarge = TextStyle(

@@ -741,9 +741,18 @@ class RaqamiyatViewModel(application: Application) : AndroidViewModel(applicatio
         when (banner.actionType) {
             "wallet" -> openWalletScreen()
             "orders" -> selectTab(BottomNavTab.ORDERS)
-            "product" -> if (banner.actionTarget.isNotBlank()) openProductById(banner.actionTarget)
+            "categories" -> selectTab(BottomNavTab.CATEGORIES)
+            "support" -> openSupportChat()
+            "product" -> if (banner.actionTarget.isNotBlank()) openProductById(banner.actionTarget) else openSearchWithFilter("all")
+            "offers" -> openSearchWithFilter("offers")
+            "web" -> if (banner.actionTarget.isNotBlank()) openFallbackWebPage(banner.actionTarget, banner.title) else openSearchWithFilter("all")
             else -> {
-                val filter = if (banner.actionTarget == "digital") "digital" else "all"
+                val filter = when (banner.actionTarget) {
+                    "digital" -> "digital"
+                    "offers" -> "offers"
+                    "in_stock" -> "in_stock"
+                    else -> "all"
+                }
                 openSearchWithFilter(filterType = filter)
             }
         }

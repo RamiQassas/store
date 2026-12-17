@@ -131,6 +131,171 @@ setTimeout(function(){{window.location.href="{deep_link}";}},250);
     return HttpResponse(html_body)
 
 
+def _build_dynamic_home_banners(
+    store=None,
+    live_gateways=None,
+    offer_products=None,
+    featured_products=None,
+    latest_products=None,
+):
+    import random
+    from apps.common.models import SiteAnnouncement
+
+    live_gateways = live_gateways or []
+    offer_products = offer_products or []
+    featured_products = featured_products or []
+    latest_products = latest_products or []
+    store_filter = {"store": store} if store else {"store__isnull": True}
+
+    all_showcase = [p for p in (featured_products + offer_products + latest_products) if isinstance(p, dict) and p.get("image")]
+    active_gw_names = [
+        g.get("name") for g in live_gateways
+        if g.get("type") in ("gateway", "api_gateway") and not g.get("is_unavailable") and g.get("name")
+    ]
+    gw_summary = " • ".join(active_gw_names[:4]) if active_gw_names else "محفظة رقميات"
+
+    custom_banners = []
+    try:
+        anns = list(SiteAnnouncement.all_objects.filter(is_active=True, **store_filter).order_by("-created_at")[:6])
+        for idx, ann in enumerate(anns):
+            raw_text = str(getattr(ann, "text", "") or "").strip()
+            if not raw_text:
+                continue
+            if "|" in raw_text:
+                parts = [p.strip() for p in raw_text.split("|", 1)]
+                b_title = parts[0] or "إعلان رقميات"
+                b_sub = parts[1] if len(parts) > 1 else ""
+            elif "\n" in raw_text:
+                parts = [p.strip() for p in raw_text.split("\n", 1)]
+                b_title = parts[0] or "إعلان رقميات"
+                b_sub = parts[1] if len(parts) > 1 else ""
+            else:
+                b_title = raw_text
+                b_sub = "عرض وميزة حصرية من إدارة رقميات — اضغط لاستعراض التفاصيل الآن."
+
+            raw_link = str(getattr(ann, "link", "") or "").strip()
+            a_type, a_target, cta = "catalog", "all", "استكشف العرض"
+            lower_link = raw_link.lower()
+            if raw_link:
+                if "/wallet" in lower_link or "deposit" in lower_link:
+                    a_type, a_target, cta = "wallet", "", "افتح المحفظة"
+                elif "/catalog/" in lower_link:
+                    pid = raw_link.rstrip("/").split("/")[-1]
+                    a_type, a_target, cta = "product", pid, "عرض المنتج"
+                elif "support" in lower_link or "chat" in lower_link:
+                    a_type, a_target, cta = "support", "", "تواصل معنا"
+                elif raw_link.startswith("http"):
+                    a_type, a_target, cta = "web", raw_link, "افتح الرابط"
+
+            img = all_showcase[idx % len(all_showcase)]["image"] if all_showcase else ""
+            custom_banners.append({
+                "id": f"ann_{ann.id}",
+                "tag": "إعلان خاص من الإدارة",
+                "title": b_title,
+                "subtitle": b_sub,
+                "cta_label": cta,
+                "image_url": img,
+                "action_type": a_type,
+                "action_target": a_target,
+            })
+    except Exception:
+        pass
+
+    offer_pick = random.choice(offer_products) if offer_products else None
+    feat_pick = random.choice(featured_products) if featured_products else None
+    latest_pick = random.choice(latest_products) if latest_products else None
+
+    default_pool = [
+        {
+            "id": f"promo_aleppo_delivery_{random.randint(100, 999)}",
+            "tag": "توصيل بنفس اليوم",
+            "title": "في حلب؟ طلبك يصلك مجاناً بنفس اليوم!",
+            "subtitle": "نجهّز جهازك بسرعة ونسلمه لباب بيتك مجاناً داخل حلب، مع شحن موثوق لجميع المحافظات السورية.",
+            "cta_label": "اطلب الآن",
+            "image_url": (feat_pick or {}).get("image") or (all_showcase[0]["image"] if all_showcase else ""),
+            "action_type": "catalog",
+            "action_target": "all",
+        },
+        {
+            "id": f"promo_warranty_{random.randint(100, 999)}",
+            "tag": "ضمان رقميات",
+            "title": "أجهزة أصلية مفحوصة ومضمونة 100%",
+            "subtitle": "كل هاتف ولابتوب وإكسسوار يخرج من رقميات يحمل ضماناً حقيقياً يريح بالك من اللحظة الأولى.",
+            "cta_label": "تصفح الأجهزة",
+            "image_url": (latest_pick or {}).get("image") or (all_showcase[1 % len(all_showcase)]["image"] if all_showcase else ""),
+            "action_type": "catalog",
+            "action_target": "in_stock",
+        },
+        {
+            "id": f"promo_gateways_{random.randint(100, 999)}",
+            "tag": "دفع وشحن مرن",
+            "title": "ادفع بالطريقة التي تناسبك وبأعلى أمان",
+            "subtitle": f"شحن ودفع مريح عبر {gw_summary} أو رصيد محفظتك بمتابعة فورية لكل خطوة.",
+            "cta_label": "استعرض المحفظة",
+            "image_url": (all_showcase[2 % len(all_showcase)]["image"] if all_showcase else ""),
+            "action_type": "wallet",
+            "action_target": "",
+        },
+        {
+            "id": f"promo_accessories_{random.randint(100, 999)}",
+            "tag": "عناية بجهازك",
+            "title": "شواحن PD أصلية وسماعات تحمي بطاريتك",
+            "subtitle": "لا تخاطر بجهازك بشواحن غير مضمونة — اختر إكسسوارات أصلية تدوم طويلاً وبسعر مناسب.",
+            "cta_label": "اكتشف الإكسسوارات",
+            "image_url": (all_showcase[3 % len(all_showcase)]["image"] if all_showcase else ""),
+            "action_type": "categories",
+            "action_target": "",
+        },
+        {
+            "id": f"promo_live_help_{random.randint(100, 999)}",
+            "tag": "استشارة مجانية",
+            "title": "محتار بين جهازين؟ اسأل فريق رقميات مباشرة",
+            "subtitle": "فريقنا يساعدك في الدردشة المباشرة لاختيار الجهاز والمواصفات الأنسب لميزانيتك قبل الشراء.",
+            "cta_label": "ابدأ المحادثة",
+            "image_url": (feat_pick or {}).get("image") or (all_showcase[0]["image"] if all_showcase else ""),
+            "action_type": "support",
+            "action_target": "",
+        },
+        {
+            "id": f"promo_direct_buy_{random.randint(100, 999)}",
+            "tag": "تسوّق بلمسة",
+            "title": "شراء مباشر خلال ثوانٍ أو أضف لسلتك بمرونة",
+            "subtitle": "اطلب ما تحتاجه فوراً مع تحديد موقعك بدقة للمندوب ومتابعة حالة الطلب لحظة بلحظة.",
+            "cta_label": "ابدأ التسوق",
+            "image_url": (latest_pick or {}).get("image") or (all_showcase[0]["image"] if all_showcase else ""),
+            "action_type": "catalog",
+            "action_target": "all",
+        },
+    ]
+
+    if offer_pick:
+        default_pool.append({
+            "id": f"promo_offer_{offer_pick['id']}",
+            "tag": "عرض ساخن الآن",
+            "title": str(offer_pick.get("name") or "عرض حصري من رقميات"),
+            "subtitle": "سعر مخفض لفترة محدودة — اطلبه الآن قبل نفاد الكمية المتوفرة!",
+            "cta_label": "شاهد العرض",
+            "image_url": offer_pick.get("image") or "",
+            "action_type": "product",
+            "action_target": offer_pick["id"],
+        })
+    if feat_pick:
+        default_pool.append({
+            "id": f"promo_featured_{feat_pick['id']}",
+            "tag": "اختيار رقميات",
+            "title": str(feat_pick.get("name") or "جهاز مختار بعناية"),
+            "subtitle": "من أكثر الأجهزة إقبالاً وثقةً لدى عملائنا — اكتشف مواصفاته وسعره الآن.",
+            "cta_label": "اكتشف الجهاز",
+            "image_url": feat_pick.get("image") or "",
+            "action_type": "product",
+            "action_target": feat_pick["id"],
+        })
+
+    random.shuffle(default_pool)
+    merged = custom_banners + default_pool
+    return merged[:6]
+
+
 def api_app_home_feed(request):
     """
     Comprehensive Native Home Feed for Raqamiyat Android App:
@@ -169,15 +334,13 @@ def api_app_home_feed(request):
         fresh_payload["quick_amounts"] = live_quick_amounts
         fresh_payload["quick_amounts_usd"] = quick_usd
         fresh_payload["quick_amounts_syp"] = quick_syp
-        fresh_banners = []
-        for b in cached.get("banners", []):
-            if isinstance(b, dict) and b.get("id") == "promo_gateways":
-                b_copy = dict(b)
-                b_copy["title"] = dynamic_gw_banner_title
-                fresh_banners.append(b_copy)
-            else:
-                fresh_banners.append(b)
-        fresh_payload["banners"] = fresh_banners
+        fresh_payload["banners"] = _build_dynamic_home_banners(
+            store=store,
+            live_gateways=live_gateways,
+            offer_products=cached.get("offer_products", []),
+            featured_products=cached.get("featured_products", []),
+            latest_products=cached.get("latest_products", []),
+        )
         return JsonResponse(fresh_payload)
 
     store_filter = {"store": store} if store else {"store__isnull": True}
@@ -284,40 +447,13 @@ def api_app_home_feed(request):
         if len(latest_list) >= 12:
             break
 
-    # Dynamic Announcements / Clickable Promotional Banners
-    banners_out = []
-    try:
-        anns = SiteAnnouncement.all_objects.filter(is_active=True, **store_filter).order_by("-created_at")[:3]
-        for a in anns:
-            banners_out.append({
-                "id": str(a.id),
-                "tag": "تنبيه المتجر",
-                "title": getattr(a, "title", "") or "عروض وخدمات رقميات",
-                "subtitle": getattr(a, "message", "") or getattr(a, "content", "") or "",
-                "action_type": "catalog",
-                "action_target": "",
-            })
-    except Exception:
-        pass
-
-    banners_out.extend([
-        {
-            "id": "promo_instant",
-            "tag": "جديد رقميات",
-            "title": "هواتف ولابتوبات أصلية بأسعار منافسة",
-            "subtitle": "ضمان رسمي حقيقي وتجربة تسوق واضحة بالدولار أو الليرة السورية.",
-            "action_type": "catalog",
-            "action_target": "all",
-        },
-        {
-            "id": "promo_gateways",
-            "tag": "شحن سريع وآمن",
-            "title": "اشحن محفظتك بالطريقة التي تريحك",
-            "subtitle": f"ادفع بسهولة عبر {dynamic_gw_banner_title} في خطوات بسيطة.",
-            "action_type": "wallet",
-            "action_target": "",
-        },
-    ])
+    banners_out = _build_dynamic_home_banners(
+        store=store,
+        live_gateways=live_gateways,
+        offer_products=offers_list,
+        featured_products=featured_list,
+        latest_products=latest_list,
+    )
 
     gateways = live_gateways
 

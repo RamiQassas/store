@@ -656,17 +656,14 @@ fun AccountHubScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(RaqRadius.xl),
-                    color = Color(0xFF0A0D16),
+                    color = RaqShowcaseSurface,
+                    border = BorderStroke(1.dp, RaqShowcaseBorder.copy(alpha = 0.85f)),
                     shadowElevation = 6.dp
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFF090C14), Color(0xFF111B33), Color(0xFF081428))
-                                )
-                            )
+                            .background(RaqShowcaseBrush)
                     ) {
                         Box(
                             modifier = Modifier
@@ -674,7 +671,7 @@ fun AccountHubScreen(
                                 .align(Alignment.TopEnd)
                                 .background(
                                     Brush.radialGradient(
-                                        listOf(Color(0xFF0A84FF).copy(alpha = 0.30f), Color.Transparent)
+                                        listOf(RaqShowcaseGlowColor.copy(alpha = 0.24f), Color.Transparent)
                                     )
                                 )
                         )
@@ -687,23 +684,23 @@ fun AccountHubScreen(
                                 modifier = Modifier
                                     .size(58.dp)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(Color.White.copy(alpha = 0.08f))
-                                    .border(1.dp, Color(0xFF389BFF).copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                                    .background(RaqShowcasePillBg)
+                                    .border(1.dp, RaqShowcasePillBorder, RoundedCornerShape(16.dp))
                                     .padding(10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Filled.Person, contentDescription = null, tint = Color(0xFF60B2FF), modifier = Modifier.size(30.dp))
+                                Icon(Icons.Filled.Person, contentDescription = null, tint = RaqGold, modifier = Modifier.size(30.dp))
                             }
                             Text(
                                 text = "عالم رقميات بين يديك",
-                                color = Color.White,
+                                color = RaqShowcaseTextPrimary,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 20.sp,
                                 textAlign = TextAlign.Center
                             )
                             Text(
                                 text = "سجّل دخولك خلال ثوانٍ لتتابع طلباتك خطوة بخطوة، وتحصل على عروض حصرية وإدارة كاملة لمحفظتك.",
-                                color = Color(0xFFB3BED6),
+                                color = RaqShowcaseTextSecondary,
                                 fontSize = 13.sp,
                                 textAlign = TextAlign.Center,
                                 lineHeight = 20.sp
@@ -711,7 +708,7 @@ fun AccountHubScreen(
                             Button(
                                 onClick = { viewModel.openAuthScreen("login") },
                                 shape = RoundedCornerShape(RaqRadius.pill),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0A84FF), contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(containerColor = RaqGold, contentColor = Color.White),
                                 modifier = Modifier.fillMaxWidth().height(52.dp)
                             ) {
                                 Text("تسجيل الدخول", fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -723,11 +720,11 @@ fun AccountHubScreen(
                                     .clip(RoundedCornerShape(RaqRadius.pill))
                                     .bounceClick { viewModel.openAuthScreen("register") },
                                 shape = RoundedCornerShape(RaqRadius.pill),
-                                color = Color.White.copy(alpha = 0.10f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
+                                color = RaqShowcasePillBg,
+                                border = BorderStroke(1.dp, RaqShowcasePillBorder)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Text("إنشاء حساب جديد", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+                                    Text("إنشاء حساب جديد", color = RaqShowcasePillText, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
                                 }
                             }
                         }
@@ -735,20 +732,18 @@ fun AccountHubScreen(
                 }
             }
         } else {
-            // Obsidian Premium Profile Card
+            // Theme-Aware Premium Profile Card
             item {
                 Surface(
                     shape = RoundedCornerShape(RaqRadius.xl),
-                    color = Color(0xFF0A0D16)
+                    color = RaqShowcaseSurface,
+                    border = BorderStroke(1.dp, RaqShowcaseBorder.copy(alpha = 0.85f)),
+                    shadowElevation = 5.dp
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFF090C14), Color(0xFF10192D), Color(0xFF081428))
-                                )
-                            )
+                            .background(RaqShowcaseBrush)
                     ) {
                         Box(
                             modifier = Modifier
@@ -756,7 +751,7 @@ fun AccountHubScreen(
                                 .align(Alignment.TopEnd)
                                 .background(
                                     Brush.radialGradient(
-                                        listOf(Color(0xFF0A84FF).copy(alpha = 0.28f), Color.Transparent)
+                                        listOf(RaqShowcaseGlowColor.copy(alpha = 0.24f), Color.Transparent)
                                     )
                                 )
                         )
@@ -770,7 +765,7 @@ fun AccountHubScreen(
                                     modifier = Modifier
                                         .size(58.dp)
                                         .clip(CircleShape)
-                                        .background(Color(0xFF0A84FF)),
+                                        .background(RaqGold),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -783,30 +778,30 @@ fun AccountHubScreen(
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(
                                         text = prof.fullName.ifBlank { prof.username },
-                                        color = Color.White,
+                                        color = RaqShowcaseTextPrimary,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 18.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Text(prof.email, color = Color(0xFFA6B0C6), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(prof.email, color = RaqShowcaseTextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Row(
                                         modifier = Modifier.padding(top = 4.dp),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Surface(shape = RoundedCornerShape(RaqRadius.pill), color = Color.White.copy(alpha = 0.12f)) {
-                                            Text(prof.tierAr, color = Color(0xFF7CC0FF), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
+                                        Surface(shape = RoundedCornerShape(RaqRadius.pill), color = RaqShowcasePillBg) {
+                                            Text(prof.tierAr, color = RaqShowcasePillText, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
                                         }
                                         if (prof.emailVerified) {
-                                            Surface(shape = RoundedCornerShape(RaqRadius.pill), color = Color(0xFF30D158).copy(alpha = 0.18f)) {
-                                                Text("حساب موثق", color = Color(0xFF30D158), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
+                                            Surface(shape = RoundedCornerShape(RaqRadius.pill), color = RaqEmerald.copy(alpha = 0.16f)) {
+                                                Text("حساب موثق", color = RaqEmerald, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
                                             }
                                         }
                                     }
                                 }
                             }
 
-                            HorizontalDivider(color = Color.White.copy(alpha = 0.10f), thickness = 0.6.dp)
+                            HorizontalDivider(color = RaqShowcaseBorder.copy(alpha = 0.65f), thickness = 0.6.dp)
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -824,11 +819,11 @@ fun AccountHubScreen(
                                         amountUsd = uiState.walletState.balanceUsd,
                                         preferredCurrency = uiState.preferredCurrency,
                                         sypRate = uiState.sypRate,
-                                        color = Color.White,
+                                        color = RaqShowcaseTextPrimary,
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
-                                    Text("المحفظة", color = Color(0xFF8E97AD), fontSize = 11.sp)
+                                    Text("المحفظة", color = RaqShowcaseTextSecondary, fontSize = 11.sp)
                                 }
                                 Column(
                                     modifier = Modifier
@@ -838,8 +833,8 @@ fun AccountHubScreen(
                                         .padding(vertical = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Text(prof.ordersTotal.toString(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                                    Text("الطلبات", color = Color(0xFF8E97AD), fontSize = 11.sp)
+                                    Text(prof.ordersTotal.toString(), color = RaqShowcaseTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                    Text("الطلبات", color = RaqShowcaseTextSecondary, fontSize = 11.sp)
                                 }
                                 Column(
                                     modifier = Modifier
@@ -849,8 +844,8 @@ fun AccountHubScreen(
                                         .padding(vertical = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
-                                    Text(uiState.favoriteIds.size.toString(), color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                                    Text("المفضلة", color = Color(0xFF8E97AD), fontSize = 11.sp)
+                                    Text(uiState.favoriteIds.size.toString(), color = RaqShowcaseTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                    Text("المفضلة", color = RaqShowcaseTextSecondary, fontSize = 11.sp)
                                 }
                             }
                         }
@@ -1617,21 +1612,17 @@ fun AuthFullScreen(
                     )
 
                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        // Obsidian Editorial Animated Welcome Header Card
+                        // Theme-Aware Editorial Animated Welcome Header Card
                         Surface(
                             shape = RoundedCornerShape(RaqRadius.xl),
-                            color = Color(0xFF0A0D16),
-                            border = BorderStroke(1.dp, RaqGold.copy(alpha = 0.25f)),
+                            color = RaqShowcaseSurface,
+                            border = BorderStroke(1.dp, RaqShowcaseBorder.copy(alpha = 0.85f)),
                             shadowElevation = 6.dp
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(Color(0xFF080B12), Color(0xFF101C36), Color(0xFF071124))
-                                        )
-                                    )
+                                    .background(RaqShowcaseBrush)
                             ) {
                                 Box(
                                     modifier = Modifier
@@ -1639,7 +1630,7 @@ fun AuthFullScreen(
                                         .align(Alignment.TopEnd)
                                         .background(
                                             Brush.radialGradient(
-                                                listOf(Color(0xFF0A84FF).copy(alpha = 0.34f * auraScale.coerceAtMost(1f)), Color.Transparent)
+                                                listOf(RaqShowcaseGlowColor.copy(alpha = 0.28f * auraScale.coerceAtMost(1f)), Color.Transparent)
                                             )
                                         )
                                 )
@@ -1654,8 +1645,8 @@ fun AuthFullScreen(
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(RaqRadius.pill),
-                                            color = RaqGold.copy(alpha = 0.16f),
-                                            border = BorderStroke(0.8.dp, RaqGold.copy(alpha = 0.45f))
+                                            color = RaqShowcasePillBg,
+                                            border = BorderStroke(0.8.dp, RaqShowcasePillBorder)
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -1669,7 +1660,7 @@ fun AuthFullScreen(
                                                         "forgot" -> "استعادة آمنة"
                                                         else -> "دخول سريع وآمن"
                                                     },
-                                                    color = Color(0xFF9EC5FE),
+                                                    color = RaqShowcasePillText,
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold
                                                 )
@@ -1679,7 +1670,7 @@ fun AuthFullScreen(
                                             modifier = Modifier
                                                 .size(36.dp)
                                                 .clip(CircleShape)
-                                                .background(RaqGold.copy(alpha = 0.16f)),
+                                                .background(RaqShowcasePillBg),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
@@ -1689,7 +1680,7 @@ fun AuthFullScreen(
                                                     else -> Icons.Filled.VerifiedUser
                                                 },
                                                 contentDescription = null,
-                                                tint = RaqGoldBright,
+                                                tint = RaqGold,
                                                 modifier = Modifier.size(19.dp)
                                             )
                                         }
@@ -1710,7 +1701,7 @@ fun AuthFullScreen(
                                                     "forgot" -> "استعادة حسابك بسرعة"
                                                     else -> "مرحباً بعودتك"
                                                 },
-                                                color = Color.White,
+                                                color = RaqShowcaseTextPrimary,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontSize = 22.sp
                                             )
@@ -1720,7 +1711,7 @@ fun AuthFullScreen(
                                                     "forgot" -> "لا تقلق! سنرسل لك رمزاً سريعاً لتستعيد وصولك خلال لحظات."
                                                     else -> "سجّل دخولك لمتابعة طلباتك، إدارة محفظتك، والاستفادة من العروض الحصرية."
                                                 },
-                                                color = Color(0xFFAEC0DD),
+                                                color = RaqShowcaseTextSecondary,
                                                 fontSize = 13.sp,
                                                 lineHeight = 19.sp
                                             )
