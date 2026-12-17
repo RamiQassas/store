@@ -2081,7 +2081,7 @@ fun SyrianDeliveryLocationCard(
                 onValueChange = { onChange(value.copy(street = it)) },
                 label = { Text("العنوان التفصيلي (الشارع، البناء، الطابق، علامة مميزة) *") },
                 placeholder = { Text("مثال: جانب جامع ..., بناء رقم 4, الطابق 2", color = RaqTextMuted, fontSize = 12.sp) },
-                leadingIcon = { Icon(Icons.Filled.HomeWork, contentDescription = null, tint = RaqGold) },
+                leadingIcon = { Icon(Icons.Filled.Home, contentDescription = null, tint = RaqGold) },
                 singleLine = false,
                 maxLines = 2,
                 shape = RoundedCornerShape(RaqRadius.md),
@@ -2250,7 +2250,7 @@ fun SyrianDeliveryLocationCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Icon(Icons.Filled.PersonPin, contentDescription = null, tint = RaqGold, modifier = Modifier.size(18.dp))
+                Icon(Icons.Filled.Person, contentDescription = null, tint = RaqGold, modifier = Modifier.size(18.dp))
                 Text("بيانات المستلم والشخص المفوض", color = RaqTextPrimary, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
             }
 
