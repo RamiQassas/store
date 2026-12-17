@@ -425,20 +425,12 @@ private fun MandatoryUpdateBlockerScreen(
         modifier = Modifier
             .fillMaxSize()
             .clickable(enabled = false) { },
-        color = RaqMidnight
+        color = RaqObsidian
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF0A1429),
-                            RaqMidnight,
-                            Color(0xFF090F1E)
-                        )
-                    )
-                )
+                .background(RaqAmbientAuraBrush)
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
@@ -589,7 +581,7 @@ private fun MandatoryUpdateBlockerScreen(
                                 fontSize = 12.5.sp
                             )
                             LinearProgressIndicator(
-                                progress = pct,
+                                progress = { pct },
                                 color = RaqGoldBright,
                                 trackColor = RaqBorderSubtle,
                                 modifier = Modifier
