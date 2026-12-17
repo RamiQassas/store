@@ -316,7 +316,6 @@ data class OrderSummaryModel(
     val status: String,
     val statusAr: String,
     val isPaid: Boolean,
-    val hasPhysicalProducts: Boolean = false,
     val paymentMethodAr: String,
     val totalUsd: Double,
     val totalSyp: Double,

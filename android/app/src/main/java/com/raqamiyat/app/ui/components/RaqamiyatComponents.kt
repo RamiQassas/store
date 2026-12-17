@@ -2739,7 +2739,7 @@ private fun SocialBrandVectorIcon(
                 drawCircle(color = Color(0xFF25D366), radius = r, center = center)
                 val phonePath = Path().apply {
                     moveTo(center.x - r * 0.35f, center.y - r * 0.25f)
-                    quadraticTo(center.x - r * 0.42f, center.y + r * 0.22f, center.x + r * 0.28f, center.y + r * 0.35f)
+                    quadraticBezierTo(center.x - r * 0.42f, center.y + r * 0.22f, center.x + r * 0.28f, center.y + r * 0.35f)
                 }
                 drawPath(phonePath, color = Color.White, style = Stroke(width = r * 0.26f, cap = StrokeCap.Round))
             }
