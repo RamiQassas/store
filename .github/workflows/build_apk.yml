@@ -29,8 +29,15 @@ jobs:
 
       - name: Build Release APK, Release AAB (Google Play) and Debug APK
         run: |
+          set -o pipefail
           cd android
-          gradle assembleRelease bundleRelease assembleDebug -PappVersionCode=${{ github.run_number }} --stacktrace
+          if ! gradle assembleRelease bundleRelease assembleDebug -PappVersionCode=${{ github.run_number }} --console=plain --stacktrace 2>&1 | tee /tmp/gradle.log; then
+            ERR=$(grep -E "^(e: |FAILURE:|What went wrong:|Execution failed|\* What went wrong:)" -A 4 /tmp/gradle.log | head -n 40 || tail -n 35 /tmp/gradle.log)
+            if [ -z "$ERR" ]; then ERR=$(tail -n 35 /tmp/gradle.log); fi
+            ERR_ENC="${ERR//$'\n'/%0A}"
+            echo "::error::${ERR_ENC}"
+            exit 1
+          fi
 
       - name: Prepare APK and AAB Deliverables
         run: |
